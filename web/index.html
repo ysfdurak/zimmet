@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <!-- Aynı politika sunucu başlığında da var (frame-ancestors yalnız orada); bu satır dosya başka yerden sunulursa korur. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://olcum.ysfdurak.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://olcum.ysfdurak.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2d4a7a">
+  <title>Zimmet · Paylaşımlı ekipman, kimde ve sağlam mı</title>
+  <meta name="description" content="El terminali, telsiz, forklift anahtarı ve emniyet kemeri: vardiya başında kontrol listesiyle teslim, sonunda durumuyla iade. Belgesi olmayana forklift verilmez, hasar ekipmanın siciline yazılır.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="atla" href="#icerik">İçeriğe geç</a>
+  <header class="ust">
+    <div class="sarmal ust-ic">
+      <a class="marka" href="#/">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="currentColor"/><path d="M9 11 h14 l-14 10 h14" stroke="#f2b134" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Zimmet</span>
+      </a>
+      <nav class="menu" id="menu" aria-label="Ana menü"></nav>
+      <div class="rol-kutu" id="rol-kutu"></div>
+    </div>
+  </header>
+  <p class="demo-serit gizli" id="demo-serit">Deneme alanı: Yıldız Ev &amp; Yaşam deposu, son 60 günün <strong>sentetik</strong> verisi. Yaptığın değişiklikler yalnız sana ait ve 24 saat sonra silinir.</p>
+  <main class="sarmal" id="icerik" tabindex="-1">
+    <p class="yukleniyor">Yükleniyor…</p>
+  </main>
+  <div class="bildirim-kutu" id="toast" role="status" aria-live="polite"></div>
+  <footer class="sarmal alt-bilgi">
+    <span>Zimmet kişiyi izlemek için değil, ekipmanın kimde ve sağlam olduğunu bilmek için tutulur. Hasar sicili ekipmana bağlıdır.</span>
+    <a href="https://ysfdurak.com/tr/projeler/zimmet/">Proje sayfası</a>
+    <a href="https://github.com/ysfdurak/zimmet">Kaynak kod</a>
+  </footer>
+</body>
+</html>

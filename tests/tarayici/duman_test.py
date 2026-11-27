@@ -1,0 +1,54 @@
+"""Tarayıcı duman testi: demo alanı açılır, üç rolün ana sayfaları dolar, kioskta bir teslim ve iade yapılır;
+CSP ihlali, konsol hatası ve yatay taşma yok. Ekran görüntüleri docs/ekranlar/'a.
+Kullanım: python3 tests/tarayici/duman_test.py [chrome-yolu] [adres]   (sunucu önceden çalışıyor olmalı: npm run start:dev)"""
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+chrome = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else None
+adres = (sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8080/").rstrip("/") + "/"
+cikti = Path(__file__).resolve().parents[2] / "docs" / "ekranlar"
+cikti.mkdir(parents=True, exist_ok=True)
+SAYFALAR = [("calisan", "#/kiosk", "Ekipman al"), ("calisan", "#/benim", "Üzerimdekiler"), ("amir", "#/vardiya", "Vardiya"), ("amir", "#/envanter", "Envanter"),
+            ("amir", "#/hasar", "Hasar sicili"), ("amir", "#/ekipman/T-07", "T-07"), ("yonetici", "#/pano", "Pano"), ("yonetici", "#/belgeler", "Yetki belgeleri")]
+
+with sync_playwright() as p:
+    tarayici = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
+    hatalar = []
+    for ad, boyut, koyu in [("masaustu", {"width": 1350, "height": 900}, False), ("koyu", {"width": 1350, "height": 900}, True), ("telefon", {"width": 390, "height": 844}, False)]:
+        sayfa = tarayici.new_context(viewport=boyut, color_scheme="dark" if koyu else "light").new_page()
+        sayfa.on("console", lambda m, ad=ad: hatalar.append(f"{ad}: {m.text}") if m.type in ("error", "warning") else None)
+        sayfa.on("pageerror", lambda e, ad=ad: hatalar.append(f"{ad}: {e}"))
+        sayfa.goto(adres)
+        sayfa.click("text=Deneme alanını aç")
+        sayfa.wait_for_selector("button.rol-karti")
+        for rol, yol, baslik in SAYFALAR:
+            sayfa.evaluate("r => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: r})})", rol)
+            sayfa.goto(adres + yol)
+            sayfa.reload()
+            sayfa.wait_for_selector("main h1, main .kod")
+            ilk = (sayfa.query_selector("main h1") or sayfa.query_selector("main .kod")).inner_text()
+            assert baslik in ilk, f"{ad}{yol}: başlık yok ({ilk})"
+            assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"{ad}{yol}: yatay taşma"
+            sayfa.screenshot(path=str(cikti / f"{yol.strip('#/').replace('/', '-')}-{ad}.png"), full_page=False)
+        # Kiosk: Kemal FL-03'ü alır, sağlam iade eder
+        sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'calisan'})})")
+        sayfa.goto(adres + "#/e/FL-03")
+        sayfa.reload()
+        sayfa.click("text=FL-03 teslim al")
+        sayfa.wait_for_selector(".evet-hayir")
+        for b in sayfa.query_selector_all(".evet-hayir .evet"):
+            b.click()
+        sayfa.screenshot(path=str(cikti / f"kontrol-listesi-{ad}.png"), full_page=True)
+        sayfa.click("form button[type=submit]")
+        sayfa.wait_for_selector(".buyuk-sonuc.iyi")
+        sayfa.reload()
+        sayfa.wait_for_selector("button:has-text('FL-03 iade et')")
+        sayfa.click("button:has-text('FL-03 iade et')")
+        sayfa.wait_for_selector(".buyuk-sonuc.iyi")
+        sayfa.close()
+    tarayici.close()
+    if hatalar:
+        print("\n".join(hatalar))
+        sys.exit(1)
+    print("Duman testi geçti; ekran görüntüleri:", cikti)

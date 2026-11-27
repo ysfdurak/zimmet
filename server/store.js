@@ -1,0 +1,96 @@
+// SQLite deposu (Node'un yerleşik node:sqlite modülü; ek paket yok). Her SQL parametrelidir.
+// Bir dosya = bir çalışma alanı: kurum kurulumunda tek dosya (zimmet.db), demoda her ziyaretçiye ayrı dosya.
+//
+//   ekipman      paylaşımlı ekipman: durum (uygun / kullanim_disi / kayip), son periyodik kontrol
+//   kisi         çalışan, amir, yönetici; kurumda PIN ya da parola özeti
+//   belge        yetki belgeleri (kişi × tür × bitiş)
+//   zimmet       teslim ve iade hareketi; kontrol_cevabi teslimdeki kontrol listesi cevapları
+//   engel        geçmeyen teslim denemeleri (hangi kapı, neden)
+//   olay         ekipmanın başına gelenler: hasar, eksik, kayıp, bulundu, kullanım dışı, geri açıldı
+//   fotograf     hasar fotoğrafları: demoda hazır sahne kodu, kurumda diskteki dosya
+//   oturum       amir ve yönetici oturumları (yalnız kurum); pin_deneme yanlış PIN sayacı
+//   denetim      kim, ne zaman, neyi değiştirdi (yalnız eklenir)
+import { DatabaseSync } from 'node:sqlite';
+
+const SEMA = `
+  PRAGMA journal_mode = WAL;
+  PRAGMA busy_timeout = 5000;
+  PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS meta (anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS ekipman (
+    kod TEXT PRIMARY KEY, tur TEXT NOT NULL, ad TEXT NOT NULL, bolge TEXT,
+    durum TEXT NOT NULL CHECK (durum IN ('uygun', 'kullanim_disi', 'kayip')), durum_notu TEXT, son_kontrol INTEGER);
+  CREATE TABLE IF NOT EXISTS kisi (
+    kod TEXT PRIMARY KEY, sicil TEXT NOT NULL UNIQUE, ad TEXT NOT NULL, rol TEXT NOT NULL, vardiya INTEGER,
+    eposta TEXT UNIQUE, pin TEXT, parola TEXT, aktif INTEGER NOT NULL DEFAULT 1);
+  CREATE TABLE IF NOT EXISTS belge (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kisi TEXT NOT NULL REFERENCES kisi(kod), tur TEXT NOT NULL,
+    baslangic INTEGER NOT NULL, bitis INTEGER NOT NULL, belge_no TEXT, ekleyen TEXT, tarih INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS belge_kisi ON belge (kisi, tur);
+  CREATE TABLE IF NOT EXISTS zimmet (
+    id TEXT PRIMARY KEY, ekipman TEXT NOT NULL REFERENCES ekipman(kod), kisi TEXT NOT NULL REFERENCES kisi(kod),
+    alis INTEGER NOT NULL, iade INTEGER, iade_durumu TEXT, iade_notu TEXT, iade_eden TEXT, kalici INTEGER NOT NULL DEFAULT 0, tutanak TEXT, veren TEXT);
+  CREATE INDEX IF NOT EXISTS zimmet_acik ON zimmet (iade, ekipman);
+  CREATE INDEX IF NOT EXISTS zimmet_kisi ON zimmet (kisi, alis);
+  CREATE TABLE IF NOT EXISTS kontrol_cevabi (zimmet TEXT NOT NULL REFERENCES zimmet(id), madde TEXT NOT NULL, cevap INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS engel (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, ekipman TEXT NOT NULL, kisi TEXT NOT NULL, kapi INTEGER NOT NULL, neden TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS engel_tarih ON engel (tarih);
+  CREATE TABLE IF NOT EXISTS olay (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, ekipman TEXT NOT NULL, tur TEXT NOT NULL, not_metni TEXT, kim TEXT NOT NULL, zimmet TEXT);
+  CREATE INDEX IF NOT EXISTS olay_ekipman ON olay (ekipman, tarih);
+  CREATE TABLE IF NOT EXISTS fotograf (
+    id TEXT PRIMARY KEY, sahip_tur TEXT NOT NULL, sahip_id TEXT NOT NULL, sahne TEXT, dosya TEXT, tarih INTEGER NOT NULL, yukleyen TEXT);
+  CREATE TABLE IF NOT EXISTS oturum (ozet TEXT PRIMARY KEY, kisi TEXT NOT NULL, bitis INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS pin_deneme (sicil TEXT PRIMARY KEY, sayi INTEGER NOT NULL, son INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS denetim (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, kim TEXT NOT NULL, eylem TEXT NOT NULL, nesne TEXT, ayrinti TEXT);
+`;
+
+/** Bir çalışma alanı dosyasını açar (yoksa oluşturur). */
+export function openStore(dosya) {
+  const db = new DatabaseSync(dosya);
+  db.exec(SEMA);
+  const hazir = new Map();
+  /** Hazırlanmış sorgular önbelleklenir (aynı SQL tekrar derlenmez). */
+  const q = (sql) => {
+    let s = hazir.get(sql);
+    if (!s) hazir.set(sql, (s = db.prepare(sql)));
+    return s;
+  };
+  return {
+    db,
+    q,
+    all: (sql, ...p) => q(sql).all(...p),
+    get: (sql, ...p) => q(sql).get(...p),
+    run: (sql, ...p) => q(sql).run(...p),
+    /** Birden çok yazma tek işlemde: hepsi ya yazılır ya hiçbiri. */
+    islem(fn) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const sonuc = fn();
+        db.exec('COMMIT');
+        return sonuc;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
+    meta(anahtar, deger) {
+      if (deger === undefined) return q('SELECT deger FROM meta WHERE anahtar = ?').get(anahtar)?.deger ?? null;
+      q('INSERT INTO meta (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').run(anahtar, String(deger));
+      return deger;
+    },
+    /** Sıradaki kimlik: "B-0042", "D-007". Önek + sıfırla doldurulmuş sayı. */
+    sonrakiId(tablo, onek, hane) {
+      if (!['zimmet', 'fotograf', 'tutanak'].includes(tablo)) throw new Error('bilinmeyen tablo');
+      const r = q(`SELECT id FROM ${tablo} WHERE id LIKE ? ORDER BY length(id) DESC, id DESC LIMIT 1`).get(onek + '%');
+      const n = r ? Number(r.id.slice(onek.length)) + 1 : 1;
+      return onek + String(n).padStart(hane, '0');
+    },
+    denetim(kim, eylem, nesne, ayrinti, tarih = Date.now()) {
+      q('INSERT INTO denetim (tarih, kim, eylem, nesne, ayrinti) VALUES (?, ?, ?, ?, ?)').run(tarih, kim, eylem, nesne ?? null, ayrinti == null ? null : JSON.stringify(ayrinti));
+    },
+    close: () => db.close(),
+  };
+}

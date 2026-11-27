@@ -1,0 +1,223 @@
+# Zimmet · Proje rehberi
+
+Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (GitHub, Cloudflare, VPS, Caddy, yedek, güvenlik temeli) ysfdurak.com deposundaki el kitabındadır; burada yalnız Zimmet'e özgü olan var.
+
+## 1. Bir bakışta
+
+| | |
+| --- | --- |
+| **Ne** | Paylaşımlı depo ekipmanının vardiyalık teslim ve iadesi: dört kapılı teslim, durumuyla iade, kayıp şüphesi, belge ve periyodik kontrol, hasar sicili, kalıcı zimmet tutanağı, QR etiketleri |
+| **Kimin için** | Depo: çalışan (kiosk/QR), vardiya amiri, depo yöneticisi |
+| **Canlı adres** | https://zimmet.ysfdurak.com **[doğrulanacak: henüz kurulmadı]** |
+| **Depo** | github.com/ysfdurak/zimmet **[doğrulanacak: henüz açılmadı]** |
+| **Durum** | 0.1.0: V1 bitti, yerelde commit'li |
+| **Kapsam belgesi** | "Zimmet — Kapsam belgesi" (Claude Docs) |
+| **Aşama** | Portföy 2. aşama: sunucu var, ücretli API yok |
+| **Kardeş projeler** | Kalkan (FL-07 fren hikâyesi ve kişi kodları ortak), Arıza Defteri, Nabız (V1.1'de kullanım dışı ekipman → arıza kaydı) |
+
+## 2. Sorun ve kararlar
+
+**Sorun.** El terminali, telsiz, forklift anahtarı ve emniyet kemeri vardiyada elden ele geçer. Defter ya da Excel ile tutulduğunda üç şey olur: (1) telsiz kaybolur ve kimde olduğu bilinmez, (2) çatlak ekranlı terminal ya da freni zayıf forklift sessizce bir sonraki kişiye geçer, (3) belgesi dolmuş operatör forklifte biner, çünkü belgeler İK'da ayrı bir tabloda durur.
+
+**İddia (tek cümle):** Ekipman, alınmadan önce dört soruyu geçmeli; hasarı da kişiye değil ekipmana yazılmalı.
+
+| Karar | Neden | Bedeli |
+| --- | --- | --- |
+| Teslimden önce **dört kapı**, sırayla (ekipman uygun → belge → aynı tür → kontrol listesi) | Sahadaki dört ayrı kural tek yerde ve aynı sırayla; neden takıldığı çalışana tek cümleyle söylenir | Teslim 20-30 saniye sürer (QR + PIN + liste) |
+| Takılan deneme **engel** olarak kaydedilir | Amir "Volkan dün forklift almaya çalıştı, belgesi dolmuş" bilgisini ancak böyle görür; belge yenileme planlanır | Engel tablosu kişi adı taşır (amire görünür, panoda kişi yok) |
+| Kontrol listesinde **"hayır" ekipmanı durdurur** | Arızalı ekipmanı fark eden kişi onu almamakla kalmasın, sıradaki de alamasın | Yanlışlıkla "hayır" basan ekipmanı kapatır; amir gerekçeyle geri açar |
+| Hasarlı/eksik iade **otomatik kullanım dışı** | Hasar bilgisi ile ekipmanın durumu ayrı yerlerde olmasın | Küçük çizik de kapatır; çalışan "sağlam" seçer |
+| **Hasar sicili ekipmana bağlı, kişi sıralaması yok** | Kişiye göre sıralama insanları hasarı saklamaya iter, sicil boşalır. Tekrar eden hasar çoğu zaman ekipmanın yenilenme zamanını gösterir | "Kim çok kırıyor" sorusunun cevabı panoda yok; olay incelemesinde ekipman geçmişinden bakılır |
+| Kurumda kiosk **oturum açmaz**, her işlemde sicil + PIN | Ortak tablette bir önceki kişinin oturumu açık kalırsa ekipman onun üstüne yazılır | PIN girmek bir adım daha; kart okutma V1.1 |
+| QR bağlantısında **KIOSK_KODU** | Girişsiz sayfa internette açık; kod olmadan kimse PIN denemeye bile başlayamaz | Kod değişirse etiketler yeniden basılır |
+| 5 yanlış PIN → **15 dk kilit**, cihaz başına 15 dakikada 30 deneme | 6 haneli PIN'i tahmin etmeyi pratik olarak imkânsız yapar | Unutan çalışan amirine gider (`tools/kullanici.js pin`) |
+| Girişsiz kioskta ekipmanın **kimde olduğu adıyla görünmez** | QR herkese açık bir yerde; ad göstermek gereksiz kişisel veri | Çalışan "zimmetli" görür, kimde olduğunu amirden öğrenir |
+| Kayıp şüphesi eşiği **12 saat** | Vardiya 8 saat; vardiya sonunda unutulan bir sonraki vardiyanın ortasına kadar beklenir, sonra kayıp sayılır | Eşik varsayılandır; `AYARLAR.kayipSaat` |
+| Tablet **kalıcı zimmet**, tutanakla | Kişiye verilen cihaz vardiyalık akışa uymaz; yasal/İK belgesi tutanaktır | Tutanak metni [doğrulanacak: İK/hukuk] |
+| MCP **salt okuma** | Bir asistanın birinin adına ekipman alması, zimmetin tüm anlamını bozar | "Alabilir mi?" sorusu `teslim_kontrolu` ile yanıtlanır, yazılmaz |
+| Demo: kişi **listeden** seçilir, PIN yok | Ziyaretçi PIN bilemez; rol değiştirip farklı kişilerle denemesi demonun özü | Kurumdaki PIN akışı demoda görünmez (README ve kiosk metni anlatır) |
+| Nabız bağlantısı **V1.1'e** | V1 kendi ayakları üzerinde dursun (Kalkan'da da Pusula bağını sonraya bıraktık) | Kullanım dışı ekipman Arıza Defteri'ne kendiliğinden düşmüyor |
+
+## 3. Mimari ve veri akışı
+
+```mermaid
+flowchart LR
+  Q[Ekipmandaki QR<br/>telefon] --> C[Caddy]
+  K[Ortak tablet<br/>kiosk] --> C
+  M[Masaüstü<br/>amir, yönetici] --> C
+  C --> W[/api + arayüz/]
+  CL[Claude] -->|anahtarla, salt okuma| MCP[/mcp/]
+  W --> A[app.js<br/>kiosk kodu, sicil+PIN, oturum]
+  A --> S[servis.js<br/>rol denetimi, iş akışı]
+  MCP --> S
+  S --> R[kurallar.js<br/>dört kapı, iade, kayıp]
+  S --> DB[(SQLite<br/>alan başına bir dosya)]
+```
+
+**Bir teslimin yolculuğu (kurum):**
+
+```
+Çalışan FL-03'ün QR'ını okutur → #/e/FL-03?k=<KIOSK_KODU>  (yönlendirici k'yı bellekte tutar)
+  GET /api/ekipman/FL-03?k=…  → kart: durum, kontrol, gereken belge, kontrol listesi (kimde: ad yok)
+Sicil + PIN → "FL-03 teslim al" → POST /api/teslim/on
+  app.kioskKisi: kiosk kodu ✓ → cihaz sınırı ✓ → pin_deneme kilidi ✓ → scrypt(PIN) ✓ → kişi kodu
+  servis.teslimOn → kurallar.teslimKapilari(cevaplar = null) → 1, 2, 3. kapı
+    takılırsa: engel tablosuna yazılır (10 dakikada bir kez) → ekranda ✕ ve "Ne yapmalıyım?"
+Kontrol listesi (hepsi evet/hayır) → POST /api/teslim (aynı kimlik, PIN bir kez girildi)
+  store.islem içinde kapılar YENİDEN denetlenir (arada başkası almış olabilir)
+    hayır varsa: engel + ekipman 'kullanim_disi' + olay + denetim → 200 { tamam: false, kapi: 4 }
+    hepsi evet: zimmet (Z-01443) + kontrol_cevabi + denetim → 201 { vardiyaBitis }
+```
+
+**Ekipmanın durumları:**
+
+```mermaid
+stateDiagram-v2
+  [*] --> uygun
+  uygun --> kullanim_disi: hasarlı/eksik iade · kontrolde "hayır" · amir · periyodik kontrol uygunsuz
+  kullanim_disi --> uygun: amir geri açar (gerekçe; periyodik kontrol geçerli olmalı)
+  uygun --> kayip: amir kayıp şüphesine "kayıp" der
+  kayip --> uygun: bulundu (amir, gerekçe)
+```
+
+Zimmetli olmak ayrı bir durum değil: açık zimmet (`iade IS NULL`) olan "uygun" ekipmandır. Böylece "kullanım dışı ama birinin üzerinde" gibi çelişkili bir hâl oluşamaz (servis, açık zimmetli ekipmanı kullanım dışına almayı reddeder; test bunu üretilen veride de denetler).
+
+## 4. Teknoloji seçimleri
+
+| Seçim | Neden | Elenen |
+| --- | --- | --- |
+| Node 22 + yerleşik `node:sqlite` | Kalkan, Arıza Defteri, Pusula ile aynı yığın; güvenlik temeli, Dockerfile, Caddy kalıpları aynen | Python/FastAPI |
+| Bağımlılık: MCP SDK, zod, **qrcode** | QR'ı sunucuda SVG olarak üretmek için küçük, saf JS bir paket (Nabız'da da aynı); dış QR servisi veri sızdırırdı | Dış QR API'leri, tarayıcıda kanvas |
+| PIN: scrypt özeti, parola ile aynı işlev | 6 haneli PIN tek başına zayıftır; asıl koruma kilit + kiosk kodu + hız sınırı. Özet, veritabanı çalınırsa PIN'lerin düz görünmesini engeller | Düz PIN, bcrypt (ek paket) |
+| Sabit zamanlı karşılaştırma ve **sahte özet** | Var olmayan sicilde de bir scrypt harcanır; yanıt süresinden "bu sicil var mı" anlaşılmaz | — |
+| Tek sayfa, `#` ile gezinme | QR adresi `#/e/FL-03?k=…`; `#` sonrası sunucu kayıtlarına düşmez (kiosk kodu erişim kayıtlarında görünmez) | Sunucu tarafı yönlendirme |
+
+> 💡 **Bilmen gereken yapı: `#` sonrası neden sunucuya gitmez?** Tarayıcı adresin `#` sonrasını (fragment) hiç göndermez; yalnız sayfadaki JavaScript okur. Bu yüzden kiosk kodu Caddy'nin erişim kaydına yazılmaz. Ama arayüz API'ye giderken kodu `?k=` ya da gövdede gönderir; GET isteklerinde `?k=` sunucu kaydına girebilir. **Şöyle daha iyi olur:** GET'lerde de kodu başlıkla (`X-Kiosk-Kodu`) göndermek.
+
+## 5. Kod turu
+
+| Dosya | Ne yapar, neden böyle |
+| --- | --- |
+| `src/cekirdek/katalog.js` | Türler ve kuralları (belge, en çok kaç tane, periyot, kontrol listesi, kalıcı mı), 37 ekipman, kişiler (Arıza Defteri/Kalkan ile aynı), roller ve yetkileri, eşikler. **Kurum kurallarının tek yeri.** |
+| `src/cekirdek/kurallar.js` | Saf işlevler: `teslimKapilari` (dört kapı, ilk geçmeyende durur), `iadeSonucu`, `belgeDurumu`, `kontrolDurumu`, `kayipSuphesi`. Veritabanı bilmez. |
+| `src/cekirdek/uretici.js` | 60 günlük hikâyeli veri: vardiya başına çalışanlar terminal, bazen telsiz, belgesi varsa forklift/reach, belgelilerse kemer alır. Tasarlanmış desenler (§7) bunun üstüne kurulur; sonra **tutarlılık düzeltmeleri**: üst üste binen zimmet, açık telsizi varken ikinci telsiz, kullanım dışıyken alınma silinir. |
+| `server/servis.js` | Tek iş kapısı. Her işlem `yetki()` ile başlar, kuralı çağırır, `store.islem()` içinde yazar, denetim kaydı bırakır. `teslimAl` kapıları işlem içinde **yeniden** denetler. |
+| `server/app.js` | HTTP: oturum (demo çerezi / kurum oturumu), **kioskKisi** (demo: listeden; kurum: kiosk kodu + sicil + PIN + kilit), Origin denetimi, hız sınırları, QR SVG, güvenlik başlıkları. Kural içermez. |
+| `server/mcp.js` | 7 salt okuma aracı; talimat metni asistandan kişileri hasara göre sıralamamasını ister. |
+| `tools/kullanici.js`, `tools/ekipman.js` | Kurum kurulumunda kişi ve ekipman yönetimi; PIN/parola ekrana yazılmaz. |
+| `web/app.js` | Sayfalar (`SAYFALAR.kiosk`, `.e`, `.vardiya`, `.pano`…). `kimAlani()` demo/kurum farkını tek yerde saklar. `innerHTML` yok. |
+
+**Şöyle daha iyi olur:** `web/app.js` ~700 satır. Kiosk (çalışan) ve yönetim (amir/yönetici) sayfaları ayrı ES modüllerine bölünebilir; kiosk tabletine yalnız kiosk modülü yüklenir.
+
+> 💡 **Neden kapıları iki kez denetliyoruz?** `teslim/on` ile `teslim` arasında çalışan listeyi doldururken 30 saniye geçer; bu arada başka bir kiosktan aynı forklift alınmış olabilir. İkinci denetim `BEGIN IMMEDIATE` işleminin içinde olduğu için iki kişi aynı anda aynı ekipmanı alamaz (yazma kilidi sırayla verir). Buna "denetle ve yaz arasında yarış" (TOCTOU) denir.
+
+## 6. Sunucu ve yayın
+
+Ayrıntı: [SUNUCU_KURULUMU.md](SUNUCU_KURULUMU.md). Özet: Cloudflare'de `zimmet` A kaydı (turuncu bulut) → `bash ~/ysfdurak.com/sunucu/kurulum-zimmet.sh` → konteyner `zimmet`, birim `zimmet_zimmet-data`, Caddy bloğu `zimmet.ysfdurak.com { import uygulama zimmet:8080 }`.
+
+Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: ALL`, `no-new-privileges`, bellek 384 MB, 128 süreç, kayıt 3 × 10 MB, port açılmaz.
+
+## 7. Testler
+
+`npm test` (15 test) + tarayıcı duman testi (CI'da Chrome ile).
+
+| Test dosyası | Neyi korur |
+| --- | --- |
+| `kurallar.test.js` | Dört kapının sırası ve nedenleri (başkasında / zaten sende ayrımı, en yeni belge sayılır, başka türden zimmet engel değil), eksik cevap ile "hayır" ayrımı, iade sonucu, belge/kontrol/kayıp durumları |
+| `uretici.test.js` | Aynı an aynı veri; günün 12 farklı saatinde: üst üste zimmet yok, gelecekte kayıt yok, 3. kapıyı ihlal eden açık zimmet yok, kullanım dışı ekipman kimsenin üzerinde değil; hikâyeler yerinde |
+| `api.test.js` | Güvenlik başlıkları, dizin gezme yok, başka siteden istek reddi; demo akışı (belge kapısı, teslim, ikinci forklift reddi, başkasının iadesi reddi, notsuz hasar reddi, "hayır" ile kullanım dışı, kayıp kararı, kontrolü geçmiş ekipmanın geri açılmaması, belgeyi yalnız yönetici girer, kalıcı zimmet ve tutanak); kurum (kiosk kodu, yanlış PIN, 5 denemede kilit, kioskta ad görünmez, amir girişi ve adına iade, EXIF silme); MCP anahtarı ve salt okuma; bağlanmamış fotoğrafın silinmesi |
+| `tests/tarayici/duman_test.py` | 8 sayfa üç görünümde (masaüstü, koyu, telefon), kioskta bir teslim ve iade; konsol hatası, CSP ihlali, yatay taşma yok |
+
+**Örneklem (27.11.2026, yerel, Chromium 390 px):**
+
+| Adım | Beklenen | Gözlenen | Durum |
+| --- | --- | --- | --- |
+| Volkan Şen: FL-03 teslim al | 2. kapıda durur, "13 gün önce doldu", ne yapmalı | Aynı | Geçti |
+| Kemal Aksoy: FL-03, liste hepsi evet | "FL-03 artık Kemal Aksoy üzerinde", vardiya bitişi 16:00 | Aynı | Geçti |
+| Kemal: FL-03 hasarlı iade (not + sahne) | Kullanım dışı, amire düşer | Aynı | Geçti |
+| FL-02: listede "Lastiklerde hasar yok" → hayır | 4. kapı, FL-02 kullanım dışı | Aynı | Geçti |
+| Amir: TS-03 "kayıp" (gerekçeyle) | Kayıp şüphesi 2 → 1, ekipman kayıp | Aynı | Geçti |
+| Amir: FL-02 geri aç | Durum "Boşta" | Aynı | Geçti |
+| Kurum: `#/e/T-01?k=…`, sicil + PIN, teslim | Başarılı; kioskta "Zimmetli" (ad yok) | Aynı | Geçti |
+
+> 🧪 **Burada bir test daha yapalım:** Gerçek Android telefonda (Chrome) basılı bir QR etiketini okutup kurum modunda sicil + PIN ile teslim almak. Sayısal klavyenin (`inputmode="numeric"`) PIN alanında açıldığını ve kameranın hasar fotoğrafında çalıştığını görmek.
+
+> 🧪 **Bir test daha:** Bir vardiya amirine "Vardiya" ekranını gösterip "vardiya başında ilk neye bakarsın?" diye sormak. Kontrol listesi maddelerini bir forklift operatörüne okutmak: eksik ya da gereksiz madde var mı?
+
+## 8. Kullanıcı gözüyle inceleme
+
+İlk sürümde 390 ve 1350 px'te üç rolle ve görevlerle gezildi (çalışan: "belgesi dolmuş biri olarak forklift al", "kontrolde bir şeye hayır de"; amir: "dünden kalan telsize karar ver", "onarılan forkliftı aç"; yönetici: "hangi kural en çok engelliyor?"). Bulunan ve düzeltilenler:
+
+| Bulgu | Düzeltme |
+| --- | --- |
+| Demo turundaki "Kemal FL-03'ü alsın" adımı çoğu saatte 3. kapıda takılıyordu (üretici Kemal'e o vardiyada zaten forklift vermişti) | Üretici, demo turunun kişisine şu anki vardiyada forklift vermiyor |
+| Ekipman sayfasında "null" yazısı görünüyordu (periyodu olmayan türde boş form) | Boş parçalar süzülüyor |
+| Sonuç ekranında kapı simgeleri dev boyutta (iki ayrı `.im` sınıfı çakışıyordu) | Seçici `.buyuk-sonuc > .im` ile daraltıldı |
+| 4. kapı nedeni "Kontrolde sorun: Lastiklerde hasar yok" diye çelişkili okunuyordu | "Kontrolde hayır denen madde: "Lastiklerde hasar yok"" |
+| Kapıya takılan teslim 409 döndüğü için tarayıcı konsolunda hata görünüyordu | Kapı bir hata değil iş sonucu: 200 + `tamam: false` |
+| Hasar sicilinde tek satır vardı, pano kemer kullanımını %0 gösteriyordu | Üreticiye dört onarılmış arka plan hasarı ve belgelilerin kemer kullanımı eklendi |
+| Kurumda kiosk sayfası QR'daki kodu okumuyordu (yalnız ekipman sayfası okuyordu) | Kod yönlendiricide, her sayfa için okunuyor |
+| Amir ekranında "Kullanım dışı" sayısı kayıp ekipmanı da sayıyordu | "Kullanım dışı / kayıp" |
+
+**Alan uzmanı gözüyle (gerçekçilik):** Vardiya başı kontrol maddeleri, belge geçerlilik süreleri (forklift 5 yıl, transpalet 2 yıl, yüksekte çalışma 1 yıl) ve periyodik kontrol aralıkları örnektir **[doğrulanacak: iş yerinin prosedürü ve İSG uzmanı]**. 12 saatlik kayıp eşiği 8 saatlik vardiyadan türetildi; ekranda "varsayılan" olduğu belgede yazıyor.
+
+**Açık öneri (uygulanmadı):** Telefonda kiosk ızgarası 37 ekipmanla 2.300 px uzunluğunda. Gerçekte QR okutulduğu için bu sayfa az kullanılır; ama ortak tablette türe göre süzgeç çipleri işe yarar.
+
+**Ders:** "Kemal FL-03'ü alamıyor" hatasını 15 test bulmadı, çünkü testler sabit bir saatte çalışıyordu; demo turunu gerçek saatte görevle yürütmek buldu.
+
+## 9. Bilinen sınırlar ve sonraki adımlar
+
+- **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
+- Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
+- Vardiya saatleri sabit (08-16-24); farklı vardiya düzeni `katalog.js → VARDIYALAR`.
+- Kalıcı zimmet tutanağı ıslak imza için yazdırılır; e-imza yok.
+- Arayüz Türkçe; İngilizce yok.
+
+## 10. Mülakat soruları
+
+**S: Bu bir çalışan izleme aracı değil mi?**
+C: Bilinçli olarak değil. Hasar sicili ekipmana bağlı; panoda kişi sıralaması yok; MCP talimatı bile asistandan kişileri hasara göre sıralamamasını istiyor. Kişiye göre sıralama yapsaydım insanlar hasarı saklardı ve sicil boşalırdı; o zaman çatlak terminal yine bir sonraki kişiye geçerdi. Kimin neyi aldığı ekipmanın geçmişinde duruyor; bir olay incelemesinde oradan bakılır.
+
+**S: Kontrol listesine "hayır" diyen ekipmanı neden doğrudan kapatıyorsun? Yanlışlıkla basılabilir.**
+C: Yanlışlıkla kapatmanın bedeli: amir gerekçe yazıp bir dakikada geri açar. Yanlışlıkla açık bırakmanın bedeli: freni zayıf forkliftle biri yaralanır. Asimetrik risk, temkinli tarafı seçtim. Ekran da "hayır" seçildiğinde bunun ekipmanı kapatacağını önceden söylüyor.
+
+**S: 6 haneli PIN güvenli mi?**
+C: Tek başına değil; tasarım katmanlı. Girişsiz sayfaya ulaşmak için QR'daki kiosk kodu gerekiyor; sicil başına 5 yanlışta 15 dakika kilit var; cihaz başına 15 dakikada 30 deneme sınırı var; PIN veritabanında scrypt özetiyle duruyor. Bir saldırganın bir sicil için saatte en çok 20 deneme hakkı var, 10⁶ olasılıkta bu pratikte imkânsız. Kolay PIN'ler (123456, 111111) araçta reddediliyor.
+
+**S: İki kişi aynı anda aynı forkliftı almaya çalışırsa?**
+C: Kapılar kayıt işleminin içinde yeniden denetleniyor ve SQLite `BEGIN IMMEDIATE` ile yazma kilidini sırayla veriyor. İlk gelen alır; ikincisi 1. kapıda "şu an başkasında" ile durur.
+
+**S: Demo verisini nasıl ürettin?**
+C: 60 günlük, tohumlu ve hikâyeli. Arka planda her vardiya çalışanlar terminal, bazen telsiz, belgesi varsa forklift alıyor. Üstüne tasarlanmış desenler: T-07'nin üç hasarlı iadesi, dünden beri iade edilmeyen TS-03, belgesi dolan Volkan'ın engellenmesi, kontrolü geçen YK-02. Sonra tutarlılık düzeltmeleri: üst üste binen zimmet, iki açık telsiz, kullanım dışıyken alınma siliniyor. Bunları test, günün 12 farklı saatinde denetliyor; çünkü veri üretim anına göre kayıyor ve gece yarısı ile vardiya değişimi kenar durumlar üretiyor.
+
+**S: Belgesi dolan kişiyi neden önceden uyarıyorsun, zaten teslimde durduruluyor?**
+C: Teslimde durdurmak son savunma hattı; o anda vardiya bir operatör eksik çalışır. Amirin ekranında 30 gün önceden sarı görünmesi, eğitimin vardiya planına göre önceden yapılmasını sağlar.
+
+**S: En zor karar neydi?**
+C: Kioskta oturum açık kalsın mı. Her işlemde PIN istemek yavaş, ama ortak tablette bir önceki kişinin oturumu açık kalırsa ekipman yanlış kişinin üstüne yazılır ve zimmetin bütün anlamı biter. Ortası: PIN bir işlem akışı boyunca bellekte tutuluyor (teslim kontrolü + liste), akış bitince siliniyor.
+
+## 11. Kendini test et
+
+<details><summary>1. Volkan'ın forklift belgesi dolmuş, FL-07 de kullanım dışı. FL-07'yi almaya çalışırsa hangi kapıda durur?</summary>1. kapı. Kapılar sırayla denetlenir; ekipman uygun değilse belgeye hiç bakılmaz.</details>
+<details><summary>2. Kemal'in üzerinde T-03 var. TS-02 alabilir mi?</summary>Evet. 3. kapı yalnız aynı türden açık zimmeti sayar (terminal ≠ telsiz).</details>
+<details><summary>3. Amir, birinin üzerindeki FL-04'ü kullanım dışına alabilir mi?</summary>Hayır; servis "önce iade alın" der. Zimmetli ama kullanım dışı bir ekipman çelişkili bir hâl olurdu.</details>
+<details><summary>4. YK-02'nin periyodik kontrolü geçmiş ve kullanım dışı. Amir "onarıldı" diyerek geri açabilir mi?</summary>Hayır; önce geçerli bir periyodik kontrol kaydı girmeli (`kod: 'kontrol'` hatası).</details>
+<details><summary>5. Kurumda QR'ı okutan biri, ekipmanın kimde olduğunu adıyla görür mü?</summary>Hayır. Ad yalnız demoda ve giriş yapmış amir/yöneticiye döner (`ekipmanKarti(e, tam)`).</details>
+<details><summary>6. Bir sicil 5 kez yanlış PIN girdi. 10 dakika sonra doğru PIN'le dener; ne olur?</summary>429 ve "kilitli" iletisi. Kilit 15 dakikadır; amir `tools/kullanici.js pin <sicil>` ile hemen açabilir.</details>
+
+## 12. Elle yapılacak alıştırma ve 5 dakikalık demo
+
+**Alıştırma:** `src/cekirdek/katalog.js → TURLER` içinde telsizin `enCok` değerini 1'den 2'ye çıkar, `npm test` çalıştır. Hangi test kırılır, neden? (Cevap: `uretici.test.js` kırılmaz, çünkü üretici zaten kimseye iki telsiz vermiyor; `kurallar.test.js` de kırılmaz. Hiçbir test bu kuralı korumuyor: **burada bir test daha yazmalısın**: "enCok 2 olan türde ikinci zimmet geçer, üçüncü 3. kapıda durur".) Testi yaz, sonra değeri 1'e döndür.
+
+**5 dakikalık demo:**
+1. Çalışan, Volkan Şen olarak FL-03: 2. kapıda durur, "ne yapmalıyım?" (1 dk).
+2. Kemal Aksoy olarak aynı forklift: kontrol listesi, teslim; sonra hasarlı iade (1,5 dk).
+3. Amir: vardiya ekranı. Az önceki engel ve kullanım dışı FL-03 orada; TS-03 için kayıp kararı (1 dk).
+4. Amir: hasar sicili, T-07 ve "neden kişiye göre sıralama yok?" (0,5 dk).
+5. Yönetici: pano, kullanım oranı ve hangi kapı en çok engelliyor; QR etiketi sayfası (1 dk).
+
+## 13. Değişiklik günlüğü
+
+| Tarih | Sürüm | Ne |
+| --- | --- | --- |
+| 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |

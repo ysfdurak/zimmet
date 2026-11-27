@@ -1,0 +1,382 @@
+// HTTP katmanı: /api (arayüz), /mcp (Claude, anahtarla), arayüz dosyaları. Kural içermez: isteği servise iletir,
+// hatayı HTTP'ye çevirir, oturumu ve kiosktaki kişiyi çözer, güvenlik başlıklarını ve sınırları uygular.
+//
+// Oturum:
+//   Demo  : "zimmet_alan" çerezi ziyaretçinin kendi alanını, "zimmet_rol" çerezi seçtiği rolü taşır. Kioskta kişi listeden seçilir.
+//   Kurum : amir ve yönetici e-posta + parolayla girer ("zimmet_oturum" çerezi; veritabanında yalnız özeti durur).
+//           Kiosk (ortak tablet ya da ekipmandaki QR) oturum açmaz: her teslim ve iadede sicil + 6 haneli PIN istenir,
+//           ayrıca QR bağlantısındaki KIOSK_KODU gerekir. 5 yanlış PIN'de o sicil 15 dakika kilitlenir.
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { gercekIp } from './gercek-ip.js';
+import { KuralHatasi, servisOlustur } from './servis.js';
+import { createMcpHandler } from './mcp.js';
+import { alanYoneticisi } from './alanlar.js';
+import { openStore } from './store.js';
+import { FOTO_SINIRI, fotoTemizle } from './foto.js';
+import { AYARLAR, KISILER, ROLLER } from '../src/cekirdek/katalog.js';
+import QRCode from 'qrcode';
+
+const TURLER = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const GOVDE_SINIRI = 16 * 1024;
+// Tek dış adres ortak ölçüm servisi; betiği yalnız resmî demo adresinde yüklenir (web/app.js). Dış yazı tipi yok.
+const CSP = "default-src 'self'; script-src 'self' https://olcum.ysfdurak.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://olcum.ysfdurak.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', yonetici: 'K-NBOZKURT' };
+
+export function createApp({ config, log = () => {}, simdi = Date.now }) {
+  const ozet = (v) => createHash('sha256').update(String(v)).digest();
+  const mcpAnahtarlari = config.mcpAnahtarlari.map(ozet);
+  const appOrigin = new URL(config.appUrl).origin;
+  const tuz = randomBytes(16).toString('hex'); // IP özeti için; yeniden başlatınca değişir (IP hiçbir yere yazılmaz)
+  const alanlar = config.demo ? alanYoneticisi({ config, simdi, log }) : null;
+  const kurumStore = config.demo ? null : openStore(join(config.dataDir, 'zimmet.db'));
+  const fotoDir = join(config.dataDir, 'foto');
+  if (!config.demo) mkdirSync(fotoDir, { recursive: true });
+  const servisler = new WeakMap();
+  const servisAl = (store) => {
+    let s = servisler.get(store);
+    if (!s) servisler.set(store, (s = servisOlustur({ store, simdi, demo: config.demo })));
+    return s;
+  };
+  const mcp = config.mcpEnabled ? createMcpHandler({ servis: () => servisAl(config.demo ? alanlar.vitrin() : kurumStore), demo: config.demo, log }) : null;
+
+  // Arayüz dosyaları açılışta belleğe alınır (web/ ve bir alt klasör); yalnız bilinen türler (dizin gezme olmaz).
+  const dosyalar = new Map();
+  const yukle = (dizin, onek) => {
+    for (const ad of readdirSync(dizin)) {
+      const tam = join(dizin, ad);
+      if (statSync(tam).isDirectory()) { if (!onek) yukle(tam, `/${ad}`); continue; }
+      if (TURLER[extname(ad)]) dosyalar.set(`${onek}/${ad}`, { tur: TURLER[extname(ad)], icerik: readFileSync(tam) });
+    }
+  };
+  yukle(config.webDir, '');
+
+  const ziyaretci = (req) => ozet(tuz + gercekIp(req)).toString('base64url').slice(0, 22);
+  const sayaclar = new Map();
+  /** Basit pencere sayacı: anahtar başına pencerede en çok `sinir` istek. */
+  function sinirla(anahtar, sinir, pencere) {
+    const an = simdi();
+    const k = sayaclar.get(anahtar);
+    if (!k || an - k.bas > pencere) { sayaclar.set(anahtar, { bas: an, n: 1, pencere }); return true; }
+    return ++k.n <= sinir;
+  }
+
+  function basliklar(res) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    // Kamera: kurumda telefondan fotoğraf çekmek için yalnız kendi alan adına izin.
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
+    res.setHeader('Content-Security-Policy', CSP);
+    if (config.guvenli) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  function json(res, durum, veri) {
+    res.statusCode = durum;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(veri));
+  }
+  const cerezler = (req) => Object.fromEntries(String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p.length === 2 && p[0]).map(([k, v]) => [k, decodeURIComponent(v)]));
+  function cerezYaz(res, ad, deger, saniye) {
+    const parca = [`${ad}=${encodeURIComponent(deger)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${saniye}`];
+    if (config.guvenli) parca.push('Secure');
+    const onceki = res.getHeader('Set-Cookie');
+    res.setHeader('Set-Cookie', [...(Array.isArray(onceki) ? onceki : onceki ? [onceki] : []), parca.join('; ')]);
+  }
+
+  function govdeOku(req, sinir) {
+    return new Promise((resolve, reject) => {
+      if (Number(req.headers['content-length'] || 0) > sinir) { req.resume(); return reject(new KuralHatasi('İstek çok büyük.', { durum: 413 })); }
+      let boyut = 0;
+      const parcalar = [];
+      req.on('data', (p) => {
+        boyut += p.length;
+        if (boyut > sinir) { reject(new KuralHatasi('İstek çok büyük.', { durum: 413 })); req.destroy(); } else parcalar.push(p);
+      });
+      req.on('end', () => resolve(Buffer.concat(parcalar)));
+      req.on('error', reject);
+    });
+  }
+  async function readJson(req) {
+    const metin = (await govdeOku(req, GOVDE_SINIRI)).toString('utf8');
+    try {
+      const veri = metin ? JSON.parse(metin) : {};
+      if (!veri || typeof veri !== 'object' || Array.isArray(veri)) throw new Error('nesne değil');
+      return veri;
+    } catch {
+      throw new KuralHatasi('İstek gövdesi geçerli JSON nesnesi olmalı.');
+    }
+  }
+
+  // --- Parola (kurum) ------------------------------------------------------------------
+  const parolaOzeti = (parola) => {
+    const tuzP = randomBytes(16);
+    return `scrypt$${tuzP.toString('base64url')}$${scryptSync(parola, tuzP, 64).toString('base64url')}`;
+  };
+  const parolaDogru = (parola, kayit) => {
+    const [, t, h] = String(kayit).split('$');
+    if (!t || !h) return false;
+    const beklenen = Buffer.from(h, 'base64url');
+    const gelen = scryptSync(String(parola), Buffer.from(t, 'base64url'), 64);
+    return beklenen.length === gelen.length && timingSafeEqual(beklenen, gelen);
+  };
+
+  const SAHTE_OZET = parolaOzeti(randomBytes(12).toString('hex')); // olmayan kullanıcıda da bir scrypt harcanır
+
+  /** İsteğin bağlamı: hangi alan (store) ve kim (oturum). */
+  function baglam(req) {
+    const c = cerezler(req);
+    if (config.demo) {
+      const store = alanlar.ac(c.zimmet_alan);
+      if (!store) return { store: null, oturum: null };
+      const rol = ROLLER[c.zimmet_rol] ? c.zimmet_rol : 'amir';
+      const kisi = KISILER.find((k) => k.kod === DEMO_KISI[rol]);
+      return { store, oturum: { rol, kisi: kisi.kod, ad: kisi.ad, demo: true } };
+    }
+    const token = c.zimmet_oturum;
+    if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+      const o = kurumStore.get('SELECT o.bitis, k.kod, k.ad, k.rol, k.eposta FROM oturum o JOIN kisi k ON k.kod = o.kisi WHERE o.ozet = ? AND k.aktif = 1', ozet(token).toString('hex'));
+      if (o && o.bitis > simdi() && o.rol !== 'calisan') return { store: kurumStore, oturum: { rol: o.rol, kisi: o.kod, ad: o.ad, eposta: o.eposta } };
+    }
+    return { store: kurumStore, oturum: null };
+  }
+
+  /**
+   * Kioskta işlemi yapan kişi. Demo: listeden seçilen kişi (doğrulama yok, demonun parçası).
+   * Kurum: sicil + PIN (her işlemde); giriş yapmış amir/yönetici kendi adına sicilsiz de işlem yapabilir.
+   */
+  function kioskKisi(store, oturum, g, kim) {
+    if (config.demo) {
+      const k = store.get('SELECT kod FROM kisi WHERE kod = ? AND aktif = 1', String(g.kisi || ''));
+      if (!k) throw new KuralHatasi('Önce kim olduğunu seç.', { durum: 400, kod: 'kisi_sec' });
+      return k.kod;
+    }
+    if (!g.sicil && oturum) return oturum.kisi;
+    if (!oturum && String(g.k || '') !== config.kioskKodu) throw new KuralHatasi('Kiosk bağlantısı geçersiz. Ekipmandaki QR kodu okutun.', { durum: 403, kod: 'kiosk_kodu' });
+    if (!sinirla(`pin:${kim}`, 30, 15 * 60_000)) throw new KuralHatasi('Bu cihazdan çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.', { durum: 429 });
+    const sicil = String(g.sicil || '').trim(), pin = String(g.pin || '');
+    if (!/^\d{3,10}$/.test(sicil) || !/^\d{6}$/.test(pin)) throw new KuralHatasi('Sicil numarası ve 6 haneli PIN gerekli.', { durum: 400, kod: 'pin' });
+    const an = simdi();
+    const d = store.get('SELECT sayi, son FROM pin_deneme WHERE sicil = ?', sicil);
+    if (d && d.sayi >= AYARLAR.pinDeneme && an - d.son < AYARLAR.pinKilitDk * 60_000) {
+      throw new KuralHatasi(`Bu sicil çok sayıda yanlış PIN nedeniyle ${Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - d.son)) / 60_000)} dakika kilitli. Amirine haber ver.`, { durum: 429, kod: 'kilit' });
+    }
+    const k = store.get('SELECT kod, pin FROM kisi WHERE sicil = ? AND aktif = 1', sicil);
+    const dogru = k?.pin ? parolaDogru(pin, k.pin) : (parolaDogru(pin, SAHTE_OZET), false);
+    if (!dogru) {
+      const sayi = d && an - d.son < AYARLAR.pinKilitDk * 60_000 ? d.sayi + 1 : 1;
+      store.run('INSERT INTO pin_deneme (sicil, sayi, son) VALUES (?, ?, ?) ON CONFLICT(sicil) DO UPDATE SET sayi = excluded.sayi, son = excluded.son', sicil, sayi, an);
+      if (sayi >= AYARLAR.pinDeneme && k) store.denetim(k.kod, 'pin_kilit', null, null, an);
+      throw new KuralHatasi(sayi >= AYARLAR.pinDeneme ? `Sicil ${AYARLAR.pinKilitDk} dakika kilitlendi.` : 'Sicil ya da PIN hatalı.', { durum: 401, kod: 'pin' });
+    }
+    if (d) store.run('DELETE FROM pin_deneme WHERE sicil = ?', sicil);
+    return k.kod;
+  }
+
+  async function api(req, res, path, sorgu) {
+    const yontem = req.method;
+    if (yontem !== 'GET' && yontem !== 'HEAD') {
+      // Başka bir siteden gelen form ya da fetch reddedilir (çerezler SameSite=Lax; bu ikinci katman).
+      const origin = req.headers.origin;
+      if (origin && origin !== appOrigin) return json(res, 403, { hata: 'İstek kaynağı reddedildi.' });
+      if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return json(res, 403, { hata: 'İstek kaynağı reddedildi.' });
+    }
+    const kim = ziyaretci(req);
+    const { store, oturum } = baglam(req);
+    const q = Object.fromEntries(sorgu);
+
+    // --- Alan ve oturum gerektirmeyenler ---------------------------------------
+    if (path === '/api/oturum' && yontem === 'GET') {
+      return json(res, 200, { demo: config.demo, alan: !!store && config.demo, oturum: oturum && { rol: oturum.rol, kisi: oturum.kisi, ad: oturum.ad, rolAd: ROLLER[oturum.rol].ad } });
+    }
+    if (path === '/api/demo' && yontem === 'POST') {
+      if (!config.demo) return json(res, 404, { hata: 'Bulunamadı.' });
+      const id = alanlar.olustur(kim);
+      cerezYaz(res, 'zimmet_alan', id, config.demoSaat * 3600);
+      return json(res, 201, { tamam: true, saat: config.demoSaat });
+    }
+    if (path === '/api/giris' && yontem === 'POST') {
+      if (config.demo) return json(res, 404, { hata: 'Bulunamadı.' });
+      if (!sinirla(`giris:${kim}`, 10, 15 * 60_000)) return json(res, 429, { hata: 'Çok fazla deneme. 15 dakika sonra tekrar deneyin.' });
+      const g = await readJson(req);
+      const k = kurumStore.get("SELECT * FROM kisi WHERE eposta = ? AND aktif = 1 AND rol != 'calisan'", String(g.eposta || '').trim().toLowerCase());
+      // Kullanıcı yoksa da aynı süreyi harca (var olan e-postaları zamanlamayla ayırt etmek zorlaşsın).
+      const dogru = k?.parola ? parolaDogru(g.parola, k.parola) : (parolaDogru(String(g.parola), SAHTE_OZET), false);
+      if (!dogru) return json(res, 401, { hata: 'E-posta ya da parola hatalı.' });
+      const token = randomBytes(32).toString('base64url');
+      kurumStore.run('DELETE FROM oturum WHERE bitis < ?', simdi());
+      kurumStore.run('INSERT INTO oturum (ozet, kisi, bitis) VALUES (?, ?, ?)', ozet(token).toString('hex'), k.kod, simdi() + config.oturumSaat * 3_600_000);
+      kurumStore.denetim(k.kod, 'giris', null, null, simdi());
+      cerezYaz(res, 'zimmet_oturum', token, config.oturumSaat * 3600);
+      return json(res, 200, { tamam: true });
+    }
+    if (path === '/api/cikis' && yontem === 'POST') {
+      const token = cerezler(req).zimmet_oturum;
+      if (!config.demo && token) kurumStore.run('DELETE FROM oturum WHERE ozet = ?', ozet(token).toString('hex'));
+      cerezYaz(res, config.demo ? 'zimmet_rol' : 'zimmet_oturum', '', 0);
+      return json(res, 200, { tamam: true });
+    }
+    if (!store) return json(res, 401, { hata: 'Deneme alanın yok ya da süresi doldu. Ana sayfadan yeni bir alan aç.', kod: 'alan_yok' });
+    const servis = servisAl(store);
+    // Kim tam bilgi görür (ekipmanın kimde olduğu, adıyla): demo, giriş yapmış amir/yönetici.
+    const tam = config.demo || !!oturum;
+    const kioskAcik = config.demo || !!oturum || String(q.k || '') === config.kioskKodu;
+
+    if (path === '/api/rol' && yontem === 'POST') {
+      if (!config.demo) return json(res, 404, { hata: 'Bulunamadı.' });
+      const { rol } = await readJson(req);
+      if (!ROLLER[rol]) throw new KuralHatasi('Bilinmeyen rol.');
+      cerezYaz(res, 'zimmet_rol', rol, config.demoSaat * 3600);
+      return json(res, 200, { rol, ad: ROLLER[rol].ad });
+    }
+    if (path === '/api/katalog' && yontem === 'GET') return json(res, 200, servis.katalog());
+
+    // --- Kiosk: ekipman kartı, teslim, iade, benim ekranım ----------------------
+    let m;
+    if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})$/.exec(path)) && yontem === 'GET') {
+      if (!kioskAcik) return json(res, 403, { hata: 'Kiosk bağlantısı geçersiz. Ekipmandaki QR kodu okutun.', kod: 'kiosk_kodu' });
+      return json(res, 200, servis.ekipman(m[1], tam));
+    }
+    if (path === '/api/kiosk' && yontem === 'GET') {
+      if (!kioskAcik) return json(res, 403, { hata: 'Kiosk bağlantısı geçersiz.', kod: 'kiosk_kodu' });
+      return json(res, 200, servis.kiosk(tam));
+    }
+    if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim'].includes(path)) {
+      const g = await readJson(req);
+      if (!sinirla(`kiosk:${kim}`, 120, 60_000)) return json(res, 429, { hata: 'Çok hızlı işlem.' });
+      const kisi = kioskKisi(store, oturum, g, kim);
+      if (path === '/api/teslim/on') return json(res, 200, servis.teslimOn(kisi, g.ekipman));
+      if (path === '/api/teslim') {
+        // Kapıya takılmak bir hata değil, iş sonucudur (engel kaydı yazılır): 200 + tamam:false.
+        const r = servis.teslimAl(kisi, g);
+        return json(res, r.tamam ? 201 : 200, r);
+      }
+      if (path === '/api/iade') return json(res, 200, servis.iade(kisi, kisi === oturum?.kisi ? oturum.rol : 'calisan', g));
+      return json(res, 200, servis.benim(kisi));
+    }
+    if (path === '/api/fotograf' && yontem === 'POST') {
+      if (config.demo) throw new KuralHatasi('Demoda gerçek fotoğraf yüklenmez; hazır sahne görsellerinden seçin.');
+      if (!oturum && String(sorgu.get('k') || '') !== config.kioskKodu) return json(res, 403, { hata: 'Yükleme bağlantısı geçersiz.' });
+      if (!sinirla(`foto:${kim}`, 30, 3_600_000)) return json(res, 429, { hata: 'Bu saat içinde çok sayıda fotoğraf yüklendi.' });
+      const { tur, veri } = fotoTemizle(await govdeOku(req, FOTO_SINIRI));
+      const id = store.sonrakiId('fotograf', 'F-', 5);
+      writeFileSync(join(fotoDir, `${id}.${tur}`), veri, { mode: 0o600 });
+      store.run("INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, 'bekleyen', 'bekleyen', NULL, ?, ?, ?)", id, `${id}.${tur}`, simdi(), oturum?.kisi ?? null);
+      return json(res, 201, { id });
+    }
+
+    // --- Oturum gerektirenler (rol denetimi serviste) -------------------------
+    if (!oturum) return json(res, 401, { hata: 'Giriş yapmalısınız.', kod: 'giris' });
+    const foto = /^\/api\/fotograf\/(F-\d{5})$/.exec(path);
+    if (foto && yontem === 'GET') {
+      const f = store.get("SELECT dosya FROM fotograf WHERE id = ? AND dosya IS NOT NULL AND sahip_tur != 'bekleyen'", foto[1]);
+      if (!f || !ROLLER[oturum.rol].yetki.includes('oku') || !existsSync(join(fotoDir, f.dosya))) return json(res, 404, { hata: 'Bulunamadı.' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', f.dosya.endsWith('.png') ? 'image/png' : 'image/jpeg');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      return res.end(readFileSync(join(fotoDir, f.dosya)));
+    }
+    if ((m = /^\/api\/qr\/([A-Z]{1,2}-\d{2})\.svg$/.exec(path)) && yontem === 'GET') {
+      if (!ROLLER[oturum.rol].yetki.includes('oku')) return json(res, 403, { hata: 'Bu işlem için yetkin yok.' });
+      servis.ekipman(m[1], true); // yoksa 404
+      // QR, ekipmanın kiosk sayfasını açar. Kurumda bağlantıya KIOSK_KODU girer (etiketi okutan sicil + PIN ile devam eder).
+      const hedef = `${config.appUrl}#/e/${m[1]}${config.demo ? '' : `?k=${encodeURIComponent(config.kioskKodu)}`}`;
+      const icerik = await QRCode.toString(hedef, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'image/svg+xml');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      return res.end(icerik);
+    }
+    if (yontem === 'GET' || yontem === 'HEAD') {
+      if (path === '/api/vardiya') return json(res, 200, servis.vardiya(oturum));
+      if (path === '/api/envanter') return json(res, 200, servis.envanter(oturum));
+      if (path === '/api/hasar') return json(res, 200, servis.hasarSicili(oturum));
+      if (path === '/api/belgeler') return json(res, 200, servis.belgeler(oturum));
+      if (path === '/api/kalici') return json(res, 200, servis.kalicilar(oturum));
+      if (path === '/api/pano') return json(res, 200, servis.pano(oturum));
+      if (path === '/api/denetim') return json(res, 200, servis.denetimKaydi(oturum, q));
+      if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/gecmis$/.exec(path))) return json(res, 200, servis.ekipmanDetay(oturum, m[1]));
+      if ((m = /^\/api\/tutanak\/(Z-\d{5})$/.exec(path))) return json(res, 200, servis.tutanak(oturum, m[1]));
+      return json(res, 404, { hata: 'Bulunamadı.' });
+    }
+    if (yontem !== 'POST') return json(res, 405, { hata: 'Yöntem desteklenmiyor.' });
+    const g = await readJson(req);
+    if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/durum$/.exec(path))) return json(res, 200, servis.durumDegistir(oturum, m[1], g));
+    if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/kontrol$/.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
+    if ((m = /^\/api\/zimmet\/(Z-\d{5})\/kayip$/.exec(path))) return json(res, 200, servis.kayipKarar(oturum, m[1], g));
+    if (path === '/api/belgeler') return json(res, 201, servis.belgeEkle(oturum, g));
+    if (path === '/api/kalici') return json(res, 201, servis.kaliciVer(oturum, g));
+    return json(res, 404, { hata: 'Bulunamadı.' });
+  }
+
+  async function handle(req, res) {
+    basliklar(res);
+    let url;
+    try {
+      url = new URL(req.url, 'http://x');
+      decodeURIComponent(url.pathname);
+    } catch {
+      return json(res, 400, { hata: 'Geçersiz adres.' });
+    }
+    const path = url.pathname;
+    try {
+      if (path === '/healthz') return json(res, 200, { ok: true });
+      if (!sinirla(`genel:${ziyaretci(req)}`, config.dakikalikIstek, 60_000)) {
+        res.setHeader('Retry-After', '60');
+        return json(res, 429, { hata: 'Çok hızlı istek gönderiyorsun. Bir dakika sonra tekrar dene.' });
+      }
+      if (path === '/mcp' || path.startsWith('/mcp/')) {
+        if (!mcp) return json(res, 404, { hata: 'MCP kapısı bu kurulumda kapalı.' });
+        const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || ''));
+        const sunulan = m?.[1] || path.slice('/mcp/'.length);
+        if (!sunulan || !mcpAnahtarlari.some((a) => timingSafeEqual(a, ozet(sunulan)))) return json(res, 401, { hata: 'Geçerli bir MCP erişim anahtarı gerekli.' });
+        if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return json(res, 405, { hata: 'Yöntem desteklenmiyor.' }); }
+        return await mcp.handle(req, res, await readJson(req));
+      }
+      if (path.startsWith('/api/')) return await api(req, res, path, url.searchParams);
+      if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { hata: 'Yöntem desteklenmiyor.' });
+      const dosya = dosyalar.get(path === '/' ? '/index.html' : path);
+      if (!dosya) return json(res, 404, { hata: 'Bulunamadı.' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', dosya.tur);
+      res.setHeader('Cache-Control', dosya.tur.startsWith('text/html') ? 'no-cache' : 'public, max-age=300');
+      return res.end(req.method === 'HEAD' ? undefined : dosya.icerik);
+    } catch (err) {
+      if (res.headersSent) return res.end();
+      if (err instanceof KuralHatasi) return json(res, err.durum, { hata: err.message, kod: err.kod });
+      log(`Beklenmeyen hata: ${err?.stack || err}`);
+      return json(res, 500, { hata: 'İstek işlenemedi.' });
+    }
+  }
+
+  /** Saatlik: sayaçlar, demo alanları, eski oturumlar. */
+  function bakim() {
+    const an = simdi();
+    for (const [k, v] of sayaclar) if (an - v.bas > v.pencere) sayaclar.delete(k);
+    if (alanlar) { alanlar.temizle(); return; }
+    kurumStore.run('DELETE FROM oturum WHERE bitis < ?', an);
+    // Fotoğraf saklama (KVKK: gereğinden uzun tutma). Bağlanmamış yüklemeler 1 gün, hasar fotoğrafları FOTO_SAKLAMA_GUN sonra
+    // silinir; satır kalır (dosya: NULL), geçmişte "fotoğraf vardı, süresi dolunca silindi" görünür.
+    const sil = (satirlar, neden) => {
+      for (const f of satirlar) {
+        rmSync(join(fotoDir, f.dosya), { force: true });
+        kurumStore.run('UPDATE fotograf SET dosya = NULL WHERE id = ?', f.id);
+      }
+      if (satirlar.length) kurumStore.denetim('sistem', 'foto_silindi', null, { adet: satirlar.length, neden }, an);
+    };
+    sil(kurumStore.all("SELECT id, dosya FROM fotograf WHERE sahip_tur = 'bekleyen' AND dosya IS NOT NULL AND tarih < ?", an - 86_400_000), 'bağlanmadı');
+    if (config.fotoSaklamaGun > 0) {
+      // Hasar fotoğrafı onarım kararı için gerekir; ekipman yeniden "uygun" olduktan ve süre geçtikten sonra silinir.
+      const sinir = an - config.fotoSaklamaGun * 86_400_000;
+      sil(kurumStore.all(`SELECT f.id, f.dosya FROM fotograf f JOIN zimmet z ON z.id = f.sahip_id JOIN ekipman e ON e.kod = z.ekipman
+        WHERE f.sahip_tur = 'zimmet' AND f.dosya IS NOT NULL AND f.tarih < ? AND e.durum = 'uygun'`, sinir), 'saklama süresi');
+    }
+    kurumStore.run('DELETE FROM pin_deneme WHERE son < ?', an - 86_400_000);
+  }
+  const kapat = () => { alanlar?.kapat(); kurumStore?.close(); };
+
+  return { handle, bakim, kapat, parolaOzeti, kurumStore };
+}

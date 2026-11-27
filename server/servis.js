@@ -1,0 +1,399 @@
+// Uygulama servisi: web ve MCP aynı işlevleri çağırır. Her işlev önce yetkiye bakar, sonra kuralları (src/cekirdek/kurallar.js)
+// uygular, yazmaları tek işlemde yapar ve denetim kaydına yazar. HTTP bilmez.
+//
+// Kim sorusu iki parçadır:
+//   oturum : ekranı kullanan (rol + kişi). Amir ve yönetici ekranları buna bakar.
+//   kisi   : teslim alan ya da iade eden çalışan. Kioskta her işlemde ayrıca doğrulanır (demoda listeden seçilir,
+//            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
+import { AYARLAR, BELGE_TURLERI, EKIPMANLAR, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul } from '../src/cekirdek/katalog.js';
+import { EKIPMAN_DURUMLARI, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, iadeSonucu, kayipSuphesi, kontrolDurumu, teslimKapilari } from '../src/cekirdek/kurallar.js';
+import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
+
+export { KuralHatasi };
+
+const metin = (v, en = 400) => String(v ?? '').trim().slice(0, en);
+const KOD = /^[A-Z]{1,2}-\d{2}$/;
+const ZID = /^Z-\d{5}$/;
+
+export function servisOlustur({ store, simdi = Date.now, demo = true }) {
+  const yetki = (oturum, y) => {
+    if (!oturum || !ROLLER[oturum.rol]?.yetki.includes(y)) throw new KuralHatasi('Bu işlem için yetkin yok.', { durum: 403, kod: 'yetki' });
+  };
+  const kisiAdi = (kod) => store.get('SELECT ad FROM kisi WHERE kod = ?', kod)?.ad || (kod === 'sistem' ? 'Sistem' : kod);
+  const ekipmanAl = (kod) => {
+    if (!KOD.test(String(kod || ''))) throw new KuralHatasi('Ekipman kodu geçersiz.', { durum: 404, kod: 'yok' });
+    const e = store.get('SELECT * FROM ekipman WHERE kod = ?', kod);
+    if (!e) throw new KuralHatasi(`${kod} kayıtlı değil.`, { durum: 404, kod: 'yok' });
+    return e;
+  };
+  const kisiAl = (kod) => {
+    const k = store.get('SELECT kod, sicil, ad, rol, vardiya, aktif FROM kisi WHERE kod = ?', String(kod || ''));
+    if (!k || !k.aktif) throw new KuralHatasi('Kişi bulunamadı.', { durum: 404, kod: 'kisi' });
+    return k;
+  };
+  const acikZimmetler = () => store.all('SELECT z.id, z.ekipman, z.kisi, z.alis, z.kalici, z.tutanak, e.tur FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE z.iade IS NULL');
+  const acikZimmet = (ekipman) => store.get('SELECT * FROM zimmet WHERE ekipman = ? AND iade IS NULL', ekipman);
+  const belgeleri = (kisi) => store.all('SELECT tur, bitis, belge_no FROM belge WHERE kisi = ? ORDER BY bitis DESC', kisi);
+  const sonBelge = (kisi, tur) => store.get('SELECT tur, bitis, belge_no FROM belge WHERE kisi = ? AND tur = ? ORDER BY bitis DESC LIMIT 1', kisi, tur);
+  const fotolar = (sahipTur, sahipId) => store.all('SELECT id, sahne, dosya, tarih FROM fotograf WHERE sahip_tur = ? AND sahip_id = ? ORDER BY tarih', sahipTur, sahipId)
+    .map((f) => ({ id: f.id, tarih: f.tarih, sahne: f.sahne, url: f.sahne ? `sahne/${f.sahne}.svg` : f.dosya ? `api/fotograf/${f.id}` : null, silindi: !f.sahne && !f.dosya }));
+
+  /** Ekipmanın kioskta görünen hali. tam: kimin elinde olduğu adıyla (amir, yönetici ve demo). */
+  function ekipmanKarti(e, tam) {
+    const tur = turBul(e.tur);
+    const z = acikZimmet(e.kod);
+    return {
+      kod: e.kod, ad: e.ad, tur: e.tur, turAd: tur.ad, bolge: e.bolge, durum: e.durum, durumAd: EKIPMAN_DURUMLARI[e.durum], durumNotu: e.durum_notu,
+      kontrol: kontrolDurumu(e.son_kontrol, tur.periyotAy, simdi()), sonKontrol: e.son_kontrol,
+      belge: tur.belge ? { kod: tur.belge, ad: belgeTuruBul(tur.belge).ad } : null, liste: tur.liste, kalici: tur.kalici,
+      kimde: z ? { zimmet: z.id, kisi: tam ? z.kisi : undefined, ad: tam ? kisiAdi(z.kisi) : undefined, alis: z.alis, kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()) } : null,
+    };
+  }
+
+  /** Aynı kişi aynı ekipmanda aynı kapıya 10 dakika içinde tekrar takılırsa ikinci kez yazılmaz (sayfa yenileme şişirmesin). */
+  function engelYaz(kisi, ekipman, kapi, neden, an) {
+    const var_ = store.get('SELECT 1 FROM engel WHERE kisi = ? AND ekipman = ? AND kapi = ? AND tarih > ?', kisi, ekipman, kapi, an - 10 * 60_000);
+    if (!var_) store.run('INSERT INTO engel (tarih, ekipman, kisi, kapi, neden) VALUES (?, ?, ?, ?, ?)', an, ekipman, kisi, kapi, neden);
+  }
+
+  function kapilar(kisi, e, cevaplar) {
+    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: acikZimmetler(), cevaplar, simdi: simdi() });
+  }
+
+  const api = {
+    katalog() {
+      return {
+        demo,
+        turler: TURLER, belgeTurleri: BELGE_TURLERI, ayarlar: AYARLAR, vardiyalar: VARDIYALAR,
+        kapilar: KAPI_ADLARI, iadeDurumlari: IADE_DURUMLARI, ekipmanDurumlari: EKIPMAN_DURUMLARI, sahneler: SAHNELER,
+        roller: Object.fromEntries(Object.entries(ROLLER).map(([k, v]) => [k, v.ad])),
+        // Kişi listesi yalnız demoda (kioskta "kimsin?" seçimi). Kurumda kiosk sicil + PIN ister, adlar dışarı verilmez.
+        kisiler: demo ? KISILER.map(({ kod, sicil, ad, rol, vardiya }) => ({ kod, sicil, ad, rol, vardiya })) : [],
+      };
+    },
+
+    /** Kiosk ekipman ızgarası (QR okutmanın demo karşılığı). */
+    kiosk(tam) {
+      return { ekipmanlar: store.all('SELECT * FROM ekipman ORDER BY tur, kod').map((e) => ekipmanKarti(e, tam)) };
+    },
+    ekipman(kod, tam) { return ekipmanKarti(ekipmanAl(kod), tam); },
+
+    /** Teslimden önce ilk üç kapı (kontrol listesi sorulmadan). Takılırsa engel yazılır: amir "kim neden alamadı" görür. */
+    teslimOn(kisiKod, ekipKod) {
+      const kisi = kisiAl(kisiKod), e = ekipmanAl(ekipKod);
+      const s = kapilar(kisi, e, null);
+      if (!s.gecti) store.islem(() => engelYaz(kisi.kod, e.kod, s.kapi, s.neden, simdi()));
+      return { ...s, ekipman: e.kod, kisi: kisi.kod, ad: kisi.ad, liste: turBul(e.tur).liste };
+    },
+
+    /** Teslim: dört kapı. 4. kapıda "hayır" varsa ekipman kullanım dışına alınır (kimse almasın) ve amire düşer. */
+    teslimAl(kisiKod, g) {
+      const kisi = kisiAl(kisiKod), e = ekipmanAl(g.ekipman);
+      const tur = turBul(e.tur);
+      if (tur.kalici) throw new KuralHatasi('Tablet vardiyalık verilmez; kalıcı zimmeti depo yöneticisi tutanakla verir.', { durum: 409, kod: 'kalici' });
+      const cevaplar = {};
+      for (const m of tur.liste) if (typeof g.cevaplar?.[m] === 'boolean') cevaplar[m] = g.cevaplar[m];
+      const an = simdi();
+      return store.islem(() => {
+        const s = kapilar(kisi, e, cevaplar);
+        if (!s.gecti) {
+          if (!s.eksik) engelYaz(kisi.kod, e.kod, s.kapi, s.neden, an);
+          if (s.kapi === 4 && s.hayirlar?.length) {
+            const not = `Vardiya başı kontrolde hayır: ${s.hayirlar.join('; ')}`;
+            store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", metin(not), e.kod);
+            store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, 'kullanim_disi', metin(not), kisi.kod);
+            store.denetim(kisi.kod, 'kullanim_disi', e.kod, { neden: 'kontrol_listesi', maddeler: s.hayirlar.join('; ') }, an);
+          }
+          return { tamam: false, kapi: s.kapi, kapiAd: KAPI_ADLARI[s.kapi], neden: s.neden, hayirlar: s.hayirlar || [] };
+        }
+        const id = store.sonrakiId('zimmet', 'Z-', 5);
+        store.run('INSERT INTO zimmet (id, ekipman, kisi, alis, kalici) VALUES (?, ?, ?, ?, 0)', id, e.kod, kisi.kod, an);
+        for (const m of tur.liste) store.run('INSERT INTO kontrol_cevabi (zimmet, madde, cevap) VALUES (?, ?, 1)', id, m);
+        store.denetim(kisi.kod, 'teslim', e.kod, { zimmet: id }, an);
+        const v = vardiyaOf(an);
+        return { tamam: true, id, ekipman: e.kod, ad: kisi.ad, alis: an, vardiyaBitis: v.bit };
+      });
+    },
+
+    /**
+     * İade. Elinde olan iade eder; amir başkası adına iade alabilir (vardiya bitti, çalışan çıktı).
+     * Hasarlı ya da eksik parça: ekipman kullanım dışına geçer; geri açmak amirin işidir.
+     */
+    iade(kisiKod, oturumRol, g) {
+      const kisi = kisiAl(kisiKod), e = ekipmanAl(g.ekipman);
+      const z = acikZimmet(e.kod);
+      if (!z) throw new KuralHatasi(`${e.kod} kimsenin üzerinde görünmüyor; zaten iade edilmiş.`, { durum: 409, kod: 'acik_yok' });
+      const adina = z.kisi !== kisi.kod;
+      if (adina && !ROLLER[oturumRol]?.yetki.includes('adina_iade')) throw new KuralHatasi(`${e.kod} senin üzerinde değil.`, { durum: 403, kod: 'baskasinda' });
+      if (z.kalici && !ROLLER[oturumRol]?.yetki.includes('kalici')) throw new KuralHatasi('Kalıcı zimmetin iadesini depo yöneticisi tutanakla alır.', { durum: 403, kod: 'kalici' });
+      const durum = String(g.durum || 'saglam');
+      const not = metin(g.not, 400);
+      const sonuc = iadeSonucu(durum, not);
+      const an = simdi();
+      const sahneler = Array.isArray(g.fotolar) ? g.fotolar.slice(0, 3).map(String) : [];
+      return store.islem(() => {
+        store.run('UPDATE zimmet SET iade = ?, iade_durumu = ?, iade_notu = ?, iade_eden = ? WHERE id = ?', an, durum, not || null, kisi.kod, z.id);
+        if (sonuc.olay) {
+          store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', an, e.kod, sonuc.olay, not, kisi.kod, z.id);
+          store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", not, e.kod);
+          store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', an + 1, e.kod, 'kullanim_disi', `${IADE_DURUMLARI[durum]} iade: otomatik kullanım dışı.`, 'sistem', z.id);
+        }
+        for (const f of sahneler) {
+          if (demo) {
+            if (!SAHNELER.some((s) => s.kod === f)) continue;
+            store.run('INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, ?, ?, ?, NULL, ?, ?)', store.sonrakiId('fotograf', 'F-', 5), 'zimmet', z.id, f, an, kisi.kod);
+          } else {
+            store.run("UPDATE fotograf SET sahip_tur = 'zimmet', sahip_id = ? WHERE id = ? AND sahip_tur = 'bekleyen'", z.id, f);
+          }
+        }
+        store.denetim(kisi.kod, adina ? 'adina_iade' : 'iade', e.kod, { zimmet: z.id, durum, sahibi: adina ? z.kisi : undefined }, an);
+        return { tamam: true, zimmet: z.id, ekipman: e.kod, durum, durumAd: IADE_DURUMLARI[durum], kullanimDisi: !!sonuc.olay, sure: an - z.alis };
+      });
+    },
+
+    /** Çalışanın kendi ekranı: üzerindekiler, belgeleri, son hareketleri (yalnız kendisi). */
+    benim(kisiKod) {
+      const kisi = kisiAl(kisiKod), an = simdi();
+      const acik = store.all('SELECT z.id, z.ekipman, z.alis, z.kalici, z.tutanak, z.iade, e.ad, e.tur FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE z.kisi = ? AND z.iade IS NULL ORDER BY z.alis', kisi.kod)
+        .map((z) => ({ ...z, kalici: !!z.kalici, kayip: kayipSuphesi(z, an), turAd: turBul(z.tur).ad }));
+      const belgeler = BELGE_TURLERI.map((b) => {
+        const s = sonBelge(kisi.kod, b.kod);
+        return { tur: b.kod, ad: b.ad, bitis: s?.bitis ?? null, ...belgeDurumu(s, an) };
+      });
+      const son = store.all('SELECT z.id, z.ekipman, z.alis, z.iade, z.iade_durumu FROM zimmet z WHERE z.kisi = ? AND z.iade IS NOT NULL ORDER BY z.alis DESC LIMIT 10', kisi.kod);
+      return { kisi: { kod: kisi.kod, ad: kisi.ad, sicil: kisi.sicil, vardiya: kisi.vardiya }, acik, belgeler, son, vardiya: vardiyaOf(an) };
+    },
+
+    /** Vardiya amirinin ekranı: şu an sahada ne var, ne eksik, kim neden alamadı. */
+    vardiya(oturum) {
+      yetki(oturum, 'vardiya');
+      const an = simdi(), v = vardiyaOf(an);
+      const acik = store.all(`SELECT z.id, z.ekipman, z.kisi, z.alis, z.kalici, e.tur, e.ad AS ekipmanAd, k.ad FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman JOIN kisi k ON k.kod = z.kisi
+        WHERE z.iade IS NULL AND z.kalici = 0 ORDER BY z.alis`).map((z) => ({ ...z, turAd: turBul(z.tur).ad, kayip: kayipSuphesi(z, an), grup: kayipSuphesi(z, an) ? 'kayip' : z.alis >= v.bas ? 'bu' : 'onceki' }));
+      const engeller = store.all('SELECT g.*, k.ad FROM engel g JOIN kisi k ON k.kod = g.kisi WHERE g.tarih > ? ORDER BY g.tarih DESC', an - GUN);
+      const kullanimDisi = store.all("SELECT * FROM ekipman WHERE durum != 'uygun' ORDER BY kod").map((e) => {
+        const o = store.get("SELECT tarih, tur, not_metni, kim FROM olay WHERE ekipman = ? AND tur IN ('kullanim_disi', 'kayip', 'hasar', 'eksik') ORDER BY tarih DESC LIMIT 1", e.kod);
+        return { kod: e.kod, ad: e.ad, durum: e.durum, durumAd: EKIPMAN_DURUMLARI[e.durum], not: e.durum_notu, tarih: o?.tarih ?? null, kim: o ? kisiAdi(o.kim) : null };
+      });
+      const belgeUyari = [];
+      for (const k of store.all("SELECT kod, ad, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY ad")) {
+        for (const b of BELGE_TURLERI) {
+          const s = sonBelge(k.kod, b.kod);
+          if (!s) continue;
+          const d = belgeDurumu(s, an);
+          if (d.durum === 'doldu' && d.kalanGun < -90) continue; // çok eski dolmuşlar listeyi kalabalıklaştırmasın (belgeler sayfasında var)
+          if (d.durum === 'doldu' || d.durum === 'yaklasiyor') belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: s.bitis, ...d });
+        }
+      }
+      const kontrolUyari = store.all('SELECT * FROM ekipman ORDER BY kod').map((e) => ({ kod: e.kod, ad: e.ad, ...kontrolDurumu(e.son_kontrol, turBul(e.tur).periyotAy, an) }))
+        .filter((k) => ['gecti', 'yok', 'yaklasiyor'].includes(k.durum));
+      const say = (g) => acik.filter((z) => z.grup === g).length;
+      return { vardiya: v, acik, engeller, kullanimDisi, belgeUyari: belgeUyari.sort((a, b) => a.kalanGun - b.kalanGun), kontrolUyari,
+        ozet: { bu: say('bu'), onceki: say('onceki'), kayip: say('kayip'), engel: engeller.length, kullanimDisi: kullanimDisi.length } };
+    },
+
+    envanter(oturum) {
+      yetki(oturum, 'oku');
+      const an = simdi();
+      const hasar = new Map(store.all("SELECT ekipman, count(*) n FROM olay WHERE tur IN ('hasar', 'eksik') AND tarih > ? GROUP BY ekipman", an - 60 * GUN).map((r) => [r.ekipman, r.n]));
+      return { ekipmanlar: store.all('SELECT * FROM ekipman ORDER BY tur, kod').map((e) => ({ ...ekipmanKarti(e, true), hasar60: hasar.get(e.kod) || 0 })) };
+    },
+
+    /** Ekipmanın geçmişi: hareketler, olaylar, fotoğraflar. Sicil ekipmana bağlıdır, kişiye değil. */
+    ekipmanDetay(oturum, kod) {
+      yetki(oturum, 'oku');
+      const e = ekipmanAl(kod), an = simdi();
+      const hareketler = store.all('SELECT z.*, k.ad FROM zimmet z JOIN kisi k ON k.kod = z.kisi WHERE z.ekipman = ? ORDER BY z.alis DESC LIMIT 40', e.kod)
+        .map((z) => ({ id: z.id, kisi: z.kisi, ad: z.ad, alis: z.alis, iade: z.iade, durum: z.iade_durumu, durumAd: z.iade_durumu === 'kayip' ? 'Kayıp' : IADE_DURUMLARI[z.iade_durumu] || null, not: z.iade_notu, iadeEden: z.iade_eden && z.iade_eden !== z.kisi ? kisiAdi(z.iade_eden) : null, kalici: !!z.kalici, tutanak: z.tutanak, fotolar: fotolar('zimmet', z.id) }));
+      const olaylar = store.all('SELECT tarih, tur, not_metni AS not_, kim, zimmet FROM olay WHERE ekipman = ? ORDER BY tarih DESC', e.kod).map((o) => ({ ...o, not: o.not_, not_: undefined, kimAd: kisiAdi(o.kim) }));
+      const son30 = store.all('SELECT alis, iade FROM zimmet WHERE ekipman = ? AND kalici = 0 AND (iade IS NULL OR iade > ?)', e.kod, an - 30 * GUN);
+      const saat = son30.reduce((t, z) => t + (Math.min(z.iade ?? an, an) - Math.max(z.alis, an - 30 * GUN)), 0) / SAAT;
+      return { ...ekipmanKarti(e, true), hareketler, olaylar, kullanim: { teslim30: son30.length, saat30: Math.round(saat), oran: Math.round((saat / (30 * 24)) * 100) } };
+    },
+
+    /** Hasar sicili: son 60 günde hasarlı ya da eksik dönen ekipman. Kişi sıralaması yoktur (bilinçli). */
+    hasarSicili(oturum) {
+      yetki(oturum, 'oku');
+      const an = simdi(), bas = an - 60 * GUN;
+      const satirlar = store.all(`SELECT e.kod, e.ad, e.tur, e.durum,
+          (SELECT count(*) FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik') AND o.tarih > ?) AS hasar,
+          (SELECT count(*) FROM zimmet z WHERE z.ekipman = e.kod AND z.alis > ?) AS teslim,
+          (SELECT not_metni FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik') ORDER BY o.tarih DESC LIMIT 1) AS sonNot,
+          (SELECT max(tarih) FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik')) AS sonTarih
+        FROM ekipman e`, bas, bas).filter((r) => r.hasar > 0).sort((a, b) => b.hasar - a.hasar || b.sonTarih - a.sonTarih)
+        .map((r) => ({ ...r, turAd: turBul(r.tur).ad, durumAd: EKIPMAN_DURUMLARI[r.durum], oran: r.teslim ? Math.round((r.hasar / r.teslim) * 1000) / 10 : null }));
+      const turler = TURLER.map((t) => ({ tur: t.kod, ad: t.ad, hasar: satirlar.filter((r) => r.tur === t.kod).reduce((s, r) => s + r.hasar, 0) })).filter((t) => t.hasar);
+      return { gun: 60, satirlar, turler };
+    },
+
+    /** Amir: ekipmanı kullanım dışına alır ya da geri açar; kayıp ekipman bulununca geri açılır. */
+    durumDegistir(oturum, kod, g) {
+      yetki(oturum, 'durum_degistir');
+      const e = ekipmanAl(kod), yeni = String(g.durum || ''), not = metin(g.not, 300), an = simdi();
+      if (!['uygun', 'kullanim_disi'].includes(yeni)) throw new KuralHatasi('Durum uygun ya da kullanım dışı olmalı (kayıp kararı açık zimmetten verilir).');
+      if (yeni === e.durum) throw new KuralHatasi(`${e.kod} zaten ${EKIPMAN_DURUMLARI[yeni].toLowerCase()}.`);
+      if (not.length < 5) throw new KuralHatasi('Kısa bir gerekçe yaz (ör. "Ekran değişti, servis kontrol etti").');
+      if (yeni === 'kullanim_disi' && acikZimmet(e.kod)) throw new KuralHatasi(`${e.kod} şu an birinin üzerinde; önce iade alın.`, { durum: 409 });
+      if (yeni === 'uygun') {
+        const kd = kontrolDurumu(e.son_kontrol, turBul(e.tur).periyotAy, an);
+        if (kd.durum === 'gecti' || kd.durum === 'yok') throw new KuralHatasi(`${e.kod}: periyodik kontrolün süresi dolmuş; önce kontrol kaydını gir.`, { durum: 409, kod: 'kontrol' });
+      }
+      const olay = yeni === 'uygun' ? (e.durum === 'kayip' ? 'bulundu' : 'geri_acildi') : 'kullanim_disi';
+      return store.islem(() => {
+        store.run('UPDATE ekipman SET durum = ?, durum_notu = ? WHERE kod = ?', yeni, yeni === 'uygun' ? null : not, e.kod);
+        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, olay, not, oturum.kisi);
+        store.denetim(oturum.kisi, 'durum_degisti', e.kod, { onceki: e.durum, yeni, not }, an);
+        return api.ekipman(e.kod, true);
+      });
+    },
+
+    /** Periyodik kontrol kaydı (forklift, reach, kemer). Uygunsuzsa ekipman kullanım dışına geçer. */
+    kontrolKaydet(oturum, kod, g) {
+      yetki(oturum, 'durum_degistir');
+      const e = ekipmanAl(kod), tur = turBul(e.tur), an = simdi();
+      if (!tur.periyotAy) throw new KuralHatasi(`${tur.ad} için periyodik kontrol tutulmuyor.`);
+      const t = Date.parse(`${String(g.tarih || '')}T12:00:00+03:00`);
+      if (!Number.isFinite(t) || t > an + GUN || t < an - 365 * GUN) throw new KuralHatasi('Kontrol tarihi bugünden ileri ya da bir yıldan eski olamaz.');
+      const uygun = g.uygun === true, not = metin(g.not, 300);
+      if (!uygun && not.length < 5) throw new KuralHatasi('Uygunsuzluğu kısaca yaz.');
+      return store.islem(() => {
+        if (uygun) store.run('UPDATE ekipman SET son_kontrol = ? WHERE kod = ?', t, e.kod);
+        else {
+          if (acikZimmet(e.kod)) throw new KuralHatasi(`${e.kod} şu an birinin üzerinde; önce iade alın.`, { durum: 409 });
+          store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", `Periyodik kontrol uygunsuz: ${not}`, e.kod);
+        }
+        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun ? 'kontrol' : 'kullanim_disi', uygun ? `Periyodik kontrol uygun (${g.tarih}). ${not}`.trim() : `Periyodik kontrol uygunsuz: ${not}`, oturum.kisi);
+        store.denetim(oturum.kisi, 'kontrol_girildi', e.kod, { tarih: g.tarih, uygun }, an);
+        return api.ekipman(e.kod, true);
+      });
+    },
+
+    /** Kayıp şüphesine amir kararı: bulundu (iade alınır) ya da kayıp (ekipman listeden düşer, olay yazılır). */
+    kayipKarar(oturum, zid, g) {
+      yetki(oturum, 'kayip_karar');
+      if (!ZID.test(String(zid))) throw new KuralHatasi('Zimmet bulunamadı.', { durum: 404 });
+      const z = store.get('SELECT * FROM zimmet WHERE id = ?', zid);
+      if (!z || z.iade != null) throw new KuralHatasi('Bu zimmet açık değil.', { durum: 409 });
+      if (z.kalici) throw new KuralHatasi('Kalıcı zimmet kayıp şüphesine düşmez.', { durum: 409 });
+      const karar = String(g.karar || ''), not = metin(g.not, 300), an = simdi();
+      if (karar === 'bulundu') {
+        const r = api.iade(oturum.kisi, oturum.rol, { ekipman: z.ekipman, durum: g.durum || 'saglam', not: g.not, fotolar: g.fotolar });
+        store.islem(() => store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', an, z.ekipman, 'bulundu', not || 'Amir iade aldı.', oturum.kisi, z.id));
+        return r;
+      }
+      if (karar !== 'kayip') throw new KuralHatasi('Karar "bulundu" ya da "kayıp" olmalı.');
+      if (not.length < 5) throw new KuralHatasi('Nerede arandığını ve kime haber verildiğini kısaca yaz.');
+      return store.islem(() => {
+        store.run("UPDATE zimmet SET iade = ?, iade_durumu = 'kayip', iade_notu = ?, iade_eden = ? WHERE id = ?", an, not, oturum.kisi, z.id);
+        store.run("UPDATE ekipman SET durum = 'kayip', durum_notu = ? WHERE kod = ?", not, z.ekipman);
+        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', an, z.ekipman, 'kayip', not, oturum.kisi, z.id);
+        store.denetim(oturum.kisi, 'kayip', z.ekipman, { zimmet: z.id }, an);
+        return { tamam: true, zimmet: z.id, ekipman: z.ekipman, durum: 'kayip' };
+      });
+    },
+
+    /** Belge tablosu: kişi × belge türü. */
+    belgeler(oturum) {
+      yetki(oturum, 'oku');
+      const an = simdi();
+      return {
+        turler: BELGE_TURLERI,
+        kisiler: store.all("SELECT kod, ad, sicil, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY vardiya, ad").map((k) => ({
+          ...k, belgeler: Object.fromEntries(BELGE_TURLERI.map((b) => { const s = sonBelge(k.kod, b.kod); return [b.kod, { bitis: s?.bitis ?? null, no: s?.belge_no ?? null, ...belgeDurumu(s, an) }]; })),
+        })),
+      };
+    },
+    belgeEkle(oturum, g) {
+      yetki(oturum, 'belge');
+      const kisi = kisiAl(g.kisi), tur = belgeTuruBul(String(g.tur || '')), an = simdi();
+      if (!tur) throw new KuralHatasi('Belge türü geçersiz.');
+      const bitis = Date.parse(`${String(g.bitis || '')}T23:59:00+03:00`);
+      if (!Number.isFinite(bitis) || bitis <= an) throw new KuralHatasi('Bitiş tarihi bugünden sonra olmalı.');
+      if (bitis > an + 10 * 365 * GUN) throw new KuralHatasi('Bitiş tarihi 10 yıldan uzun olamaz.');
+      const no = metin(g.belgeNo, 40) || null;
+      return store.islem(() => {
+        store.run('INSERT INTO belge (kisi, tur, baslangic, bitis, belge_no, ekleyen, tarih) VALUES (?, ?, ?, ?, ?, ?, ?)', kisi.kod, tur.kod, gunBasi(an), bitis, no, oturum.kisi, an);
+        store.denetim(oturum.kisi, 'belge_eklendi', kisi.kod, { tur: tur.kod, bitis: g.bitis }, an);
+        return { tamam: true, kisi: kisi.kod, tur: tur.kod, bitis, ...belgeDurumu({ bitis }, an) };
+      });
+    },
+
+    /** Kalıcı zimmetler (tablet): kimde, hangi tutanakla. */
+    kalicilar(oturum) {
+      yetki(oturum, 'oku');
+      const acik = store.all('SELECT z.id, z.ekipman, z.kisi, z.alis, z.tutanak, k.ad, e.ad AS ekipmanAd FROM zimmet z JOIN kisi k ON k.kod = z.kisi JOIN ekipman e ON e.kod = z.ekipman WHERE z.kalici = 1 AND z.iade IS NULL ORDER BY z.alis');
+      const bosta = store.all("SELECT e.kod, e.ad, e.durum FROM ekipman e WHERE e.tur = 'tablet' AND NOT EXISTS (SELECT 1 FROM zimmet z WHERE z.ekipman = e.kod AND z.iade IS NULL) ORDER BY e.kod");
+      return { acik, bosta, kisiler: store.all("SELECT kod, ad, rol FROM kisi WHERE aktif = 1 ORDER BY rol, ad") };
+    },
+    kaliciVer(oturum, g) {
+      yetki(oturum, 'kalici');
+      const e = ekipmanAl(g.ekipman), kisi = kisiAl(g.kisi), an = simdi();
+      if (!turBul(e.tur).kalici) throw new KuralHatasi(`${e.kod} vardiyalık ekipman; kalıcı zimmet yalnız tablet gibi kişiye verilen cihazlar için.`);
+      if (e.durum !== 'uygun') throw new KuralHatasi(`${e.kod} ${EKIPMAN_DURUMLARI[e.durum].toLowerCase()}.`, { durum: 409 });
+      if (acikZimmet(e.kod)) throw new KuralHatasi(`${e.kod} zaten zimmetli.`, { durum: 409 });
+      const not = metin(g.not, 300) || null;
+      return store.islem(() => {
+        const sayac = Number(store.meta('tutanak_sayac') || 0) + 1;
+        store.meta('tutanak_sayac', sayac);
+        const tutanak = `ZT-${new Date(an + 3 * SAAT).getUTCFullYear()}-${String(sayac).padStart(3, '0')}`;
+        const id = store.sonrakiId('zimmet', 'Z-', 5);
+        store.run('INSERT INTO zimmet (id, ekipman, kisi, alis, kalici, tutanak, veren, iade_notu) VALUES (?, ?, ?, ?, 1, ?, ?, ?)', id, e.kod, kisi.kod, an, tutanak, oturum.kisi, not);
+        store.denetim(oturum.kisi, 'kalici_zimmet', e.kod, { zimmet: id, kisi: kisi.kod, tutanak }, an);
+        return { tamam: true, id, tutanak };
+      });
+    },
+    /** Yazdırılabilir zimmet tutanağı (teslim ya da iade). */
+    tutanak(oturum, zid) {
+      yetki(oturum, 'oku');
+      if (!ZID.test(String(zid))) throw new KuralHatasi('Tutanak bulunamadı.', { durum: 404 });
+      const z = store.get('SELECT * FROM zimmet WHERE id = ? AND kalici = 1', zid);
+      if (!z) throw new KuralHatasi('Tutanak bulunamadı.', { durum: 404 });
+      const e = store.get('SELECT * FROM ekipman WHERE kod = ?', z.ekipman), k = store.get('SELECT kod, ad, sicil, rol FROM kisi WHERE kod = ?', z.kisi);
+      return { id: z.id, tutanak: z.tutanak, ekipman: { kod: e.kod, ad: e.ad, tur: turBul(e.tur).ad }, kisi: { ...k, rolAd: ROLLER[k.rol]?.ad }, alis: z.alis, iade: z.iade, iadeDurumu: z.iade_durumu, veren: z.veren ? kisiAdi(z.veren) : null, iadeAlan: z.iade_eden ? kisiAdi(z.iade_eden) : null, not: z.iade_notu };
+    },
+
+    /** Depo yöneticisinin panosu: son 30 gün ve haftalık eğilim. Kişi sıralaması yok. */
+    pano(oturum) {
+      yetki(oturum, 'denetim');
+      const an = simdi(), bas = an - 30 * GUN;
+      const teslim = store.get('SELECT count(*) n FROM zimmet WHERE kalici = 0 AND alis > ?', bas).n;
+      const engelKapi = Object.fromEntries([1, 2, 3, 4].map((k) => [k, store.get('SELECT count(*) n FROM engel WHERE kapi = ? AND tarih > ?', k, bas).n]));
+      const hasar = store.get("SELECT count(*) n FROM olay WHERE tur IN ('hasar', 'eksik') AND tarih > ?", bas).n;
+      const kayip = store.get("SELECT count(*) n FROM olay WHERE tur = 'kayip' AND tarih > ?", bas).n;
+      const gecIade = store.all('SELECT alis, iade FROM zimmet WHERE kalici = 0 AND alis > ? AND iade IS NOT NULL', bas).filter((z) => z.iade - z.alis > AYARLAR.kayipSaat * SAAT).length;
+      // Kullanım oranı: türün ekipman-saatinin ne kadarında biri üzerindeydi (kullanım dışı ekipman da paydadadır).
+      const kullanim = TURLER.filter((t) => !t.kalici).map((t) => {
+        const adet = EKIPMANLAR.filter((e) => e.tur === t.kod).length;
+        const zz = store.all('SELECT z.alis, z.iade FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE e.tur = ? AND z.kalici = 0 AND (z.iade IS NULL OR z.iade > ?)', t.kod, bas);
+        const saat = zz.reduce((s, z) => s + (Math.min(z.iade ?? an, an) - Math.max(z.alis, bas)), 0) / SAAT;
+        const kd = store.get("SELECT count(*) n FROM ekipman WHERE tur = ? AND durum != 'uygun'", t.kod).n;
+        return { tur: t.kod, ad: t.ad, adet, kullanimDisi: kd, oran: Math.round((saat / (adet * 30 * 24)) * 100) };
+      });
+      const hafta = [];
+      for (let i = 7; i >= 0; i--) {
+        const h0 = gunBasi(an) - (i * 7 + 6) * GUN, h1 = gunBasi(an) - i * 7 * GUN + GUN;
+        hafta.push({ bas: h0, teslim: store.get('SELECT count(*) n FROM zimmet WHERE kalici = 0 AND alis >= ? AND alis < ?', h0, h1).n,
+          engel: store.get('SELECT count(*) n FROM engel WHERE tarih >= ? AND tarih < ?', h0, h1).n,
+          hasar: store.get("SELECT count(*) n FROM olay WHERE tur IN ('hasar', 'eksik') AND tarih >= ? AND tarih < ?", h0, h1).n });
+      }
+      const v = api.vardiya({ rol: 'yonetici', kisi: oturum.kisi });
+      return { teslim, engelKapi, engel: Object.values(engelKapi).reduce((a, b) => a + b, 0), hasar, kayip, gecIade, kullanim, hafta,
+        simdi: { acik: v.ozet.bu + v.ozet.onceki + v.ozet.kayip, kayip: v.ozet.kayip, kullanimDisi: v.ozet.kullanimDisi, belgeDoldu: v.belgeUyari.filter((b) => b.durum === 'doldu').length, belgeYaklasiyor: v.belgeUyari.filter((b) => b.durum === 'yaklasiyor').length, kontrolGecti: v.kontrolUyari.filter((k) => k.durum !== 'yaklasiyor').length } };
+    },
+
+    denetimKaydi(oturum, q = {}) {
+      yetki(oturum, 'denetim');
+      const limit = Math.min(500, Math.max(1, Number(q.limit) || 150));
+      return { kayitlar: store.all('SELECT * FROM denetim ORDER BY id DESC LIMIT ?', limit).map((k) => ({ ...k, kimAd: kisiAdi(k.kim), ayrinti: k.ayrinti ? JSON.parse(k.ayrinti) : null })) };
+    },
+
+    /** MCP ve "alabilir mi?" sorusu için: kapılara bakar, hiçbir şey yazmaz. */
+    teslimKontrolu(kisiKod, ekipKod) {
+      const kisi = kisiAl(kisiKod), e = ekipmanAl(ekipKod);
+      const s = kapilar(kisi, e, null);
+      return { kisi: kisi.ad, ekipman: e.kod, alabilir: s.gecti, kapi: s.kapi, kapiAd: s.kapi ? KAPI_ADLARI[s.kapi] : null, neden: s.neden, sonraki: s.gecti ? (s.listeBekliyor ? 'Vardiya başı kontrol listesi sorulacak.' : 'Doğrudan teslim edilebilir.') : null };
+    },
+    kisiBul: (kod) => kisiBul(kod),
+  };
+  return api;
+}
