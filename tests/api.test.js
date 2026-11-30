@@ -95,7 +95,13 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.equal((await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'kullanim_disi', not: 'Deneme amaçlı kapatma' } })).durum, 200);
   assert.equal((await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'uygun', not: 'Geri açılıyor ama kontrol yok' } })).veri.kod, 'kontrol', 'kontrolü geçmiş ekipman geri açılmaz');
   const bugun = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-  assert.equal((await s.istek('/api/ekipman/YK-02/kontrol', { govde: { tarih: bugun, uygun: true, not: 'Rapor 2026-114' } })).veri.kontrol.durum, 'zamaninda');
+  const kontrolYanit = (ek) => s.istek('/api/ekipman/YK-02/kontrol', { govde: { tarih: bugun, uygun: true, not: 'Yıllık kontrol', ...ek } });
+  assert.equal((await kontrolYanit({})).veri.kod, 'katip', 'İSG-KATİP sözleşmesi işaretlenmeden uygun rapor alınmaz');
+  assert.equal((await kontrolYanit({ katip: true })).veri.kod, 'imza', 'imza türü seçilmeli');
+  const yk = (await kontrolYanit({ katip: true, imza: 'e_imza', raporNo: 'PK-2026-114' })).veri;
+  assert.equal(yk.kontrol.durum, 'zamaninda');
+  assert.deepEqual(yk.sonRapor, { katip: true, imza: 'e_imza', imzaAd: 'Güvenli e-imza', no: 'PK-2026-114' });
+  assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O04', sebep: 'is_kazasi', baslangic: bugun } })).durum, 403, 'eğitim şartını yönetici koyar');
   assert.equal((await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2031-01-01' } })).durum, 403, 'belgeyi amir değil yönetici girer');
   assert.equal((await s.istek('/api/pano')).durum, 403);
   assert.equal((await s.istek('/api/qr/FL-03.svg')).basliklar.get('content-type'), 'image/svg+xml');
@@ -104,6 +110,18 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.equal((await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2031-01-01' } })).durum, 201);
   assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-03' } })).veri.kapi, 1, 'belge yenilendi; FL-03 hâlâ kullanım dışı');
   assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true);
+  // İşe dönüş eğitimi şartı: açıkken belge isteyen ekipman verilmez (2. kapı), belge istemeyen verilir
+  const sart = await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'is_kazasi', baslangic: bugun } });
+  assert.equal(sart.durum, 201);
+  assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'is_kazasi', baslangic: bugun } })).durum, 409, 'aynı sebeple ikinci açık şart olmaz');
+  const sartEngel = (await s.istek("/api/teslim/on", { govde: { kisi: "K-O09", ekipman: "FL-04" } })).veri;
+  assert.equal(sartEngel.kapi, 2);
+  assert.match(sartEngel.neden, /İş kazası sonrası işe dönüş nedeniyle ilave eğitim bekleniyor/);
+  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'T-05' } })).veri.gecti, true, 'el terminali belge istemez');
+  assert.ok((await s.istek('/api/belgeler')).veri.egitimSartlari.some((x) => x.kisi === 'K-O09' && x.egitim === null));
+  assert.equal((await s.istek(`/api/egitim-sarti/${sart.veri.id}/verildi`, { govde: { tarih: bugun } })).durum, 200);
+  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true, 'eğitim verilince kapı açılır');
+  assert.ok((await s.istek('/api/denetim')).veri.kayitlar.some((x) => x.eylem === 'egitim_verildi'));
   const k = await s.istek('/api/kalici', { govde: { ekipman: 'TB-03', kisi: 'K-SARSLAN', not: 'Kılıf ve şarj aleti' } });
   assert.equal(k.durum, 201);
   assert.match(k.veri.tutanak, /^ZT-\d{4}-003$/);

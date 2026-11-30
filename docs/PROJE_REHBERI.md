@@ -86,7 +86,7 @@ Zimmetli olmak ayrı bir durum değil: açık zimmet (`iade IS NULL`) olan "uygu
 
 | Seçim | Neden | Elenen |
 | --- | --- | --- |
-| Node 22 + yerleşik `node:sqlite` | Kalkan, Arıza Defteri, Pusula ile aynı yığın; güvenlik temeli, Dockerfile, Caddy kalıpları aynen | Python/FastAPI |
+| Node 26 (LTS) + yerleşik `node:sqlite` | Kalkan, Arıza Defteri, Pusula ile aynı yığın; güvenlik temeli, Dockerfile, Caddy kalıpları aynen | Python/FastAPI |
 | Bağımlılık: MCP SDK, zod, **qrcode** | QR'ı sunucuda SVG olarak üretmek için küçük, saf JS bir paket (Nabız'da da aynı); dış QR servisi veri sızdırırdı | Dış QR API'leri, tarayıcıda kanvas |
 | PIN: scrypt özeti, parola ile aynı işlev | 6 haneli PIN tek başına zayıftır; asıl koruma kilit + kiosk kodu + hız sınırı. Özet, veritabanı çalınırsa PIN'lerin düz görünmesini engeller | Düz PIN, bcrypt (ek paket) |
 | Sabit zamanlı karşılaştırma ve **sahte özet** | Var olmayan sicilde de bir scrypt harcanır; yanıt süresinden "bu sicil var mı" anlaşılmaz | — |
@@ -165,6 +165,21 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 
 **Ders:** "Kemal FL-03'ü alamıyor" hatasını 15 test bulmadı, çünkü testler sabit bir saatte çalışıyordu; demo turunu gerçek saatte görevle yürütmek buldu.
 
+## 8b. Mevzuat güncellemesi (Güncellik Radarı, 30 Kasım 2026)
+
+İki yönetmelik değişikliği koda kural olarak girdi. İkisi de **[doğrulanacak]**: kaynaklar ikincil özetti; Resmî Gazete metni ve İSG uzmanıyla teyit edilmeli.
+
+| Değişiklik | Kodda ne oldu | Nerede |
+| --- | --- | --- |
+| İş ekipmanları yönetmeliği (23.12.2025): İSG-KATİP'te sözleşmesi olmadan düzenlenen periyodik kontrol raporu geçersiz; güvenli e-imzalı rapor geçerli; işletme dışında kullanılan seyyar ekipmanla birlikte son rapor bulunmalı | "Uygun" kontrol kaydı İSG-KATİP onayı ve imza türü olmadan alınmaz (`kontrolRaporu`). Rapor no ve imza türü ekipmanda saklanır (`son_rapor`), kiosk/QR ve detay sayfasında "Son rapor" satırı görünür. Uygunsuz sonuç her durumda kullanım dışına alır | `src/cekirdek/kurallar.js`, `server/servis.js › kontrolKaydet` |
+| İSG eğitimleri yönetmeliği (2.4.2026): 6 aydan uzun ayrılıkta bilgi yenileme, iş kazası sonrası işe dönüşte ilave eğitim | Yönetici kişiye "işe dönüş eğitimi şartı" koyar (`egitim_sarti` tablosu). Şart açıkken belge isteyen ekipman verilmez (2. kapı); "Eğitim verildi" deyince kapı açılır. Demo: Okan Güler | `teslimKapilari`, Belgeler sayfası, `/api/egitim-sarti` |
+
+**Karar → sonuç:** Eğitim şartı yalnız belge isteyen ekipmanı (forklift, reach truck, transpalet, kemer) kapatır; el terminali ve telsiz verilmeye devam eder. Yönetmelik eğitimi işe dönüş için ister, ekipman için değil; Zimmet'in yapabildiği, riskli ekipmanın teslimini durdurmak. Hangi ekipmanların kapsanacağı kurum kararıdır.
+
+**Kalkan bağı (V2):** Kalkan'da kaza kaydı kapandığında buraya "iş kazası" sebebiyle şart açılacak. Kural iki uygulamada da hazır, bağlayan MCP çağrısı V2'de.
+
+**Şöyle daha iyi olur:** Eski veritabanlarında `son_rapor` boş; ilk yeni kontrol girilene kadar "ayrıntısı girilmemiş" yazar. İstersen yöneticiye "raporu eksik ekipman" listesi eklenebilir.
+
 ## 9. Bilinen sınırlar ve sonraki adımlar
 
 - **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
@@ -220,4 +235,5 @@ C: Kioskta oturum açık kalsın mı. Her işlemde PIN istemek yavaş, ama ortak
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-11-30 | 0.1.1 | Güncellik Radarı (§8b): periyodik kontrol raporu (İSG-KATİP, imza türü, rapor no; QR'da son rapor), işe dönüş eğitimi şartı (2. kapı), demo verisi sürüm 2; Node 26. 17 test + duman testi. |
 | 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |

@@ -1,6 +1,6 @@
 {
   "name": "zimmet",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Zimmet: paylaşımlı depo ekipmanının (terminal, telsiz, forklift anahtarı, kemer) vardiyalık teslim ve iadesi; belge, kontrol listesi ve hasar sicili (web + MCP).",
