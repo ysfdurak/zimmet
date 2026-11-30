@@ -5,7 +5,8 @@
 //   belgeDurumu        yetki belgesi geçerli mi, yaklaşıyor mu, doldu mu
 //   kontrolDurumu      periyodik kontrol (raf ve kemer gibi) zamanında mı
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
-import { AYARLAR, belgeTuruBul } from './katalog.js';
+//   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
+import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul } from './katalog.js';
 
 export const GUN = 86_400_000;
 export const SAAT = 3_600_000;
@@ -47,9 +48,10 @@ export function kontrolDurumu(sonKontrol, periyotAy, simdi, ayar = AYARLAR) {
  * @param {{tur:string, bitis:number}[]} o.belgeler       kişinin belgeleri
  * @param {{ekipman:string, kisi:string, tur:string}[]} o.acikZimmetler  bütün açık zimmetler
  * @param {Record<string, boolean>|null} o.cevaplar  kontrol listesi cevapları (null: henüz sorulmadı, ilk üç kapıya bakılır)
+ * @param {{sebep:string, baslangic:number}[]} [o.egitimSartlari]  kişinin açık işe dönüş eğitimi şartları
  * @returns {{ gecti: boolean, kapi: number|null, neden: string|null, hayirlar?: string[] }}
  */
-export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, cevaplar = null, simdi }) {
+export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, cevaplar = null, simdi, egitimSartlari = [] }) {
   // 1. Ekipman uygun mu?
   if (ekipman.durum === 'kullanim_disi') return { gecti: false, kapi: 1, neden: `${ekipman.kod} kullanım dışı${ekipman.durum_notu ? `: ${ekipman.durum_notu}` : ''}.` };
   if (ekipman.durum === 'kayip') return { gecti: false, kapi: 1, neden: `${ekipman.kod} kayıp olarak işaretli.` };
@@ -64,6 +66,12 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
     const ad = belgeTuruBul(tur.belge)?.ad || tur.belge;
     if (bd.durum === 'yok') return { gecti: false, kapi: 2, neden: `${tur.ad} için ${ad} gerekli; kayıtlı belgen yok.` };
     if (bd.durum === 'doldu') return { gecti: false, kapi: 2, neden: `${ad} süren ${-bd.kalanGun} gün önce doldu.` };
+    // Belge geçerli olsa da işe dönüş eğitimi bekleniyorsa ekipman verilmez
+    const sart = egitimSartlari[0];
+    if (sart) {
+      const s = EGITIM_SEBEPLERI[sart.sebep] || { ad: sart.sebep, egitim: 'eğitim' };
+      return { gecti: false, kapi: 2, neden: `${s.ad} nedeniyle ${s.egitim} bekleniyor; eğitim kaydı girilmeden ${tur.ad} verilmez.` };
+    }
   }
   // 3. Aynı türden açık zimmet var mı?
   const ayniTur = acikZimmetler.filter((z) => z.kisi === kisi.kod && z.tur === ekipman.tur);
@@ -90,5 +98,17 @@ export function kayipSuphesi(zimmet, simdi, ayar = AYARLAR) {
   return !zimmet.kalici && zimmet.iade == null && simdi - zimmet.alis > ayar.kayipSaat * SAAT;
 }
 
-export const KAPI_ADLARI = { 1: 'Ekipman uygun değil', 2: 'Belge yok ya da süresi dolmuş', 3: 'Aynı türden açık zimmet', 4: 'Kontrol listesinde sorun' };
+export const KAPI_ADLARI = { 1: 'Ekipman uygun değil', 2: 'Belge ya da eğitim eksik', 3: 'Aynı türden açık zimmet', 4: 'Kontrol listesinde sorun' };
 export const EKIPMAN_DURUMLARI = { uygun: 'Uygun', kullanim_disi: 'Kullanım dışı', kayip: 'Kayıp' };
+
+/**
+ * Periyodik kontrol raporu (uygun sonuç için). İSG-KATİP'te sözleşmesi olmayan kişinin raporu geçersizdir:
+ * kayıt alınmaz. Uygunsuz sonuç ekipmanı her durumda kullanım dışına aldığı için bu denetimden geçmez.
+ * @returns {{ katip: true, imza: string, no: string|null }}
+ */
+export function kontrolRaporu({ katip, imza, raporNo }) {
+  if (katip !== true) throw new KuralHatasi('Raporu düzenleyen kişinin İSG-KATİP\'te bu iş yeriyle sözleşmesi olmalı; sözleşmesiz düzenlenen periyodik kontrol raporu geçersizdir.', { kod: 'katip' });
+  if (!IMZA_TURLERI[imza]) throw new KuralHatasi('Raporun imza türünü seç (güvenli e-imza ya da ıslak imza).', { kod: 'imza' });
+  const no = String(raporNo ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
+  return { katip: true, imza, no: no || null };
+}

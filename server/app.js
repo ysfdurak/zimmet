@@ -308,6 +308,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/kontrol$/.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
     if ((m = /^\/api\/zimmet\/(Z-\d{5})\/kayip$/.exec(path))) return json(res, 200, servis.kayipKarar(oturum, m[1], g));
     if (path === '/api/belgeler') return json(res, 201, servis.belgeEkle(oturum, g));
+    if (path === '/api/egitim-sarti') return json(res, 201, servis.egitimSartiEkle(oturum, g));
+    if ((m = /^\/api\/egitim-sarti\/(\d{1,9})\/verildi$/.exec(path))) return json(res, 200, servis.egitimVerildi(oturum, m[1], g));
     if (path === '/api/kalici') return json(res, 201, servis.kaliciVer(oturum, g));
     return json(res, 404, { hata: 'Bulunamadı.' });
   }

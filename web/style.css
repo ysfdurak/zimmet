@@ -248,3 +248,5 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
   .ekipman-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .imzalar { grid-template-columns: 1fr; }
 }
+.satir-ici { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 6px; }
+.satir-ici input[type='date'] { width: auto; }

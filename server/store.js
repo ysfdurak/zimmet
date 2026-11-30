@@ -1,7 +1,7 @@
 // SQLite deposu (Node'un yerleşik node:sqlite modülü; ek paket yok). Her SQL parametrelidir.
 // Bir dosya = bir çalışma alanı: kurum kurulumunda tek dosya (zimmet.db), demoda her ziyaretçiye ayrı dosya.
 //
-//   ekipman      paylaşımlı ekipman: durum (uygun / kullanim_disi / kayip), son periyodik kontrol
+//   ekipman      paylaşımlı ekipman: durum (uygun / kullanim_disi / kayip), son periyodik kontrol ve raporu (son_rapor, JSON)
 //   kisi         çalışan, amir, yönetici; kurumda PIN ya da parola özeti
 //   belge        yetki belgeleri (kişi × tür × bitiş)
 //   zimmet       teslim ve iade hareketi; kontrol_cevabi teslimdeki kontrol listesi cevapları
@@ -10,6 +10,7 @@
 //   fotograf     hasar fotoğrafları: demoda hazır sahne kodu, kurumda diskteki dosya
 //   oturum       amir ve yönetici oturumları (yalnız kurum); pin_deneme yanlış PIN sayacı
 //   denetim      kim, ne zaman, neyi değiştirdi (yalnız eklenir)
+//   egitim_sarti işe dönüş eğitimi şartı (6 aydan uzun ayrılık, iş kazası); egitim NULL ise açık, 2. kapıyı kapatır
 import { DatabaseSync } from 'node:sqlite';
 
 const SEMA = `
@@ -45,12 +46,23 @@ const SEMA = `
   CREATE TABLE IF NOT EXISTS pin_deneme (sicil TEXT PRIMARY KEY, sayi INTEGER NOT NULL, son INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS denetim (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, kim TEXT NOT NULL, eylem TEXT NOT NULL, nesne TEXT, ayrinti TEXT);
+  CREATE TABLE IF NOT EXISTS egitim_sarti (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kisi TEXT NOT NULL REFERENCES kisi(kod), sebep TEXT NOT NULL CHECK (sebep IN ('uzun_ayrilik', 'is_kazasi')),
+    baslangic INTEGER NOT NULL, egitim INTEGER, ekleyen TEXT NOT NULL, kapatan TEXT, tarih INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS egitim_sarti_kisi ON egitim_sarti (kisi, egitim);
 `;
+
+/** Eski dosyalara sonradan eklenen sütunlar (CREATE TABLE IF NOT EXISTS var olan tabloya sütun eklemez). */
+function gocler(db) {
+  const sutunlar = new Set(db.prepare('PRAGMA table_info(ekipman)').all().map((s) => s.name));
+  if (!sutunlar.has('son_rapor')) db.exec('ALTER TABLE ekipman ADD COLUMN son_rapor TEXT');
+}
 
 /** Bir çalışma alanı dosyasını açar (yoksa oluşturur). */
 export function openStore(dosya) {
   const db = new DatabaseSync(dosya);
   db.exec(SEMA);
+  gocler(db);
   const hazir = new Map();
   /** Hazırlanmış sorgular önbelleklenir (aynı SQL tekrar derlenmez). */
   const q = (sql) => {

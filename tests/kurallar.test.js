@@ -62,3 +62,26 @@ test('belge ve periyodik kontrol durumu, kayıp şüphesi', () => {
   assert.equal(kayipSuphesi({ alis: simdi - 11 * SAAT, iade: null, kalici: 0 }, simdi), false);
   assert.equal(kayipSuphesi({ alis: simdi - 90 * GUN, iade: null, kalici: 1 }, simdi), false, 'kalıcı zimmet kayıp olmaz');
 });
+
+test('periyodik kontrol raporu: İSG-KATİP sözleşmesi ve imza türü şart', async () => {
+  const { kontrolRaporu } = await import('../src/cekirdek/kurallar.js');
+  assert.throws(() => kontrolRaporu({ imza: 'e_imza' }), (e) => e.kod === 'katip');
+  assert.throws(() => kontrolRaporu({ katip: 'evet', imza: 'e_imza' }), (e) => e.kod === 'katip', 'yalnız true kabul');
+  assert.throws(() => kontrolRaporu({ katip: true, imza: 'faks' }), (e) => e.kod === 'imza');
+  assert.deepEqual(kontrolRaporu({ katip: true, imza: 'islak', raporNo: '  PK-7 ' }), { katip: true, imza: 'islak', no: 'PK-7' });
+  assert.equal(kontrolRaporu({ katip: true, imza: 'e_imza' }).no, null);
+});
+
+test('2. kapı: açık işe dönüş eğitimi şartı belge isteyen ekipmanı kapatır', async () => {
+  const { teslimKapilari } = await import('../src/cekirdek/kurallar.js');
+  const { turBul } = await import('../src/cekirdek/katalog.js');
+  const simdi = Date.UTC(2026, 10, 30, 9);
+  const ortak = { kisi: { kod: 'K-O01', ad: 'Ali' }, belgeler: [{ tur: 'forklift', bitis: simdi + 400 * 86_400_000 }], acikZimmetler: [], simdi };
+  const fl = { kod: 'FL-01', tur: 'forklift', durum: 'uygun', son_kontrol: simdi - 10 * 86_400_000 };
+  assert.equal(teslimKapilari({ ...ortak, ekipman: fl, tur: turBul('forklift') }).gecti, true);
+  const s = teslimKapilari({ ...ortak, ekipman: fl, tur: turBul('forklift'), egitimSartlari: [{ sebep: 'uzun_ayrilik', baslangic: simdi }] });
+  assert.equal(s.kapi, 2);
+  assert.match(s.neden, /6 aydan uzun ayrılık nedeniyle bilgi yenileme eğitimi bekleniyor/);
+  const t = { kod: 'T-01', tur: 'terminal', durum: 'uygun', son_kontrol: null };
+  assert.equal(teslimKapilari({ ...ortak, ekipman: t, tur: turBul('terminal'), egitimSartlari: [{ sebep: 'uzun_ayrilik', baslangic: simdi }] }).gecti, true, 'belge istemeyen ekipman etkilenmez');
+});

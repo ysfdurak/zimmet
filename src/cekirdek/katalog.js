@@ -77,6 +77,24 @@ export const AYARLAR = {
   pinKilitDk: 15, // ... bu kadar dakika kilit
 };
 
+/**
+ * İşe dönüş eğitimi şartları (Güncellik Radarı, 30 Kasım 2026). Çalışanların İSG Eğitimlerinin Usul ve Esasları
+ * Hakkında Yönetmelik (2 Nisan 2026): altı aydan uzun ayrılıkta işe dönüşte bilgi yenileme eğitimi, iş kazası ya da
+ * meslek hastalığı sonrası işe dönüşte ilave eğitim. Şart açıkken belge isteyen ekipman verilmez (2. kapı).
+ * [doğrulanacak: Resmî Gazete metni ve İSG uzmanı; eğitimin hangi ekipmanlar için şart sayılacağı kurum kararıdır]
+ */
+export const EGITIM_SEBEPLERI = {
+  uzun_ayrilik: { ad: '6 aydan uzun ayrılık', egitim: 'bilgi yenileme eğitimi' },
+  is_kazasi: { ad: 'İş kazası sonrası işe dönüş', egitim: 'ilave eğitim' },
+};
+
+/**
+ * Periyodik kontrol raporunun imza türü. İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği
+ * değişikliği (23 Aralık 2025): İSG-KATİP'te sözleşmesi olmadan düzenlenen periyodik kontrol raporu geçersiz;
+ * güvenli elektronik imzalı rapor geçerli. [doğrulanacak: Resmî Gazete metni ve İSG uzmanı]
+ */
+export const IMZA_TURLERI = { e_imza: 'Güvenli e-imza', islak: 'Islak imza' };
+
 /** Demo için hazır sahne görselleri (hasar fotoğrafı yerine). */
 export const SAHNELER = [
   { kod: 'ekran-catlak', ad: 'Çatlak terminal ekranı' },

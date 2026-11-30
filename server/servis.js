@@ -5,8 +5,8 @@
 //   oturum : ekranı kullanan (rol + kişi). Amir ve yönetici ekranları buna bakar.
 //   kisi   : teslim alan ya da iade eden çalışan. Kioskta her işlemde ayrıca doğrulanır (demoda listeden seçilir,
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
-import { AYARLAR, BELGE_TURLERI, EKIPMANLAR, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul } from '../src/cekirdek/katalog.js';
-import { EKIPMAN_DURUMLARI, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, iadeSonucu, kayipSuphesi, kontrolDurumu, teslimKapilari } from '../src/cekirdek/kurallar.js';
+import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul } from '../src/cekirdek/katalog.js';
+import { EKIPMAN_DURUMLARI, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, teslimKapilari } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 
 export { KuralHatasi };
@@ -44,7 +44,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     const z = acikZimmet(e.kod);
     return {
       kod: e.kod, ad: e.ad, tur: e.tur, turAd: tur.ad, bolge: e.bolge, durum: e.durum, durumAd: EKIPMAN_DURUMLARI[e.durum], durumNotu: e.durum_notu,
-      kontrol: kontrolDurumu(e.son_kontrol, tur.periyotAy, simdi()), sonKontrol: e.son_kontrol,
+      kontrol: kontrolDurumu(e.son_kontrol, tur.periyotAy, simdi()), sonKontrol: e.son_kontrol, sonRapor: raporOku(e.son_rapor),
       belge: tur.belge ? { kod: tur.belge, ad: belgeTuruBul(tur.belge).ad } : null, liste: tur.liste, kalici: tur.kalici,
       kimde: z ? { zimmet: z.id, kisi: tam ? z.kisi : undefined, ad: tam ? kisiAdi(z.kisi) : undefined, alis: z.alis, kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()) } : null,
     };
@@ -56,8 +56,19 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     if (!var_) store.run('INSERT INTO engel (tarih, ekipman, kisi, kapi, neden) VALUES (?, ?, ?, ?, ?)', an, ekipman, kisi, kapi, neden);
   }
 
+  const acikEgitimSartlari = (kisi) => store.all('SELECT id, sebep, baslangic FROM egitim_sarti WHERE kisi = ? AND egitim IS NULL ORDER BY baslangic', kisi);
+  const raporOku = (j) => {
+    if (!j) return null;
+    try {
+      const r = JSON.parse(j);
+      return { katip: r.katip === true, imza: r.imza, imzaAd: IMZA_TURLERI[r.imza] || null, no: r.no || null };
+    } catch {
+      return null;
+    }
+  };
+
   function kapilar(kisi, e, cevaplar) {
-    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: acikZimmetler(), cevaplar, simdi: simdi() });
+    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: acikZimmetler(), cevaplar, simdi: simdi(), egitimSartlari: acikEgitimSartlari(kisi.kod) });
   }
 
   const api = {
@@ -65,7 +76,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       return {
         demo,
         turler: TURLER, belgeTurleri: BELGE_TURLERI, ayarlar: AYARLAR, vardiyalar: VARDIYALAR,
-        kapilar: KAPI_ADLARI, iadeDurumlari: IADE_DURUMLARI, ekipmanDurumlari: EKIPMAN_DURUMLARI, sahneler: SAHNELER,
+        kapilar: KAPI_ADLARI, iadeDurumlari: IADE_DURUMLARI, ekipmanDurumlari: EKIPMAN_DURUMLARI, sahneler: SAHNELER, egitimSebepleri: EGITIM_SEBEPLERI, imzaTurleri: IMZA_TURLERI,
         roller: Object.fromEntries(Object.entries(ROLLER).map(([k, v]) => [k, v.ad])),
         // Kişi listesi yalnız demoda (kioskta "kimsin?" seçimi). Kurumda kiosk sicil + PIN ister, adlar dışarı verilmez.
         kisiler: demo ? KISILER.map(({ kod, sicil, ad, rol, vardiya }) => ({ kod, sicil, ad, rol, vardiya })) : [],
@@ -256,14 +267,16 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       if (!Number.isFinite(t) || t > an + GUN || t < an - 365 * GUN) throw new KuralHatasi('Kontrol tarihi bugünden ileri ya da bir yıldan eski olamaz.');
       const uygun = g.uygun === true, not = metin(g.not, 300);
       if (!uygun && not.length < 5) throw new KuralHatasi('Uygunsuzluğu kısaca yaz.');
+      // Uygun sonuç geçerli bir rapora dayanmalı (İSG-KATİP sözleşmesi, imza türü). Uygunsuz sonuç her durumda kullanım dışına alır.
+      const rapor = uygun ? kontrolRaporu(g) : null;
       return store.islem(() => {
-        if (uygun) store.run('UPDATE ekipman SET son_kontrol = ? WHERE kod = ?', t, e.kod);
+        if (uygun) store.run('UPDATE ekipman SET son_kontrol = ?, son_rapor = ? WHERE kod = ?', t, JSON.stringify(rapor), e.kod);
         else {
           if (acikZimmet(e.kod)) throw new KuralHatasi(`${e.kod} şu an birinin üzerinde; önce iade alın.`, { durum: 409 });
           store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", `Periyodik kontrol uygunsuz: ${not}`, e.kod);
         }
-        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun ? 'kontrol' : 'kullanim_disi', uygun ? `Periyodik kontrol uygun (${g.tarih}). ${not}`.trim() : `Periyodik kontrol uygunsuz: ${not}`, oturum.kisi);
-        store.denetim(oturum.kisi, 'kontrol_girildi', e.kod, { tarih: g.tarih, uygun }, an);
+        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun ? 'kontrol' : 'kullanim_disi', uygun ? `Periyodik kontrol uygun (${g.tarih}${rapor.no ? `, rapor ${rapor.no}` : ''}, ${IMZA_TURLERI[rapor.imza].toLocaleLowerCase('tr')}). ${not}`.trim() : `Periyodik kontrol uygunsuz: ${not}`, oturum.kisi);
+        store.denetim(oturum.kisi, 'kontrol_girildi', e.kod, { tarih: g.tarih, uygun, ...(rapor ? { rapor: rapor.no, imza: rapor.imza, katip: true } : {}) }, an);
         return api.ekipman(e.kod, true);
       });
     },
@@ -301,7 +314,40 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
         kisiler: store.all("SELECT kod, ad, sicil, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY vardiya, ad").map((k) => ({
           ...k, belgeler: Object.fromEntries(BELGE_TURLERI.map((b) => { const s = sonBelge(k.kod, b.kod); return [b.kod, { bitis: s?.bitis ?? null, no: s?.belge_no ?? null, ...belgeDurumu(s, an) }]; })),
         })),
+        egitimSartlari: store.all('SELECT s.id, s.kisi, k.ad, s.sebep, s.baslangic, s.egitim FROM egitim_sarti s JOIN kisi k ON k.kod = s.kisi WHERE s.egitim IS NULL OR s.egitim > ? ORDER BY s.egitim IS NOT NULL, s.baslangic', an - 90 * GUN)
+          .map((s) => ({ ...s, sebepAd: EGITIM_SEBEPLERI[s.sebep]?.ad, egitimAd: EGITIM_SEBEPLERI[s.sebep]?.egitim })),
       };
+    },
+
+    /** İşe dönüş eğitimi şartı koyar (yönetici). Şart açıkken belge isteyen ekipman verilmez. */
+    egitimSartiEkle(oturum, g) {
+      yetki(oturum, 'belge');
+      const kisi = kisiAl(g.kisi), an = simdi();
+      if (!EGITIM_SEBEPLERI[g.sebep]) throw new KuralHatasi('Sebep 6 aydan uzun ayrılık ya da iş kazası olmalı.');
+      const bas = Date.parse(`${String(g.baslangic || '')}T08:00:00+03:00`);
+      if (!Number.isFinite(bas) || bas > an + 60 * GUN || bas < an - 365 * GUN) throw new KuralHatasi('İşe dönüş tarihi en çok bir yıl önce ya da iki ay sonra olabilir.');
+      if (store.get('SELECT 1 FROM egitim_sarti WHERE kisi = ? AND sebep = ? AND egitim IS NULL', kisi.kod, g.sebep)) throw new KuralHatasi(`${kisi.ad} için bu sebeple açık bir şart zaten var.`, { durum: 409 });
+      return store.islem(() => {
+        const r = store.run('INSERT INTO egitim_sarti (kisi, sebep, baslangic, ekleyen, tarih) VALUES (?, ?, ?, ?, ?)', kisi.kod, g.sebep, bas, oturum.kisi, an);
+        store.denetim(oturum.kisi, 'egitim_sarti', kisi.kod, { sebep: g.sebep, baslangic: g.baslangic }, an);
+        return { tamam: true, id: Number(r.lastInsertRowid), kisi: kisi.kod };
+      });
+    },
+
+    /** Eğitim verildi: şart kapanır, 2. kapı açılır. */
+    egitimVerildi(oturum, id, g) {
+      yetki(oturum, 'belge');
+      const s = store.get('SELECT * FROM egitim_sarti WHERE id = ?', Number(id));
+      if (!s) throw new KuralHatasi('Şart bulunamadı.', { durum: 404, kod: 'yok' });
+      if (s.egitim != null) throw new KuralHatasi('Bu şart zaten kapanmış.', { durum: 409 });
+      const an = simdi();
+      const t = Date.parse(`${String(g.tarih || '')}T12:00:00+03:00`);
+      if (!Number.isFinite(t) || t > an + GUN || t < s.baslangic - 30 * GUN) throw new KuralHatasi('Eğitim tarihi bugünden ileri ya da işe dönüşten çok önce olamaz.');
+      return store.islem(() => {
+        store.run('UPDATE egitim_sarti SET egitim = ?, kapatan = ? WHERE id = ?', t, oturum.kisi, s.id);
+        store.denetim(oturum.kisi, 'egitim_verildi', s.kisi, { sebep: s.sebep, tarih: g.tarih }, an);
+        return { tamam: true };
+      });
     },
     belgeEkle(oturum, g) {
       yetki(oturum, 'belge');

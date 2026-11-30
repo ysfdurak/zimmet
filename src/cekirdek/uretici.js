@@ -12,7 +12,7 @@ import { EKIPMANLAR, KISILER, VARDIYALAR, turBul } from './katalog.js';
 import { uretec } from './rastgele.js';
 import { GUN, SAAT } from './kurallar.js';
 
-export const URETICI_SURUMU = '1';
+export const URETICI_SURUMU = '2'; // 2: periyodik kontrol raporu (son_rapor) ve işe dönüş eğitimi şartı
 const DK = 60_000;
 const YONETICI = 'K-NBOZKURT';
 
@@ -177,7 +177,9 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
   zimmetler.sort((a, b) => a.alis - b.alis);
   store.islem(() => {
     for (const e of ekipman.values()) {
-      store.run('INSERT INTO ekipman (kod, tur, ad, bolge, durum, durum_notu, son_kontrol) VALUES (?, ?, ?, ?, ?, ?, ?)', e.kod, e.tur, e.ad, e.bolge, e.durum, e.durum_notu, e.son_kontrol);
+      // Periyodik kontrollü ekipmanın son raporu (rastgele sayı tüketmez: eski verinin geri kalanı aynı kalır)
+      const rapor = e.son_kontrol ? JSON.stringify({ katip: true, imza: e.kod.startsWith('YK') ? 'islak' : 'e_imza', no: `PK-${new Date(e.son_kontrol).getUTCFullYear()}-${e.kod}` }) : null;
+      store.run('INSERT INTO ekipman (kod, tur, ad, bolge, durum, durum_notu, son_kontrol, son_rapor) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', e.kod, e.tur, e.ad, e.bolge, e.durum, e.durum_notu, e.son_kontrol, rapor);
     }
     for (const k of KISILER) store.run('INSERT INTO kisi (kod, sicil, ad, rol, vardiya) VALUES (?, ?, ?, ?, ?)', k.kod, k.sicil, k.ad, k.rol, k.vardiya);
     for (const b of belgeler) store.run('INSERT INTO belge (kisi, tur, baslangic, bitis, belge_no, ekleyen, tarih) VALUES (?, ?, ?, ?, ?, ?, ?)', b.kisi, b.tur, Math.round(b.baslangic), Math.round(b.bitis), b.no, YONETICI, Math.round(b.baslangic));
@@ -196,6 +198,8 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
     for (const e of engeller.sort((a, b) => a.tarih - b.tarih)) store.run('INSERT INTO engel (tarih, ekipman, kisi, kapi, neden) VALUES (?, ?, ?, ?, ?)', e.tarih, e.ekipman, e.kisi, e.kapi, e.neden);
     for (const o of olaylar.sort((a, b) => a.tarih - b.tarih)) store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', o.tarih, o.ekipman, o.tur, o.not, o.kim, o.zimmetRef?.id ?? null);
     fotolar.forEach((f, i) => store.run('INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, ?, ?, ?, NULL, ?, ?)', `F-${String(i + 1).padStart(5, '0')}`, 'zimmet', f.sahip.id, f.sahne, f.tarih, f.sahip.kisi));
+    // Demo: Okan Güler 7 aylık ayrılıktan dönüyor; forklift belgesi geçerli ama bilgi yenileme eğitimi verilene kadar forklift alamaz (2. kapı)
+    store.run('INSERT INTO egitim_sarti (kisi, sebep, baslangic, ekleyen, tarih) VALUES (?, ?, ?, ?, ?)', 'K-O14', 'uzun_ayrilik', bugun - 2 * GUN + 8 * SAAT, YONETICI, bugun - 2 * GUN + 9 * SAAT);
     store.meta('uretici', URETICI_SURUMU);
     store.meta('uretim_zamani', simdi);
     store.denetim('sistem', 'sentetik_veri', null, { zimmet: zimmetler.length, engel: engeller.length }, simdi);
