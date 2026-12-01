@@ -8,8 +8,8 @@ Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (Gi
 | --- | --- |
 | **Ne** | Paylaşımlı depo ekipmanının vardiyalık teslim ve iadesi: dört kapılı teslim, durumuyla iade, kayıp şüphesi, belge ve periyodik kontrol, hasar sicili, kalıcı zimmet tutanağı, QR etiketleri |
 | **Kimin için** | Depo: çalışan (kiosk/QR), vardiya amiri, depo yöneticisi |
-| **Canlı adres** | https://zimmet.ysfdurak.com **[doğrulanacak: henüz kurulmadı]** |
-| **Depo** | github.com/ysfdurak/zimmet **[doğrulanacak: henüz açılmadı]** |
+| **Canlı adres** | https://zimmet.ysfdurak.com (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
+| **Depo** | github.com/ysfdurak/zimmet (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
 | **Durum** | 0.1.0: V1 bitti, yerelde commit'li |
 | **Kapsam belgesi** | "Zimmet — Kapsam belgesi" (Claude Docs) |
 | **Aşama** | Portföy 2. aşama: sunucu var, ücretli API yok |
