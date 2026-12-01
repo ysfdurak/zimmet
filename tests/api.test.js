@@ -53,7 +53,11 @@ test('güvenlik başlıkları ve arayüz dosyaları', async (t) => {
 });
 
 test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) => {
-  const s = await sunucu({});
+  // Sentetik demo zimmetleri vardiyaya göre dağılır; test saatten bağımsız olsun diye bugünün gündüz vardiyasına sabitlenir
+  // (gece 22:00 sonrası çalışınca T-05 gece vardiyasında birinde görünüyordu).
+  const gunduz = new Date();
+  gunduz.setUTCHours(7, 0, 0, 0); // TR 10:00
+  const s = await sunucu({}, () => gunduz.getTime());
   t.after(s.kapat);
   assert.equal((await s.istek('/api/vardiya')).veri.kod, 'alan_yok');
   assert.equal((await s.istek('/api/demo', { govde: {}, basliklar: { origin: 'https://kotu.example' } })).durum, 403);
