@@ -85,3 +85,14 @@ test('2. kapı: açık işe dönüş eğitimi şartı belge isteyen ekipmanı ka
   const t = { kod: 'T-01', tur: 'terminal', durum: 'uygun', son_kontrol: null };
   assert.equal(teslimKapilari({ ...ortak, ekipman: t, tur: turBul('terminal'), egitimSartlari: [{ sebep: 'uzun_ayrilik', baslangic: simdi }] }).gecti, true, 'belge istemeyen ekipman etkilenmez');
 });
+
+test('sayım karşılaştırması: kimsede olmayan ama yerinde olmayan eksik, birinde görünüp yerinde olan fazla', async () => {
+  const { sayimKarsilastir } = await import('../src/cekirdek/kurallar.js');
+  const bolgedeki = ['TS-01', 'TS-02', 'TS-03', 'TS-04'].map((kod) => ({ kod }));
+  const r = sayimKarsilastir({ bolgedeki, acik: new Set(['TS-03', 'TS-04']), bulunan: new Set(['TS-01', 'TS-04']) });
+  assert.deepEqual(r, { beklenen: 2, bulunan: 2, eksik: ['TS-02'], fazla: ['TS-04'], tamam: false });
+  assert.equal(sayimKarsilastir({ bolgedeki, acik: new Set(['TS-03']), bulunan: new Set(['TS-01', 'TS-02', 'TS-04']) }).tamam, true);
+  // Kullanım dışı ekipman onarımda olabilir: yerinde olmaması eksik sayılmaz
+  const onarimda = sayimKarsilastir({ bolgedeki: [{ kod: 'FL-07', durum: 'kullanim_disi' }, { kod: 'FL-01', durum: 'uygun' }], acik: new Set(), bulunan: new Set(['FL-01']) });
+  assert.deepEqual([onarimda.beklenen, onarimda.eksik], [1, []]);
+});

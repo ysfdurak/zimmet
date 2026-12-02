@@ -293,6 +293,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     if (yontem === 'GET' || yontem === 'HEAD') {
       if (path === '/api/vardiya') return json(res, 200, servis.vardiya(oturum));
       if (path === '/api/envanter') return json(res, 200, servis.envanter(oturum));
+      if (path === '/api/sayim') return json(res, 200, servis.sayimListesi(oturum));
       if (path === '/api/hasar') return json(res, 200, servis.hasarSicili(oturum));
       if (path === '/api/belgeler') return json(res, 200, servis.belgeler(oturum));
       if (path === '/api/kalici') return json(res, 200, servis.kalicilar(oturum));
@@ -311,6 +312,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     if (path === '/api/egitim-sarti') return json(res, 201, servis.egitimSartiEkle(oturum, g));
     if ((m = /^\/api\/egitim-sarti\/(\d{1,9})\/verildi$/.exec(path))) return json(res, 200, servis.egitimVerildi(oturum, m[1], g));
     if (path === '/api/kalici') return json(res, 201, servis.kaliciVer(oturum, g));
+    if (path === '/api/sayim') return json(res, 201, servis.sayimKaydet(oturum, g));
     return json(res, 404, { hata: 'Bulunamadı.' });
   }
 

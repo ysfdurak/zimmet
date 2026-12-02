@@ -250,3 +250,6 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
 }
 .satir-ici { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 6px; }
 .satir-ici input[type='date'] { width: auto; }
+.kart.uyari-kenar { border-left: 4px solid var(--uyari); }
+.liste.sayim label.satir { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.liste.sayim input[type=checkbox] { width: 22px; height: 22px; }

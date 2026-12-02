@@ -10,7 +10,7 @@ adres = (sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8080/").rstrip(
 cikti = Path(__file__).resolve().parents[2] / "docs" / "ekranlar"
 cikti.mkdir(parents=True, exist_ok=True)
 SAYFALAR = [("calisan", "#/kiosk", "Ekipman al"), ("calisan", "#/benim", "Üzerimdekiler"), ("amir", "#/vardiya", "Vardiya"), ("amir", "#/envanter", "Envanter"),
-            ("amir", "#/hasar", "Hasar sicili"), ("amir", "#/ekipman/T-07", "T-07"), ("yonetici", "#/pano", "Pano"), ("yonetici", "#/belgeler", "Yetki belgeleri")]
+            ("amir", "#/hasar", "Hasar sicili"), ("amir", "#/ekipman/T-07", "T-07"), ("amir", "#/sayim", "Dolap sayımı"), ("yonetici", "#/pano", "Pano"), ("yonetici", "#/belgeler", "Yetki belgeleri")]
 
 with sync_playwright() as p:
     tarayici = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
@@ -35,6 +35,18 @@ with sync_playwright() as p:
             assert not gizli, f"{ad}{yol}: ekran dışında kalan menü kalemi: {gizli}"
             assert sayfa.evaluate("[...document.querySelectorAll('.tablo-sar')].every(t => t.tabIndex === 0)"), f"{ad}{yol}: odaklanamayan kaydırmalı tablo"
             sayfa.screenshot(path=str(cikti / f"{yol.strip('#/').replace('/', '-')}-{ad}.png"), full_page=False)
+        # Kıyas (Aralık 2026): dolap sayımı. Biri işaretlenmez → "aranacak" listesinde çıkar
+        sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'amir'})})")
+        sayfa.goto(adres + "#/sayim")
+        sayfa.reload()
+        sayfa.wait_for_selector(".liste.sayim input[type=checkbox]")
+        kutular = sayfa.query_selector_all(".liste.sayim li:not(:has(.rozet)) input[type=checkbox]")
+        for k in kutular[1:]:
+            k.check()
+        sayfa.click("button:has-text('Sayımı kaydet')")
+        sayfa.wait_for_selector("text=Yerinde değil (aranacak)")
+        if ad == "masaustu":
+            sayfa.screenshot(path=str(cikti / "sayim-masaustu.png"), full_page=True)
         # Kiosk: Kemal FL-03'ü alır, sağlam iade eder
         sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'calisan'})})")
         sayfa.goto(adres + "#/e/FL-03")
