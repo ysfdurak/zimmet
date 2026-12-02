@@ -95,10 +95,13 @@ export const EGITIM_SEBEPLERI = {
  */
 export const IMZA_TURLERI = { e_imza: 'Güvenli e-imza', islak: 'Islak imza' };
 
-/** Demo için hazır sahne görselleri (hasar fotoğrafı yerine). */
+/** Demo için hazır sahne görselleri (hasar fotoğrafı yerine). turler: hangi ekipman türlerinde gösterilir (yoksa hepsinde).
+ *  Denetim 2026-12-02: forklift hasarında "çatlak terminal ekranı" seçtirmek demoda yanlış hikâye anlatıyordu. */
 export const SAHNELER = [
-  { kod: 'ekran-catlak', ad: 'Çatlak terminal ekranı' },
-  { kod: 'anten-kirik', ad: 'Kırık telsiz anteni' },
+  { kod: 'ekran-catlak', ad: 'Çatlak terminal ekranı', turler: ['terminal', 'tablet'] },
+  { kod: 'anten-kirik', ad: 'Kırık telsiz anteni', turler: ['telsiz'] },
+  { kod: 'catal-catlak', ad: 'Çatalda çatlak', turler: ['forklift', 'reach', 'transpalet'] },
+  { kod: 'kemer-yipranmis', ad: 'Yıpranmış kemer kayışı', turler: ['kemer'] },
   { kod: 'saglam', ad: 'Sağlam ekipman' },
 ];
 

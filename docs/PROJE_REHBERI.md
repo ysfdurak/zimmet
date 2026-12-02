@@ -165,6 +165,21 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 
 **Ders:** "Kemal FL-03'ü alamıyor" hatasını 15 test bulmadı, çünkü testler sabit bir saatte çalışıyordu; demo turunu gerçek saatte görevle yürütmek buldu.
 
+**2 Aralık 2026 denetimi (pilot çıkışı öncesi).** Sitedeki "3 dakikalık deneme"nin altı görevi temiz tarayıcıyla, telefonda ve masaüstünde yapıldı; altısı da sayfa dışı açıklama olmadan tamamlandı. Bulunanlar:
+
+| Bulgu | Düzeltme | Test |
+| --- | --- | --- |
+| Teslim ya da iadeden sonra baştaki ekipman kartı eski durumu gösteriyordu ("FL-03 · Boşta", altında "artık Kemal Aksoy üzerinde") | İşlemden sonra kart sunucudan yeniden çekilir (`main.tazele`) | Tarayıcı duman testi |
+| Forklift hasarında örnek görseller "çatlak terminal ekranı" ve "kırık telsiz anteni"ydi; demo yanlış hikâye anlatıyordu (alan gözü) | Sahnelerin türü var; forklift, reach ve transpalet için "Çatalda çatlak", kemer için "Yıpranmış kemer kayışı" eklendi | Tarayıcı duman testi |
+| Yeşil rozetlerin kontrastı 4,48 (WCAG AA 4,5 altı; 36 yerde) | `--iyi` koyulaştırıldı (5,12) | `tests/erisilebilirlik.test.js` |
+| Telefonda yöneticinin 6 menü kaleminden 2'si ekran dışında, kaydırma çubuğu gizli | Menü telefonda satır kırar | Tarayıcı duman testi |
+| Yana kayan tablolar klavyeyle odaklanamıyordu | `.tablo-sar` odaklanabilir bölge | Tarayıcı duman testi |
+| Rol kartlarında "Depo yöneticisi" başlığı diğerlerinden aşağıda (düğme içeriği dikeyde ortalanıyordu) | Kart içeriği üstten başlar | Gözle |
+
+Ders: Testler işlemin sonucunu (sonuç kartı) doğruluyordu, ekrandaki *bütün* bilginin tutarlı olduğunu değil. İki bilgi aynı ekranda çelişince kullanıcı hangisine inanacağını bilemez.
+
+**Alan notu (uygulanmadı):** 1. vardiyadaki biri 2. vardiyada (fazla mesaide) ekipman alabiliyor ve iade saati o anki vardiyanın sonu oluyor. Sahada fazla mesai olağan olduğu için kural eklenmedi; kurum isterse uyarı yapılabilir.
+
 ## 8b. Mevzuat güncellemesi (Güncellik Radarı, 30 Kasım 2026)
 
 İki yönetmelik değişikliği koda kural olarak girdi. İkisi de **[doğrulanacak]**: kaynaklar ikincil özetti; Resmî Gazete metni ve İSG uzmanıyla teyit edilmeli.
@@ -180,7 +195,18 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 
 **Şöyle daha iyi olur:** Eski veritabanlarında `son_rapor` boş; ilk yeni kontrol girilene kadar "ayrıntısı girilmemiş" yazar. İstersen yöneticiye "raporu eksik ekipman" listesi eklenebilir.
 
-## 9. Bilinen sınırlar ve sonraki adımlar
+## 9. Pilot bitiş ölçütleri
+
+Dördü sağlanınca durum "Tamamlandı" olur ve site proje sayfası eklenir.
+
+| # | Ölçüt | Nasıl bakılır | Durum (2 Aralık 2026) |
+| --- | --- | --- | --- |
+| 1 | Canlıda 14 gün kararlı | VPS'te `docker inspect zimmet --format '{{.RestartCount}} {{.State.StartedAt}}'` ve `docker stats zimmet --no-stream` | Kullanıcıda (yeniden başlama 0, bellek < 300 MB) |
+| 2 | İlk kez gelen biri yardımsız kullanır | "3 dakikalık deneme"nin 6 görevi temiz tarayıcıyla | Tamam (6/6, bulgular düzeltildi) |
+| 3 | Kurallar alan uzmanınca onaylı | §8b'deki iki yönetmelik kuralı Resmî Gazete metniyle; belge süreleri ve kontrol listesi maddeleri bir İSG uzmanıyla | Kullanıcıda |
+| 4 | Gerçek QR akışı | Basılı bir QR etiketini Android telefonla okut, teslim al ve iade et | Kullanıcıda |
+
+## 9a. Bilinen sınırlar ve sonraki adımlar
 
 - **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
 - Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
@@ -235,5 +261,6 @@ C: Kioskta oturum açık kalsın mı. Her işlemde PIN istemek yavaş, ama ortak
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-02 | 0.1.2 | Pilot çıkışı denetimi (§8): işlemden sonra ekipman kartı güncellenir; türe uygun hasar görselleri; rozet kontrastı AA; telefonda menü satır kırar; odaklanabilir tablolar; pilot bitiş ölçütleri (§9) |
 | 2026-11-30 | 0.1.1 | Güncellik Radarı (§8b): periyodik kontrol raporu (İSG-KATİP, imza türü, rapor no; QR'da son rapor), işe dönüş eğitimi şartı (2. kapı), demo verisi sürüm 2; Node 26. 17 test + duman testi. |
 | 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |
