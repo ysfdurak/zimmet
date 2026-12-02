@@ -53,9 +53,18 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
   yukle(config.webDir, '');
 
   const ziyaretci = (req) => ozet(tuz + gercekIp(req)).toString('base64url').slice(0, 22);
+  // Geçici yük testi anahtarı (YUK_TESTI_ANAHTARI): yalnız tanımlıyken ve X-Yuk-Testi başlığı tutuyorsa istek
+  // sınırlara girmez. Tek IP'den çok kullanıcıyı taklit eden test, korumayı değil kapasiteyi ölçebilsin diye.
+  const yukOzet = config.yukTestiAnahtari ? ozet(config.yukTestiAnahtari) : null;
+  const yukTestiMi = (req) => {
+    const v = req.headers['x-yuk-testi'];
+    return !!yukOzet && typeof v === 'string' && v.length > 0 && timingSafeEqual(ozet(v), yukOzet);
+  };
+  const testIstekleri = new WeakSet();
   const sayaclar = new Map();
-  /** Basit pencere sayacı: anahtar başına pencerede en çok `sinir` istek. */
-  function sinirla(anahtar, sinir, pencere) {
+  /** Basit pencere sayacı: anahtar başına pencerede en çok `sinir` istek. Yük testi isteği sayılmaz. */
+  function sinirla(anahtar, sinir, pencere, req) {
+    if (req && testIstekleri.has(req)) return true;
     const an = simdi();
     const k = sayaclar.get(anahtar);
     if (!k || an - k.bas > pencere) { sayaclar.set(anahtar, { bas: an, n: 1, pencere }); return true; }
@@ -127,10 +136,10 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
   const SAHTE_OZET = parolaOzeti(randomBytes(12).toString('hex')); // olmayan kullanıcıda da bir scrypt harcanır
 
   /** İsteğin bağlamı: hangi alan (store) ve kim (oturum). */
-  function baglam(req) {
+  function baglam(req, res) {
     const c = cerezler(req);
     if (config.demo) {
-      const store = alanlar.ac(c.zimmet_alan);
+      const store = alanlar.ac(c.zimmet_alan, res); // yanıt bitene kadar alan kapanmaz
       if (!store) return { store: null, oturum: null };
       const rol = ROLLER[c.zimmet_rol] ? c.zimmet_rol : 'amir';
       const kisi = KISILER.find((k) => k.kod === DEMO_KISI[rol]);
@@ -185,7 +194,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
       if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return json(res, 403, { hata: 'İstek kaynağı reddedildi.' });
     }
     const kim = ziyaretci(req);
-    const { store, oturum } = baglam(req);
+    const { store, oturum } = baglam(req, res);
     const q = Object.fromEntries(sorgu);
 
     // --- Alan ve oturum gerektirmeyenler ---------------------------------------
@@ -194,13 +203,14 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     }
     if (path === '/api/demo' && yontem === 'POST') {
       if (!config.demo) return json(res, 404, { hata: 'Bulunamadı.' });
-      const id = alanlar.olustur(kim);
+      // Yük testinde her alan ayrı sayılır (IP başına saatlik alan sınırı ölçümü bozmasın); toplam alan sınırı (DEMO_MAX) yine geçerli.
+      const id = alanlar.olustur(testIstekleri.has(req) ? `yuk:${randomBytes(8).toString('hex')}` : kim);
       cerezYaz(res, 'zimmet_alan', id, config.demoSaat * 3600);
       return json(res, 201, { tamam: true, saat: config.demoSaat });
     }
     if (path === '/api/giris' && yontem === 'POST') {
       if (config.demo) return json(res, 404, { hata: 'Bulunamadı.' });
-      if (!sinirla(`giris:${kim}`, 10, 15 * 60_000)) return json(res, 429, { hata: 'Çok fazla deneme. 15 dakika sonra tekrar deneyin.' });
+      if (!sinirla(`giris:${kim}`, 10, 15 * 60_000, req)) return json(res, 429, { hata: 'Çok fazla deneme. 15 dakika sonra tekrar deneyin.' });
       const g = await readJson(req);
       const k = kurumStore.get("SELECT * FROM kisi WHERE eposta = ? AND aktif = 1 AND rol != 'calisan'", String(g.eposta || '').trim().toLowerCase());
       // Kullanıcı yoksa da aynı süreyi harca (var olan e-postaları zamanlamayla ayırt etmek zorlaşsın).
@@ -246,7 +256,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     }
     if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim'].includes(path)) {
       const g = await readJson(req);
-      if (!sinirla(`kiosk:${kim}`, 120, 60_000)) return json(res, 429, { hata: 'Çok hızlı işlem.' });
+      if (!sinirla(`kiosk:${kim}`, 120, 60_000, req)) return json(res, 429, { hata: 'Çok hızlı işlem.' });
       const kisi = kioskKisi(store, oturum, g, kim);
       if (path === '/api/teslim/on') return json(res, 200, servis.teslimOn(kisi, g.ekipman));
       if (path === '/api/teslim') {
@@ -260,7 +270,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     if (path === '/api/fotograf' && yontem === 'POST') {
       if (config.demo) throw new KuralHatasi('Demoda gerçek fotoğraf yüklenmez; hazır sahne görsellerinden seçin.');
       if (!oturum && String(sorgu.get('k') || '') !== config.kioskKodu) return json(res, 403, { hata: 'Yükleme bağlantısı geçersiz.' });
-      if (!sinirla(`foto:${kim}`, 30, 3_600_000)) return json(res, 429, { hata: 'Bu saat içinde çok sayıda fotoğraf yüklendi.' });
+      if (!sinirla(`foto:${kim}`, 30, 3_600_000, req)) return json(res, 429, { hata: 'Bu saat içinde çok sayıda fotoğraf yüklendi.' });
       const { tur, veri } = fotoTemizle(await govdeOku(req, FOTO_SINIRI));
       const id = store.sonrakiId('fotograf', 'F-', 5);
       writeFileSync(join(fotoDir, `${id}.${tur}`), veri, { mode: 0o600 });
@@ -328,7 +338,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now }) {
     const path = url.pathname;
     try {
       if (path === '/healthz') return json(res, 200, { ok: true });
-      if (!sinirla(`genel:${ziyaretci(req)}`, config.dakikalikIstek, 60_000)) {
+      if (yukTestiMi(req)) testIstekleri.add(req);
+      if (!sinirla(`genel:${ziyaretci(req)}`, config.dakikalikIstek, 60_000, req)) {
         res.setHeader('Retry-After', '60');
         return json(res, 429, { hata: 'Çok hızlı istek gönderiyorsun. Bir dakika sonra tekrar dene.' });
       }

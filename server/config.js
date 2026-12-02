@@ -28,6 +28,8 @@ export function loadConfig(env = process.env) {
   // Kurum kurulumunda kiosk (giriş yapmadan teslim/iade) QR'daki bu kodla açılır; ayrıca her işlemde sicil + PIN istenir.
   // Kod yoksa internetteki herkes PIN denemeye başlayabilirdi.
   if (!demo && !/^[A-Za-z0-9]{12,64}$/.test(kioskKodu)) errors.push('DEMO_MODE=false için KIOSK_KODU gerekli: 12-64 harf/rakam (QR bağlantısına girer; üretmek için: openssl rand -hex 16).');
+  const yukTestiAnahtari = String(env.YUK_TESTI_ANAHTARI || '').trim() || null;
+  if (yukTestiAnahtari && !/^[A-Za-z0-9_-]{32,128}$/.test(yukTestiAnahtari)) errors.push('YUK_TESTI_ANAHTARI: en az 32 harf/rakam/tire olmalı (üretmek için: openssl rand -hex 32).');
   const mcpEnabled = env.MCP_ENABLED === 'true';
   const mcpAnahtarlari = anahtarlar(env.MCP_ANAHTARLARI, 'MCP_ANAHTARLARI', errors);
   if (mcpEnabled && !mcpAnahtarlari.length) errors.push('MCP_ENABLED=true için MCP_ANAHTARLARI gerekli (anahtarsız MCP kapısı açılmaz).');
@@ -52,6 +54,8 @@ export function loadConfig(env = process.env) {
     // Fotoğraf saklama (kurum): bu kadar günden eski hasar fotoğrafları (ekipman yeniden uygunsa) silinir. 0 = silme.
     fotoSaklamaGun: sayi(env.FOTO_SAKLAMA_GUN, 365, 0, 3650),
     mcpEnabled,
+    // Geçici yük testi anahtarı: X-Yuk-Testi başlığıyla gelen istekler hız ve alan sınırlarına girmez. Test bitince silinmeli.
+    yukTestiAnahtari,
     mcpAnahtarlari,
   };
 }
