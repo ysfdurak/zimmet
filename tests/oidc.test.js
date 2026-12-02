@@ -38,7 +38,7 @@ async function kurum(idp, ek = {}) {
     return r3.headers.get('location');
   };
   const oturum = async () => (await (await al('/api/oturum')).json()).oturum;
-  return { app, giris, oturum, cikis: () => { cerez = ''; }, kapat: () => { srv.close(); app.kapat(); } };
+  return { app, al, giris, oturum, cikis: () => { cerez = ''; }, kapat: () => { srv.close(); app.kapat(); } };
 }
 
 const kisiEkle = (s, rol) => s.app.kurumStore.run("INSERT INTO kisi (kod, sicil, ad, rol, eposta, parola, aktif) VALUES ('K-Y9001', '9001', 'Ayşe Koç', ?, 'ayse.koc@firma.test', NULL, 1)", rol);
@@ -86,4 +86,14 @@ test('OIDC: bozuk jeton girişi açmaz; demo ve geçersiz rol ayarda reddedilir'
   const ortak = { DATA_DIR: tmpdir(), APP_URL: 'http://127.0.0.1/', OIDC_ISSUER: idp.adres, OIDC_ISTEMCI: 'k', OIDC_SIRRI: 'sir-12345678' };
   assert.ok(loadConfig(ortak).errors.some((e) => e.includes('DEMO_MODE=false')));
   assert.ok(loadConfig({ ...ortak, DEMO_MODE: 'false', KIOSK_KODU: 'kioskkodu123456', OIDC_ROLLER: 'Herkes=calisan' }).errors.some((e) => e.includes('giriş yapabilen bir rol değil')));
+});
+
+test('OIDC: kimlik sağlayıcıya ulaşılamazsa giriş ekranına iletiyle döner (500 değil)', async (t) => {
+  const idp = await sahteIdp({ istemci: 'zimmet' });
+  const s = await kurum(idp);
+  t.after(s.kapat);
+  await idp.kapat(); // sağlayıcı kapandı
+  const r = await s.al('/api/giris/oidc');
+  assert.equal(r.status, 302);
+  assert.match(r.headers.get('location'), /#\/giris\?oidc=hata$/);
 });
