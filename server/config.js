@@ -1,6 +1,8 @@
 // Ayarlar: hepsi ortam değişkeninden okunur (.env.example). Hatalar toplu döner; sunucu eksik ayarla başlamaz.
 import { dirname, join, resolve } from 'node:path';
+import { kancaAyari } from './kanca.js';
 import { fileURLToPath } from 'node:url';
+import { oidcAyari } from './oidc.js';
 
 const kok = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sayi = (v, varsayilan, alt, ust) => Math.min(ust, Math.max(alt, Number.isFinite(Number(v)) && v !== '' && v != null ? Math.round(Number(v)) : varsayilan));
@@ -28,11 +30,23 @@ export function loadConfig(env = process.env) {
   // Kurum kurulumunda kiosk (giriş yapmadan teslim/iade) QR'daki bu kodla açılır; ayrıca her işlemde sicil + PIN istenir.
   // Kod yoksa internetteki herkes PIN denemeye başlayabilirdi.
   if (!demo && !/^[A-Za-z0-9]{12,64}$/.test(kioskKodu)) errors.push('DEMO_MODE=false için KIOSK_KODU gerekli: 12-64 harf/rakam (QR bağlantısına girer; üretmek için: openssl rand -hex 16).');
+  const yukTestiAnahtari = String(env.YUK_TESTI_ANAHTARI || '').trim() || null;
+  if (yukTestiAnahtari && !/^[A-Za-z0-9_-]{32,128}$/.test(yukTestiAnahtari)) errors.push('YUK_TESTI_ANAHTARI: en az 32 harf/rakam/tire olmalı (üretmek için: openssl rand -hex 32).');
   const mcpEnabled = env.MCP_ENABLED === 'true';
   const mcpAnahtarlari = anahtarlar(env.MCP_ANAHTARLARI, 'MCP_ANAHTARLARI', errors);
   if (mcpEnabled && !mcpAnahtarlari.length) errors.push('MCP_ENABLED=true için MCP_ANAHTARLARI gerekli (anahtarsız MCP kapısı açılmaz).');
 
+  // Kurum girişi (OpenID Connect). Boşsa yalnız e-posta + parola. Zimmet'te kişi kaydı sicil ister: OIDC yalnız kimliği
+  // doğrular, kişi tools/kullanici.js ile önceden eklenir; OIDC_ROLLER varsa rolü (amir/yonetici) gruptan güncellenir.
+  const oidc = oidcAyari(env);
+  errors.push(...oidc.hatalar);
+  if (oidc.acik && demo) errors.push('OIDC_ISSUER yalnız kurum kurulumunda kullanılır (DEMO_MODE=false).');
+  for (const [, rol] of oidc.esleme ?? []) if (!['amir', 'yonetici'].includes(rol)) errors.push(`OIDC_ROLLER: "${rol}" giriş yapabilen bir rol değil (amir, yonetici).`);
+
   const dataDir = resolve(env.DATA_DIR || join(kok, 'tmp', 'data'));
+  // Web kancası: olaylar kurumun kendi sistemine (Teams/Power Automate, ERP ara katmanı) imzalı JSON olarak gider. Boşsa kapalı.
+  const kanca = kancaAyari(env);
+  errors.push(...kanca.hatalar);
   return {
     errors,
     appUrl,
@@ -52,6 +66,10 @@ export function loadConfig(env = process.env) {
     // Fotoğraf saklama (kurum): bu kadar günden eski hasar fotoğrafları (ekipman yeniden uygunsa) silinir. 0 = silme.
     fotoSaklamaGun: sayi(env.FOTO_SAKLAMA_GUN, 365, 0, 3650),
     mcpEnabled,
+    // Geçici yük testi anahtarı: X-Yuk-Testi başlığıyla gelen istekler hız ve alan sınırlarına girmez. Test bitince silinmeli.
+    yukTestiAnahtari,
+    kanca: { url: kanca.url, sir: kanca.sir },
+    oidc,
     mcpAnahtarlari,
   };
 }

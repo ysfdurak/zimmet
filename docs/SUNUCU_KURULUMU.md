@@ -80,3 +80,77 @@ PIN 6 rakamdır, 123456 gibi kolay PIN kabul edilmez; parola en az 12 karakterdi
 **Yedek:** `zimmet.db` ve `foto/` klasörü. ysfdurak.com ortak yedek betiğinde birim adı `zimmet_zimmet-data`.
 
 **KVKK:** Zimmet kaydı kimin hangi ekipmanı ne zaman aldığını tutar; bu çalışan verisidir. Aydınlatma metni, saklama süresi ve erişim (kim kimin geçmişini görür) kurumun KVKK sorumlusuyla belirlenmelidir. Uygulama kişiye göre hasar sıralaması yapmaz; girişsiz kioskta ekipmanın kimde olduğu adıyla gösterilmez.
+
+## Kuruma hazır paket (Aralık 2026)
+
+Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'den kopyalandı; nasıl çalıştıkları ve neden böyle yapıldıkları oradaki
+README'de (öğretici). Burada yalnız Zimmet'a özgü olanlar.
+
+### Kurum hesabıyla giriş (OIDC)
+
+Zimmet'te kişi kaydı sicil ister ve kimlik sağlayıcı sicili güvenilir biçimde göndermez: OIDC **hesap açmaz**. Amir ve
+yönetici önce `tools/kullanici.js` ile eklenir (e-postası kurum hesabıyla aynı olmalı); sonra kurum hesabıyla girer.
+`OIDC_ROLLER` varsa rolü (amir/yönetici) gruptan güncellenir. Kiosk çalışanı sicil + PIN ile devam eder.
+
+```bash
+# .env (Entra ID örneği; dönüş adresi kimlik sağlayıcıya yazılır: <APP_URL>api/giris/oidc/donus)
+OIDC_ISSUER=https://login.microsoftonline.com/<kiraci-kimligi>/v2.0
+OIDC_ISTEMCI=<uygulama (istemci) kimliği>
+OIDC_SIRRI=<istemci sırrı>
+OIDC_ROLLER=Depo-Yoneticileri=yonetici,Depo-Amirleri=amir    # en yetkili önce; Entra grup nesne kimliğini gönderir
+```
+
+Ayar hatası (http issuer, kısa sır, olmayan rol) sunucuyu başlatmaz ve nedenini yazar. Girişler denetim kaydına `yontem: oidc` ile düşer.
+
+### Excel'e aktarma
+
+Envanter (**Envanter → Excel'e aktar**, `/api/disa/envanter.csv`: durum, kimde, periyodik kontrol, son 60 gün hasar) ve hasar sicili (`/api/disa/hasar.csv`). Kiosk (çalışan) 403 alır. Dosya Türkçe Excel'de çift tıkla doğru açılır (UTF-8 BOM, noktalı virgül, ondalık virgül); `=`, `+`, `-`, `@` ile başlayan metin formül olarak çalışmaz.
+
+### Web kancası
+
+`.env`: `KANCA_URL=https://…` ve `KANCA_SIRRI=$(openssl rand -hex 32)`. Olaylar: `ekipman_kullanim_disi` (`ekipman, neden: kontrol_listesi | hasarli | eksik | kayip, maddeler`): kontrol listesinde "hayır" ya da hasarlı/eksik iade. Bakım iş emri ya da Teams bildirimi buna bağlanır. Biçim, imza doğrulama örneği ve teslim kuralları: kurum paketi README → "Web kancası".
+
+### Yedek ve geri yükleme
+
+```bash
+docker exec zimmet node tools/yedek.mjs al /data/yedek          # çalışırken alınır; en yeni 14 yedek kalır
+docker exec zimmet node tools/yedek.mjs dogrula /data/yedek/<dosya>
+cd deploy && docker compose -f docker-compose.ortak.yml stop zimmet
+docker compose -f docker-compose.ortak.yml run --rm zimmet node tools/yedek.mjs geri-yukle /data/yedek/<dosya>
+docker compose -f docker-compose.ortak.yml start zimmet
+```
+
+Geri yükleme mevcut veriyi silmez, `/data/zimmet.db.eski-<zaman>` olarak saklar. Her gece için sunucunun cron'una:
+`15 3 * * * docker exec zimmet node tools/yedek.mjs al /data/yedek`. Yedek klasörünü sunucu dışına da kopyalayın.
+
+### Sürüm yükseltme
+
+`tests/surum-gecisi.test.js` canlıdaki sürümün kendi koduyla ürettiği veritabanını (`tests/veri/surum-0.2.0.db`) her commit'te
+açar; göçlerin satır kaybettirmediğini ve yedek → geri yükleme döngüsünü denetler. Yükseltmeden önce yine de yedek alın.
+
+### İzleme
+
+`/healthz` → `{"ok":true,"surum":"0.3.0","calismaSn":…}`. Uptime Kuma'da "HTTP(s) - Anahtar kelime" izleyicisi, anahtar `"ok":true`.
+
+### Kapasite (yük testi, Aralık 2026)
+
+| Sanal kullanıcı | İstek | p50 | p95 | p99 | Hata | En çok bellek / konteyner sınırı |
+|---|---|---|---|---|---|---|
+| 500 | 78.290 | 1 ms | 18 ms | 32 ms | 0 | 215 / 384 MB |
+| 500 × 2 tur, 2× hız (stres) | 156.580 | 11 ms | 137 ms | 257 ms | 0 | 222 / 384 MB |
+
+Gerçek tarayıcı katmanı (15 kullanıcı, rol senaryosu: `tests/yuk/senaryo.py`) ve onun kaydının 60 saniyeye yayılarak 500 kullanıcıyla
+oynatılması. Kurum modunda tek veritabanı olduğu için bellek bundan düşüktür (deneme alanı açılmaz).
+
+Kalkan'la aynı hata (deneme alanı kullanılırken kapatılıyordu) burada da vardı; aynı sayaçla düzeltildi. İlk düzeltme denemesi (5 sn gecikmeli kapatma) stres testinde belleği 579 MB'a çıkardı: bu yüzden sayaç.
+
+**Yük testi** (canlıda değil, yerelde aynı bellek sınırıyla; ayrıntı ve tuzaklar: [kurum paketi README](https://github.com/ysfdurak/ysfdurak.com/tree/main/sablonlar/kurum-paketi#6-y%C3%BCk-testi-iki-katman)):
+
+```bash
+export ANAHTAR=$(openssl rand -hex 32)
+YUK_TESTI_ANAHTARI=$ANAHTAR DEMO_MAX=1000 PORT=8096 APP_URL=http://127.0.0.1:8096/ node --max-old-space-size=192 server/index.js &
+python ../ysfdurak.com/sablonlar/kurum-paketi/yuk/tarayici.py --adres http://127.0.0.1:8096/ --senaryo tests/yuk/senaryo.py \
+  --kullanici 15 --sure 120 --anahtar $ANAHTAR --har 'tmp/yuk-{rol}.har'
+node ../ysfdurak.com/sablonlar/kurum-paketi/yuk/oynat.mjs --har tmp/yuk-calisan.har:8,tmp/yuk-amir.har:2,tmp/yuk-yonetici.har:1 --adres http://127.0.0.1:8096/ \
+  --kullanici 500 --yayilma 60 --anahtar $ANAHTAR --pid $(pgrep -f "server/index.js" | head -1)
+```

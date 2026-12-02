@@ -122,6 +122,11 @@ const hataKutusu = () => el('p', { class: 'form-hata gizli', role: 'alert' });
 function bolum(baslik, aciklama, ...icerik) {
   return el('section', { class: 'kart' }, el('h2', {}, baslik), aciklama ? el('p', { class: 'soluk kucuk' }, aciklama) : null, icerik);
 }
+/** Excel'e aktarma bağlantısı (CSV; Türkçe Excel'de doğrudan açılır). */
+function disaAktar(yol) {
+  return el('a', { class: 'dugme ikincil', href: yol, download: '' }, 'Excel\'e aktar');
+}
+
 function sayfaBasi(baslik, aciklama, ...sag) {
   return el('div', { class: 'sayfa-bas' }, el('div', {}, el('h1', {}, baslik), aciklama ? el('p', {}, aciklama) : null), sag.length ? el('div', { class: 'dugmeler yazdirma-gizle' }, sag) : null);
 }
@@ -260,11 +265,22 @@ function girisSayfasi(main) {
   const eposta = el('input', { type: 'email', autocomplete: 'username', required: true });
   const parola = el('input', { type: 'password', autocomplete: 'current-password', required: true });
   const hata = hataKutusu();
-  const dugme = el('button', { class: 'dugme', type: 'submit' }, 'Giriş yap');
+  const dugme = el('button', { class: D.oidc ? 'dugme ikincil' : 'dugme', type: 'submit' }, 'Giriş yap'); // kurum girişi açıksa asıl yol o
   main.append(el('form', { class: 'kart', onsubmit: (e) => { e.preventDefault(); islem(dugme, hata, async () => {
     await api('giris', { eposta: eposta.value, parola: parola.value }); await oturumYenile(); location.hash = ROL_ANASAYFA[D.oturum.rol]; yonlendir();
-  }); } }, el('h1', {}, 'Amir ve yönetici girişi'), el('label', {}, 'E-posta', eposta), el('label', {}, 'Parola', parola), el('div', { class: 'dugmeler' }, dugme), hata,
+  }); } }, el('h1', {}, 'Amir ve yönetici girişi'), ...kurumGirisi(), el('label', {}, 'E-posta', eposta), el('label', {}, 'Parola', parola), el('div', { class: 'dugmeler' }, dugme), hata,
   el('p', { class: 'ipucu' }, 'Ekipman almak ya da iade etmek için giriş gerekmez: ekipmandaki QR kodu okutun, sicil ve PIN\'inizle devam edin.')));
+}
+
+/** Kurum hesabıyla giriş (OIDC açıksa) ve dönüşteki hata iletisi. */
+function kurumGirisi() {
+  if (!D.oidc) return [];
+  const kod = new URLSearchParams(location.hash.split('?')[1] || '').get('oidc');
+  const ileti = { yetki: 'Kurum hesabınla giriş yapıldı ama Zimmet\'te amir ya da yönetici kaydın yok. Depo yöneticisinden seni eklemesini iste.',
+    hata: 'Kurum girişi tamamlanamadı. Yeniden dene; sürerse BT\'ye haber ver.' }[kod];
+  return [ileti ? el('p', { class: 'form-hata', role: 'alert' }, ileti) : null,
+    el('div', { class: 'dugmeler' }, el('a', { class: 'dugme', href: 'api/giris/oidc' }, D.oidc.dugme)),
+    el('p', { class: 'ipucu' }, 'ya da e-posta ve parola ile:')];
 }
 
 /** Kiosk: ekipman ızgarası (QR okutmanın demo karşılığı; kurumda ortak tablette de açılır). */
@@ -553,7 +569,7 @@ SAYFALAR.envanter = async (main) => {
     s.tur = k; for (const b of cipler.children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); ciz();
   } }, a)));
   const sorun = el('label', { class: 'satir' }, el('input', { type: 'checkbox', onchange: (e) => { s.sorun = e.target.checked; ciz(); } }), 'Yalnız sorunlular (kullanım dışı, kayıp şüphesi, kontrolü yaklaşan ya da geçen)');
-  main.append(sayfaBasi('Envanter', `${ekipmanlar.length} paylaşımlı ekipman: durumu, kimde olduğu, kontrolü.`, el('a', { class: 'dugme ikincil', href: '#/etiketler' }, 'QR etiketlerini yazdır')), el('div', { class: 'kart' }, cipler, sorun), tablo);
+  main.append(sayfaBasi('Envanter', `${ekipmanlar.length} paylaşımlı ekipman: durumu, kimde olduğu, kontrolü.`, el('a', { class: 'dugme ikincil', href: '#/etiketler' }, 'QR etiketlerini yazdır'), disaAktar('api/disa/envanter.csv')), el('div', { class: 'kart' }, cipler, sorun), tablo);
   ciz();
 };
 
@@ -631,7 +647,7 @@ function kontrolFormu(e, yenile) {
 
 SAYFALAR.hasar = async (main) => {
   const h = await api('hasar');
-  main.append(sayfaBasi('Hasar sicili', `Son ${h.gun} günde hasarlı ya da eksik parçayla dönen ekipman.`),
+  main.append(sayfaBasi('Hasar sicili', `Son ${h.gun} günde hasarlı ya da eksik parçayla dönen ekipman.`, disaAktar('api/disa/hasar.csv')),
     el('p', { class: 'ozet-cumle' }, h.satirlar.length ? `${h.satirlar[0].kod} öne çıkıyor: ${h.satirlar[0].teslim} teslimde ${h.satirlar[0].hasar} hasar. Tekrar eden hasar çoğu zaman ekipmanın yenilenme zamanının geldiğini söyler.` : 'Son 60 günde hasarlı iade yok.'),
     el('div', { class: 'kart tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ekipman', 'Tür', 'Hasar', 'Teslim', 'Oran', 'Son not', 'Şu an'].map((x) => el('th', {}, x)))),
       el('tbody', {}, h.satirlar.map((r) => el('tr', {}, el('td', {}, el('a', { href: `#/ekipman/${r.kod}` }, el('b', {}, r.kod))), el('td', {}, r.turAd), el('td', { class: 'sayi-h' }, r.hasar), el('td', { class: 'sayi-h' }, r.teslim),
@@ -789,7 +805,7 @@ async function rolSec(rol) {
 
 async function oturumYenile() {
   const o = await api('oturum', undefined, { sessiz: true });
-  D.demo = o.demo; D.alan = o.alan; D.oturum = o.oturum;
+  D.demo = o.demo; D.alan = o.alan; D.oturum = o.oturum; D.oidc = o.oidc;
   if ((D.alan || !D.demo) && !D.katalog) { try { D.katalog = await api('katalog', undefined, { sessiz: true }); } catch { /* alan yoksa sonra */ } }
   ustBar();
 }

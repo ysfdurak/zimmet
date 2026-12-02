@@ -267,3 +267,87 @@ test('kurum: bağlanmamış fotoğraf bir gün sonra silinir', async () => {
   assert.equal(dosyalar().length, 0, 'bağlanmamış yükleme silindi');
   s.kapat();
 });
+test('yük testi anahtarı: yalnız doğru anahtar sınırları atlar, anahtar tanımlı değilse başlık etkisiz', async (t) => {
+  const ANAHTAR = 'y'.repeat(40);
+  const s = await sunucu({ DAKIKALIK_ISTEK: '10', DEMO_PER_IP_HOUR: '1', YUK_TESTI_ANAHTARI: ANAHTAR });
+  t.after(s.kapat);
+  const yuk = { basliklar: { 'x-yuk-testi': ANAHTAR } };
+  for (let i = 0; i < 3; i++) assert.equal((await s.istek('/api/demo', { govde: {}, ...yuk })).durum, 201, 'IP başına alan sınırı atlanır');
+  for (let i = 0; i < 15; i++) assert.equal((await s.istek('/api/oturum', yuk)).durum, 200, 'dakikalık sınır atlanır');
+  const yanlis = [];
+  for (let i = 0; i < 12; i++) yanlis.push((await s.istek('/api/oturum', { basliklar: { 'x-yuk-testi': 'z'.repeat(40) } })).durum);
+  assert.ok(yanlis.includes(429), 'yanlış anahtar sınıra girer');
+
+  const kapali = await sunucu({ DAKIKALIK_ISTEK: '10' });
+  t.after(kapali.kapat);
+  const sonuc = [];
+  for (let i = 0; i < 12; i++) sonuc.push((await kapali.istek('/api/oturum', { basliklar: { 'x-yuk-testi': ANAHTAR } })).durum);
+  assert.ok(sonuc.includes(429), 'anahtar tanımlı değilken başlık işe yaramaz');
+});
+
+test('yük testi anahtarı: kısa ya da geçersiz anahtar kabul edilmez', () => {
+  assert.ok(loadConfig({ DATA_DIR: tmpdir(), YUK_TESTI_ANAHTARI: 'kisa' }).errors.some((e) => e.startsWith('YUK_TESTI_ANAHTARI')));
+});
+
+test('dışa aktarma: envanter ve hasar sicili Excel CSV olarak iner; çalışan (kiosk) alamaz', async (t) => {
+  const s = await sunucu({});
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  assert.equal((await s.istek('/api/disa/envanter.csv')).durum, 403, 'kiosk envanteri indirmez');
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  for (const [yol, baslik, ad] of [['/api/disa/envanter.csv', 'Kod;Ekipman;Tür;Bölge', /zimmet-envanter-\d{4}-\d{2}-\d{2}\.csv/], ['/api/disa/hasar.csv', 'Kod;Ekipman;Tür;Durum', /zimmet-hasar-sicili-\d{4}-\d{2}-\d{2}\.csv/]]) {
+    const r = await s.istek(yol);
+    assert.equal(r.durum, 200, yol);
+    assert.match(r.basliklar.get('content-type'), /^text\/csv; charset=utf-8/);
+    assert.match(r.basliklar.get('content-disposition'), ad);
+    assert.ok(String(r.veri).replace(/^﻿/, '').startsWith(baslik), `${yol}: başlık`);
+    assert.ok(String(r.veri).split('\r\n').length > 3, `${yol}: satırlar`);
+  }
+});
+
+test('sağlık denetimi: sürüm ve çalışma süresi (izleme aracı için)', async (t) => {
+  const s = await sunucu({});
+  t.after(s.kapat);
+  const r = await s.istek('/healthz');
+  assert.equal(r.durum, 200);
+  assert.equal(r.veri.ok, true);
+  assert.match(r.veri.surum, /^\d+\.\d+\.\d+$/);
+  assert.ok(Number.isInteger(r.veri.calismaSn) && r.veri.calismaSn >= 0);
+});
+
+/** Web kancası alıcısı: imzayı doğrular, olayları toplar (kurumun sistemi yerine). */
+async function kancaAlicisi(sir) {
+  const { createServer: sunucuKur } = await import("node:http");
+  const { createHmac } = await import("node:crypto");
+  const olaylar = [];
+  const srv = sunucuKur(async (req, res) => {
+    let govde = "";
+    for await (const p of req) govde += p;
+    const beklenen = "sha256=" + createHmac("sha256", sir).update(govde).digest("hex");
+    olaylar.push({ imzaDogru: req.headers["x-imza"] === beklenen, tur: req.headers["x-olay"], kimlik: req.headers["x-olay-kimligi"], ...JSON.parse(govde) });
+    res.writeHead(204); res.end();
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const bekle = async (n) => { for (let i = 0; i < 100 && olaylar.length < n; i++) await new Promise((r) => setTimeout(r, 20)); return olaylar; };
+  return { url: `http://127.0.0.1:${srv.address().port}/kanca`, olaylar, bekle, kapat: () => srv.close() };
+}
+
+test('web kancası: ekipman kullanım dışına düşünce imzalı olay gider (kontrol listesi ve hasarlı iade)', async (t) => {
+  const SIR = 'k'.repeat(40);
+  const alici = await kancaAlicisi(SIR);
+  t.after(alici.kapat);
+  const s = await sunucu({ KANCA_URL: alici.url, KANCA_SIRRI: SIR });
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  const e = (await s.istek('/api/ekipman/FL-03')).veri;
+  const evet = Object.fromEntries(e.liste.map((m) => [m, true]));
+  const hayir = await s.istek('/api/teslim', { govde: { kisi: 'K-O01', ekipman: 'FL-02', cevaplar: { ...evet, 'Lastiklerde hasar yok': false } } });
+  assert.equal(hayir.veri.kapi, 4);
+  assert.equal((await s.istek('/api/teslim', { govde: { kisi: 'K-O04', ekipman: 'FL-03', cevaplar: evet } })).durum, 201);
+  assert.equal((await s.istek('/api/iade', { govde: { kisi: 'K-O04', ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık' } })).durum, 200);
+  const olaylar = await alici.bekle(2);
+  assert.deepEqual(olaylar.map((o) => [o.tur, o.veri.ekipman, o.veri.neden]), [['ekipman_kullanim_disi', 'FL-02', 'kontrol_listesi'], ['ekipman_kullanim_disi', 'FL-03', 'hasarli']]);
+  assert.ok(olaylar.every((o) => o.imzaDogru && o.proje === 'zimmet'));
+});
