@@ -229,6 +229,37 @@ düzenli aralıkla görünür kılar.
 - Kalıcı zimmet tutanağı ıslak imza için yazdırılır; e-imza yok.
 - Arayüz Türkçe; İngilizce yok.
 
+## 9c. Kuruma hazır paket ve yük testi (0.3.0, Aralık 2026)
+
+Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'den (README'si öğretici: OIDC akışı, CSV enjeksiyonu, VACUUM INTO, yük
+testi tasarımı). Kurulum komutları: `docs/SUNUCU_KURULUMU.md` → "Kuruma hazır paket".
+
+| Ne | Nerede | Neden böyle |
+|---|---|---|
+| Kurum girişi | `server/oidc.js`, `/api/giris/oidc*` | Kişi kaydı sicil ister; kimlik sağlayıcı sicili güvenilir göndermez. OIDC **hesap açmaz**, yalnız önceden eklenen amir/yöneticinin kimliğini doğrular; rol gruptan güncellenebilir |
+| Excel'e aktarma | `servis.disaEnvanter/disaHasar` | Envanter: kimde, periyodik kontrol, son 60 gün hasar. Kiosk 403 |
+| Web kancası | `ekipman_kullanim_disi` | Olay işlem *bittikten sonra* dönen sonuçtan üretilir (transaction içinden değil): geri alınan işlem olay göndermez |
+| Yedek, sürüm geçişi | `tools/yedek.mjs`, `tests/surum-gecisi.test.js` | 0.2.0 veritabanı her commit'te |
+
+**Yük testinin bulduğu hata:** Kalkan'la aynı (deneme alanı kullanılırken kapatılıyordu; `server/alanlar.js` iki projede aynı
+koddu). Aynı sayaçla düzeltildi. 500 kullanıcıda p95 18 ms, bellek 215/384 MB; 2 tur stres testinde p95 137 ms, bellek 222 MB'da sabit.
+Kopyalanmış kod hatayı da kopyalar: düzeltme iki depoya birden ve testiyle gitti.
+
+**Ders:** Birim, API ve tarayıcı duman testleri yeşildi; bu hataları ancak *aynı anda çok kullanıcı* buldu. Hatalar
+"yavaşlık" olarak değil, *nadir* 500 ve *yavaş büyüyen* bellek olarak göründü: tek kullanıcıyla hiç tekrar etmezler.
+
+**Burada bir test daha yapalım:** yük testi **demo kipinde** yapıldı (her sanal kullanıcı ayrı deneme alanı = en kötü bellek durumu).
+Kurum kipinde (tek veritabanı, girişli oturumlar, eşzamanlı yazma) ölçülmedi: SQLite'ın tek yazar kilidi orada belirleyici olur.
+Pilot verisiyle `DEMO_MODE=false` + oturum açan senaryoyla bir tur önerilir.
+**Şöyle daha iyi olur:** web kancası kuyruğu bellekte; sunucu yeniden başlarsa bekleyen olay kaybolur. Kurum kayıp kabul etmiyorsa
+veritabanında "giden kutusu" (outbox) tablosu + yeniden deneme. OIDC şu an sahte ve sertifikalı sağlayıcıyla denendi; gerçek Entra/Keycloak
+ile CI testi (Docker'da Keycloak) bir sonraki adım.
+
+**Mülakatta sorulabilir:**
+- OIDC'de neden ilk girişte hesap açmıyorsunuz? (sicil zorunlu; kimlik sağlayıcı ≠ İK sicil sistemi)
+- Web kancasını neden transaction içinden göndermiyorsunuz? (geri alınan işlem için yanlış olay)
+- Kiosk ekranı yük testinde neden en yavaş adım? (çok adımlı: ön kapılar, kontrol listesi, teslim, iade; adım başına değil iş başına süre)
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -280,6 +311,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-02 | 0.3.0 | Kuruma hazır paket: OIDC (amir/yönetici), Excel'e aktarma, web kancası, yedek, sürüm geçişi testi, /healthz sürüm; yük testi ve alan kapatma hatası (§9c) |
 | 2026-12-02 | 0.1.2 | Pilot çıkışı denetimi (§8): işlemden sonra ekipman kartı güncellenir; türe uygun hasar görselleri; rozet kontrastı AA; telefonda menü satır kırar; odaklanabilir tablolar; pilot bitiş ölçütleri (§9) |
 | 2026-11-30 | 0.1.1 | Güncellik Radarı (§8b): periyodik kontrol raporu (İSG-KATİP, imza türü, rapor no; QR'da son rapor), işe dönüş eğitimi şartı (2. kapı), demo verisi sürüm 2; Node 26. 17 test + duman testi. |
 | 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |
