@@ -305,3 +305,13 @@ test('dışa aktarma: envanter ve hasar sicili Excel CSV olarak iner; çalışan
     assert.ok(String(r.veri).split('\r\n').length > 3, `${yol}: satırlar`);
   }
 });
+
+test('sağlık denetimi: sürüm ve çalışma süresi (izleme aracı için)', async (t) => {
+  const s = await sunucu({});
+  t.after(s.kapat);
+  const r = await s.istek('/healthz');
+  assert.equal(r.durum, 200);
+  assert.equal(r.veri.ok, true);
+  assert.match(r.veri.surum, /^\d+\.\d+\.\d+$/);
+  assert.ok(Number.isInteger(r.veri.calismaSn) && r.veri.calismaSn >= 0);
+});

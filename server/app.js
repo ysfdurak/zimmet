@@ -26,7 +26,10 @@ const GOVDE_SINIRI = 16 * 1024;
 const CSP = "default-src 'self'; script-src 'self' https://olcum.ysfdurak.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://olcum.ysfdurak.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', yonetici: 'K-NBOZKURT' };
 
+const SURUM = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = globalThis.fetch }) {
+  const BASLANGIC = simdi();
   const ozet = (v) => createHash('sha256').update(String(v)).digest();
   const mcpAnahtarlari = config.mcpAnahtarlari.map(ozet);
   const appOrigin = new URL(config.appUrl).origin;
@@ -389,7 +392,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     }
     const path = url.pathname;
     try {
-      if (path === '/healthz') return json(res, 200, { ok: true });
+      // İzleme (Uptime Kuma vb.): sürüm ve çalışma süresi; süre küçülürse sunucu yeniden başlamıştır. Sürüm GitHub'da zaten açık.
+      if (path === '/healthz') return json(res, 200, { ok: true, surum: SURUM, calismaSn: Math.round((simdi() - BASLANGIC) / 1000) });
       if (yukTestiMi(req)) testIstekleri.add(req);
       if (!sinirla(`genel:${ziyaretci(req)}`, config.dakikalikIstek, 60_000, req)) {
         res.setHeader('Retry-After', '60');
