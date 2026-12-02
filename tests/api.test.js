@@ -315,3 +315,39 @@ test('sağlık denetimi: sürüm ve çalışma süresi (izleme aracı için)', a
   assert.match(r.veri.surum, /^\d+\.\d+\.\d+$/);
   assert.ok(Number.isInteger(r.veri.calismaSn) && r.veri.calismaSn >= 0);
 });
+
+/** Web kancası alıcısı: imzayı doğrular, olayları toplar (kurumun sistemi yerine). */
+async function kancaAlicisi(sir) {
+  const { createServer: sunucuKur } = await import("node:http");
+  const { createHmac } = await import("node:crypto");
+  const olaylar = [];
+  const srv = sunucuKur(async (req, res) => {
+    let govde = "";
+    for await (const p of req) govde += p;
+    const beklenen = "sha256=" + createHmac("sha256", sir).update(govde).digest("hex");
+    olaylar.push({ imzaDogru: req.headers["x-imza"] === beklenen, tur: req.headers["x-olay"], kimlik: req.headers["x-olay-kimligi"], ...JSON.parse(govde) });
+    res.writeHead(204); res.end();
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const bekle = async (n) => { for (let i = 0; i < 100 && olaylar.length < n; i++) await new Promise((r) => setTimeout(r, 20)); return olaylar; };
+  return { url: `http://127.0.0.1:${srv.address().port}/kanca`, olaylar, bekle, kapat: () => srv.close() };
+}
+
+test('web kancası: ekipman kullanım dışına düşünce imzalı olay gider (kontrol listesi ve hasarlı iade)', async (t) => {
+  const SIR = 'k'.repeat(40);
+  const alici = await kancaAlicisi(SIR);
+  t.after(alici.kapat);
+  const s = await sunucu({ KANCA_URL: alici.url, KANCA_SIRRI: SIR });
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  const e = (await s.istek('/api/ekipman/FL-03')).veri;
+  const evet = Object.fromEntries(e.liste.map((m) => [m, true]));
+  const hayir = await s.istek('/api/teslim', { govde: { kisi: 'K-O01', ekipman: 'FL-02', cevaplar: { ...evet, 'Lastiklerde hasar yok': false } } });
+  assert.equal(hayir.veri.kapi, 4);
+  assert.equal((await s.istek('/api/teslim', { govde: { kisi: 'K-O04', ekipman: 'FL-03', cevaplar: evet } })).durum, 201);
+  assert.equal((await s.istek('/api/iade', { govde: { kisi: 'K-O04', ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık' } })).durum, 200);
+  const olaylar = await alici.bekle(2);
+  assert.deepEqual(olaylar.map((o) => [o.tur, o.veri.ekipman, o.veri.neden]), [['ekipman_kullanim_disi', 'FL-02', 'kontrol_listesi'], ['ekipman_kullanim_disi', 'FL-03', 'hasarli']]);
+  assert.ok(olaylar.every((o) => o.imzaDogru && o.proje === 'zimmet'));
+});

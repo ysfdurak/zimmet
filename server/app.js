@@ -15,6 +15,7 @@ import { createMcpHandler } from './mcp.js';
 import { alanYoneticisi } from './alanlar.js';
 import { csv, csvGonder } from './csv.js';
 import { OidcHatasi, oidcOlustur, rolBul } from './oidc.js';
+import { kancaOlustur } from './kanca.js';
 import { openStore } from './store.js';
 import { FOTO_SINIRI, fotoTemizle } from './foto.js';
 import { AYARLAR, KISILER, ROLLER } from '../src/cekirdek/katalog.js';
@@ -30,6 +31,8 @@ const SURUM = JSON.parse(readFileSync(new URL('../package.json', import.meta.url
 
 export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = globalThis.fetch }) {
   const BASLANGIC = simdi();
+  // Web kancası (KANCA_URL): ekipman kullanım dışına düşünce kurumun sistemine (bakım iş emri, Teams).
+  const kanca = kancaOlustur({ ...config.kanca, proje: 'zimmet', surum: SURUM, fetchFn, gunluk: log });
   const ozet = (v) => createHash('sha256').update(String(v)).digest();
   const mcpAnahtarlari = config.mcpAnahtarlari.map(ozet);
   const appOrigin = new URL(config.appUrl).origin;
@@ -310,9 +313,14 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (path === '/api/teslim') {
         // Kapıya takılmak bir hata değil, iş sonucudur (engel kaydı yazılır): 200 + tamam:false.
         const r = servis.teslimAl(kisi, g);
+        if (!r.tamam && r.kapi === 4 && r.hayirlar?.length) kanca.gonder('ekipman_kullanim_disi', { ekipman: String(g.ekipman), neden: 'kontrol_listesi', maddeler: r.hayirlar });
         return json(res, r.tamam ? 201 : 200, r);
       }
-      if (path === '/api/iade') return json(res, 200, servis.iade(kisi, kisi === oturum?.kisi ? oturum.rol : 'calisan', g));
+      if (path === '/api/iade') {
+        const r = servis.iade(kisi, kisi === oturum?.kisi ? oturum.rol : 'calisan', g);
+        if (r.kullanimDisi) kanca.gonder('ekipman_kullanim_disi', { ekipman: r.ekipman, neden: r.durum, zimmet: r.zimmet });
+        return json(res, 200, r);
+      }
       return json(res, 200, servis.benim(kisi));
     }
     if (path === '/api/fotograf' && yontem === 'POST') {
