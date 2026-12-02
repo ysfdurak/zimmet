@@ -104,6 +104,13 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.equal((await kontrolYanit({ katip: true })).veri.kod, 'imza', 'imza türü seçilmeli');
   const yk = (await kontrolYanit({ katip: true, imza: 'e_imza', raporNo: 'PK-2026-114' })).veri;
   assert.equal(yk.kontrol.durum, 'zamaninda');
+  // Kıyas (EN 365): kullanım dışına alınmış kemer, yetkili kişi muayenesi işaretlenmeden açılmaz
+  assert.equal(yk.durum, 'kullanim_disi', 'uygun periyodik kontrol ekipmanı kendiliğinden açmaz');
+  const muayenesiz = await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'uygun', not: 'Kayışlar yenilendi' } });
+  assert.equal(muayenesiz.veri.kod, 'muayene');
+  const muayeneli = await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'uygun', not: 'Kayışlar yenilendi', yetkiliMuayene: true } });
+  assert.equal(muayeneli.durum, 200);
+  assert.equal(muayeneli.veri.durum, 'uygun');
   assert.deepEqual(yk.sonRapor, { katip: true, imza: 'e_imza', imzaAd: 'Güvenli e-imza', no: 'PK-2026-114' });
   assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O04', sebep: 'is_kazasi', baslangic: bugun } })).durum, 403, 'eğitim şartını yönetici koyar');
   assert.equal((await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2031-01-01' } })).durum, 403, 'belgeyi amir değil yönetici girer');
@@ -134,6 +141,39 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   const p = (await s.istek('/api/pano')).veri;
   assert.ok(p.teslim > 100 && p.kullanim.length === 6);
   assert.ok((await s.istek('/api/denetim')).veri.kayitlar.some((x) => x.eylem === 'kayip'));
+});
+
+test('dolap sayımı: çalışan yapamaz; eksik ve iade alınmamış ekipman bulunur, ekipman geçmişine yazılır', async (t) => {
+  const gunduz = new Date();
+  gunduz.setUTCHours(7, 0, 0, 0);
+  const s = await sunucu({}, () => gunduz.getTime());
+  t.after(s.kapat);
+  assert.equal((await s.istek('/api/demo', { govde: {} })).durum, 201);
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  assert.equal((await s.istek('/api/sayim')).durum, 403);
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  const liste = (await s.istek('/api/sayim')).veri;
+  const dolap = liste.bolgeler.find((b) => b.bolge === 'Ekipman dolabı');
+  assert.ok(dolap && dolap.ekipmanlar.length >= 10);
+  assert.ok(!liste.bolgeler.some((b) => b.bolge === 'Ofis'), 'kalıcı zimmetli tabletler sayıma girmez');
+  const sahada = dolap.ekipmanlar.filter((e) => e.kimde);
+  const yerinde = dolap.ekipmanlar.filter((e) => !e.kimde && e.durum === 'uygun');
+  assert.ok(sahada.length && yerinde.length >= 2, 'demo verisinde hem sahada hem dolapta ekipman olmalı');
+  // Biri dolapta yok (aranacak); biri birinin üzerinde görünüyor ama dolapta (iade alınmamış)
+  const bulunan = [...yerinde.slice(1).map((e) => e.kod), sahada[0].kod, 'XX-99'];
+  const r = await s.istek('/api/sayim', { govde: { bolge: 'Ekipman dolabı', bulunan } });
+  assert.equal(r.durum, 201, JSON.stringify(r.veri));
+  assert.deepEqual(r.veri.eksik.map((x) => x.kod), [yerinde[0].kod]);
+  assert.deepEqual(r.veri.fazla.map((x) => x.kod), [sahada[0].kod]);
+  assert.equal(r.veri.fazla[0].kimde, sahada[0].kimde.ad);
+  assert.equal(r.veri.beklenen, yerinde.length);
+  assert.equal(r.veri.tamam, false);
+  const gecmis = (await s.istek(`/api/ekipman/${yerinde[0].kod}/gecmis`)).veri;
+  assert.ok(gecmis.olaylar.some((o) => o.tur === 'sayim_eksik'));
+  const sonra = (await s.istek('/api/sayim')).veri.bolgeler.find((b) => b.bolge === 'Ekipman dolabı');
+  assert.deepEqual(sonra.sonSayim.eksik, [yerinde[0].kod]);
+  assert.equal((await s.istek('/api/sayim', { govde: { bolge: 'Yok böyle', bulunan: [] } })).durum, 404);
+  assert.equal((await s.istek('/api/sayim', { govde: { bolge: 'Ekipman dolabı' } })).durum, 400);
 });
 
 test('demo: IP başına alan sınırı', async (t) => {

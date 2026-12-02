@@ -206,7 +206,22 @@ Dördü sağlanınca durum "Tamamlandı" olur ve site proje sayfası eklenir.
 | 3 | Kurallar alan uzmanınca onaylı | §8b'deki iki yönetmelik kuralı Resmî Gazete metniyle; belge süreleri ve kontrol listesi maddeleri bir İSG uzmanıyla | Kullanıcıda |
 | 4 | Gerçek QR akışı | Basılı bir QR etiketini Android telefonla okut, teslim al ve iade et | Kullanıcıda |
 
-## 9a. Bilinen sınırlar ve sonraki adımlar
+## 9a. Kıyas: varlık takip yazılımları ve iş güvenliği kaynakları (2 Aralık 2026)
+
+Ayrıntı: [KIYAS.md](KIYAS.md).
+
+- **Dolap sayımı (Snipe-IT "audit" karşılığı):** amir yerinde olanı işaretler; "aranacak" (kimsede değil ama yok) ve
+  "iade alınmamış" (birinde görünüyor ama dolapta) listeleri çıkar, ekipman geçmişine yazılır. Kullanım dışı ekipman
+  eksik sayılmaz (onarımda olabilir).
+- **Kontrol listeleri:** forkliftte hidrolik kaçak ve operatör emniyet kemeri (ÇSGB forklift rehberi), kemerde düşüş
+  göstergesi (EN 365).
+- **Kemer:** kullanım dışına alınmış kemer, "yetkili kişi muayene etti ve yazılı onay verdi" işaretlenmeden açılmaz.
+
+**Bu yapı neden?** Sistem ancak gerçeğe bakıldığı kadar doğrudur. Zimmet teslim ve iadeyi kayda alır; ama iade
+edilmeden dolaba bırakılan telsiz ya da kayıt dışı alınan terminal, kayıtla raf arasındaki farkta yaşar. Sayım bu farkı
+düzenli aralıkla görünür kılar.
+
+## 9b. Bilinen sınırlar ve sonraki adımlar
 
 - **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
 - Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
@@ -237,6 +252,10 @@ C: Teslimde durdurmak son savunma hattı; o anda vardiya bir operatör eksik ça
 **S: En zor karar neydi?**
 C: Kioskta oturum açık kalsın mı. Her işlemde PIN istemek yavaş, ama ortak tablette bir önceki kişinin oturumu açık kalırsa ekipman yanlış kişinin üstüne yazılır ve zimmetin bütün anlamı biter. Ortası: PIN bir işlem akışı boyunca bellekte tutuluyor (teslim kontrolü + liste), akış bitince siliniyor.
 
+Kıyas sorusu: **Snipe-IT varken neden Zimmet?** Snipe-IT BT varlığı içindir: teslimde kapı yok, belge ve kontrol
+listesi yok. Zimmet'in farkı teslimden önceki dört kapı (uygunluk, belge, aynı türden açık zimmet, kontrol listesi) ve
+vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
+
 ## 11. Kendini test et
 
 <details><summary>1. Volkan'ın forklift belgesi dolmuş, FL-07 de kullanım dışı. FL-07'yi almaya çalışırsa hangi kapıda durur?</summary>1. kapı. Kapılar sırayla denetlenir; ekipman uygun değilse belgeye hiç bakılmaz.</details>
@@ -264,3 +283,4 @@ C: Kioskta oturum açık kalsın mı. Her işlemde PIN istemek yavaş, ama ortak
 | 2026-12-02 | 0.1.2 | Pilot çıkışı denetimi (§8): işlemden sonra ekipman kartı güncellenir; türe uygun hasar görselleri; rozet kontrastı AA; telefonda menü satır kırar; odaklanabilir tablolar; pilot bitiş ölçütleri (§9) |
 | 2026-11-30 | 0.1.1 | Güncellik Radarı (§8b): periyodik kontrol raporu (İSG-KATİP, imza türü, rapor no; QR'da son rapor), işe dönüş eğitimi şartı (2. kapı), demo verisi sürüm 2; Node 26. 17 test + duman testi. |
 | 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |
+| 02.12.2026 | 0.2.0 · Kıyas: dolap sayımı (eksik / iade alınmamış, geçmişe olay), forklift ve kemer kontrol listesi maddeleri, kemerde yetkili kişi muayenesi şartı; docs/KIYAS.md |

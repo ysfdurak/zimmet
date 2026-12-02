@@ -112,3 +112,19 @@ export function kontrolRaporu({ katip, imza, raporNo }) {
   const no = String(raporNo ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
   return { katip: true, imza, no: no || null };
 }
+
+/**
+ * Dolap sayımı (kıyas, Aralık 2026: Snipe-IT "audit", Asset Panda sayım). Defterle tutulan depoda telsizin kaybolduğu
+ * vardiya sonradan bulunamaz; sayım, sistemin "dolapta olmalı" dediğiyle elle sayılanı karşılaştırır.
+ *   beklenen : bölgede durması gereken ekipman (kayıp ya da kullanım dışı değil, kimsede açık zimmeti yok). Kullanım dışı
+ *              ekipman onarımda ya da serviste olabilir; yerinde olmaması eksik sayılmaz.
+ *   eksik    : beklenen ama sayımda yok → aranacak (kayıp kararı ayrı verilir; sayım kimseyi suçlamaz)
+ *   fazla    : sayımda var ama sistemde birinin üzerinde görünüyor → iade alınmadan bırakılmış; amir adına iade alır
+ * @param {{ bolgedeki: {kod:string, durum?:string}[], acik: Set<string>, bulunan: Set<string> }} o
+ */
+export function sayimKarsilastir({ bolgedeki, acik, bulunan }) {
+  const beklenen = bolgedeki.filter((e) => !acik.has(e.kod) && e.durum !== 'kullanim_disi');
+  const eksik = beklenen.filter((e) => !bulunan.has(e.kod)).map((e) => e.kod);
+  const fazla = bolgedeki.filter((e) => acik.has(e.kod) && bulunan.has(e.kod)).map((e) => e.kod);
+  return { beklenen: beklenen.length, bulunan: bulunan.size, eksik, fazla, tamam: !eksik.length && !fazla.length };
+}

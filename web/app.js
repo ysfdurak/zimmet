@@ -452,7 +452,7 @@ SAYFALAR.vardiya = async (main) => {
     o.engel ? `son 24 saatte ${o.engel} teslim engellendi` : null,
     o.kullanimDisi ? `${o.kullanimDisi} ekipman kullanım dışı ya da kayıp` : null,
   ].filter(Boolean);
-  main.append(sayfaBasi(`Vardiya ${v.vardiya.no} · ${saat(v.vardiya.bas)}–${saat(v.vardiya.bit)}`, 'Şu an sahada ne var, ne eksik, kim neden alamadı.', el('a', { class: 'dugme ikincil', href: '#/kiosk' }, 'Kiosku aç')),
+  main.append(sayfaBasi(`Vardiya ${v.vardiya.no} · ${saat(v.vardiya.bas)}–${saat(v.vardiya.bit)}`, 'Şu an sahada ne var, ne eksik, kim neden alamadı.', el('a', { class: 'dugme ikincil', href: '#/sayim' }, 'Dolap sayımı'), el('a', { class: 'dugme ikincil', href: '#/kiosk' }, 'Kiosku aç')),
     el('p', { class: 'ozet-cumle' }, cumle.length ? `${cumle.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) : 'Her şey yerinde: kayıp şüphesi, engel ya da kullanım dışı ekipman yok.'),
     el('div', { class: 'sayilar' },
       [['Bu vardiyada sahada', o.bu, ''], ['Önceki vardiyadan kalan', o.onceki, o.onceki ? 'uyari' : ''], ['Kayıp şüphesi', o.kayip, o.kayip ? 'kotu' : ''], ['Engel (24 saat)', o.engel, o.engel ? 'uyari' : ''], ['Kullanım dışı / kayıp', o.kullanimDisi, o.kullanimDisi ? 'kotu' : '']]
@@ -499,6 +499,45 @@ function kayipSatiri(z) {
   return li;
 }
 
+/**
+ * Dolap sayımı: amir dolaptaki ekipmanı tek tek işaretler; sistemin "burada olmalı" dediğiyle karşılaştırılır.
+ * Sayım kimseyi suçlamaz: eksik "aranacak", fazla "iade alınmamış" demektir. Snipe-IT "audit" karşılığı (docs/KIYAS.md).
+ */
+SAYFALAR.sayim = async (main) => {
+  const { bolgeler } = await api('sayim');
+  let secili = bolgeler[0]?.bolge;
+  const alan = el('div');
+  const ciz = () => {
+    const b = bolgeler.find((x) => x.bolge === secili);
+    const kutular = b.ekipmanlar.map((e) => el('input', { type: 'checkbox', value: e.kod, 'aria-label': `${e.kod} yerinde` }));
+    const hata = hataKutusu(), sonuc = el('div');
+    const kaydet = el('button', { class: 'dugme', type: 'button', onclick: () => islem(kaydet, hata, async () => {
+      const r = await api('sayim', { bolge: b.bolge, bulunan: kutular.filter((k) => k.checked).map((k) => k.value) });
+      sonuc.replaceChildren(el('div', { class: `kart ${r.tamam ? '' : 'uyari-kenar'}` },
+        el('h3', {}, r.tamam ? `${r.id}: her şey yerinde` : `${r.id}: ${r.eksik.length} eksik, ${r.fazla.length} iade alınmamış`),
+        el('p', { class: 'kucuk' }, `${r.beklenen} ekipman beklendi, ${r.bulunan} işaretlendi.`),
+        r.eksik.length ? el('div', {}, el('b', {}, 'Yerinde değil (aranacak)'), el('ul', { class: 'liste' }, r.eksik.map((x) => el('li', {}, el('a', { href: `#/ekipman/${x.kod}` }, el('b', {}, x.kod)), ' ',
+          el('span', { class: 'soluk kucuk' }, x.sonKimde ? `son iade eden ${x.sonKimde}, ${tarihSaat(x.sonIade)}` : 'iade kaydı yok'))))) : null,
+        r.fazla.length ? el('div', {}, el('b', {}, 'Yerinde ama sistemde birinin üzerinde'), el('ul', { class: 'liste' }, r.fazla.map((x) => el('li', {}, el('b', {}, x.kod), ' ',
+          el('span', { class: 'soluk kucuk' }, `${x.kimde} · ${tarihSaat(x.alis)}`), el('a', { class: 'dugme kucuk ikincil sag', href: `#/e/${x.kod}?adina=1` }, 'Adına iade al'))))) : null));
+      toast(r.tamam ? 'Sayım kaydedildi: her şey yerinde.' : 'Sayım kaydedildi.');
+    }) }, 'Sayımı kaydet');
+    const son = b.sonSayim;
+    alan.replaceChildren(
+      bolum(`${b.bolge} (${b.ekipmanlar.length})`, son ? `Son sayım ${son.saatOnce} saat önce, ${son.kim}${son.eksik.length ? ` · ${son.eksik.length} eksik: ${son.eksik.join(', ')}` : ' · eksik yoktu'}.` : 'Bu bölge henüz sayılmadı.',
+        el('ul', { class: 'liste sayim' }, b.ekipmanlar.map((e, i) => el('li', {}, el('label', { class: 'satir' }, kutular[i], el('b', {}, e.kod), el('span', { class: 'soluk kucuk' }, e.turAd),
+          e.kimde ? el('span', { class: 'rozet uyari' }, `${e.kimde.ad} üzerinde`) : e.durum !== 'uygun' ? el('span', { class: 'rozet kotu', title: 'Onarımda olabilir; yerinde olmaması eksik sayılmaz' }, 'Kullanım dışı · sayılmaz') : null)))),
+        el('div', { class: 'dugmeler' }, kaydet), hata),
+      sonuc);
+  };
+  const cipler = el('div', { class: 'cipler', role: 'group', 'aria-label': 'Bölge' }, bolgeler.map((b) => el('button', { type: 'button', class: 'cip', 'aria-pressed': String(b.bolge === secili), 'data-b': b.bolge, onclick: () => {
+    secili = b.bolge; for (const c of cipler.children) c.setAttribute('aria-pressed', String(c.dataset.b === secili)); ciz();
+  } }, b.bolge)));
+  main.append(sayfaBasi('Dolap sayımı', 'Yerinde olanı işaretle. Kimsenin üzerinde görünmeyen ama yerinde olmayan ekipman "aranacak", birinin üzerinde görünüp yerinde duran ekipman "iade alınmamış" çıkar.', el('a', { class: 'dugme ikincil', href: '#/vardiya' }, 'Vardiya ekranı')),
+    el('div', { class: 'kart' }, cipler), alan);
+  ciz();
+};
+
 SAYFALAR.envanter = async (main) => {
   const { ekipmanlar } = await api('envanter');
   const s = { tur: '', sorun: false };
@@ -524,7 +563,7 @@ SAYFALAR.ekipman = async (sayfa, [kod]) => {
   const yukle = async () => {
     const e = await api(`ekipman/${encodeURIComponent(kod)}/gecmis`);
     const yetkili = ['amir', 'yonetici'].includes(D.oturum.rol);
-    const OLAY = { hasar: 'Hasarlı iade', eksik: 'Eksik parça', kullanim_disi: 'Kullanım dışı', geri_acildi: 'Geri açıldı', kayip: 'Kayıp', bulundu: 'Bulundu', kontrol: 'Periyodik kontrol' };
+    const OLAY = { hasar: 'Hasarlı iade', eksik: 'Eksik parça', kullanim_disi: 'Kullanım dışı', geri_acildi: 'Geri açıldı', kayip: 'Kayıp', bulundu: 'Bulundu', kontrol: 'Periyodik kontrol', sayim_eksik: 'Sayımda yoktu', sayim_fazla: 'Sayımda yerindeydi, iade alınmamış' };
     main.replaceChildren(...[
       el('section', { class: 'kart' }, el('div', { class: 'ekipman-bas' }, el('span', { class: 'kod' }, e.kod), el('div', {}, el('b', {}, e.ad), el('div', { class: 'soluk kucuk' }, `${e.turAd} · ${e.bolge}`)), durumRozet(e)),
         e.durumNotu ? el('p', { class: 'oneri' }, e.durumNotu) : null,
@@ -556,10 +595,14 @@ function durumFormu(e, yenile) {
   const hedef = e.durum === 'uygun' ? 'kullanim_disi' : 'uygun';
   const not = el('input', { type: 'text', maxlength: 300, placeholder: hedef === 'uygun' ? 'Ne yapıldı? Ör. Ekran değişti, servis kontrol etti.' : 'Neden? Ör. Fren sesi geliyor, servise gidecek.' });
   const hata = hataKutusu();
+  const muayeneGerek = hedef === 'uygun' && e.tur === 'kemer' && e.durum === 'kullanim_disi';
+  const muayene = el('input', { type: 'checkbox' });
   const dugme = el('button', { class: `dugme ${hedef === 'uygun' ? '' : 'tehlike'}`, type: 'submit' }, hedef === 'uygun' ? (e.durum === 'kayip' ? 'Bulundu, geri aç' : 'Onarıldı, geri aç') : 'Kullanım dışına al');
-  return el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => { await api(`ekipman/${e.kod}/durum`, { durum: hedef, not: not.value }); toast('Kaydedildi.'); await yenile(); }); } },
+  return el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => { await api(`ekipman/${e.kod}/durum`, { durum: hedef, not: not.value, ...(muayeneGerek ? { yetkiliMuayene: muayene.checked } : {}) }); toast('Kaydedildi.'); await yenile(); }); } },
     el('h2', {}, hedef === 'uygun' ? 'Geri aç' : 'Kullanım dışına al'), el('p', { class: 'soluk kucuk' }, hedef === 'uygun' ? 'Gerekçe olay geçmişine yazılır.' : 'Kullanım dışı ekipman kioskta alınamaz (1. kapı).'),
-    el('label', {}, 'Gerekçe', not), el('div', { class: 'dugmeler' }, dugme), hata);
+    el('label', {}, 'Gerekçe', not),
+    muayeneGerek ? el('label', { class: 'satir' }, muayene, 'Yetkili kişi kemeri muayene etti ve yazılı onay verdi (EN 365)') : null,
+    el('div', { class: 'dugmeler' }, dugme), hata);
 }
 /** Son periyodik kontrol raporu: işletme dışında kullanılan ekipmanla birlikte son raporun bulunması gerekir (QR ekranında görünür). */
 function raporSatiri(e) {
@@ -728,7 +771,7 @@ function haftaGrafik(hafta) {
 
 SAYFALAR.denetim = async (main) => {
   const { kayitlar } = await api('denetim?limit=150');
-  const EYLEM = { teslim: 'Teslim', iade: 'İade', adina_iade: 'Adına iade', kullanim_disi: 'Kullanım dışı (kontrol listesi)', durum_degisti: 'Durum değişti', kontrol_girildi: 'Periyodik kontrol', kayip: 'Kayıp',
+  const EYLEM = { teslim: 'Teslim', iade: 'İade', adina_iade: 'Adına iade', kullanim_disi: 'Kullanım dışı (kontrol listesi)', durum_degisti: 'Durum değişti', kontrol_girildi: 'Periyodik kontrol', kayip: 'Kayıp', sayim: 'Dolap sayımı',
     egitim_sarti: 'Eğitim şartı kondu', egitim_verildi: 'Eğitim verildi', belge_eklendi: 'Belge girildi', kalici_zimmet: 'Kalıcı zimmet', sentetik_veri: 'Sentetik veri üretildi', giris: 'Giriş', pin_kilit: 'PIN kilidi', kisi_eklendi: 'Kişi eklendi', kisi_pasif: 'Kişi pasif', pin_degisti: 'PIN değişti' };
   main.append(sayfaBasi('Denetim kaydı', 'Kim, ne zaman, ne yaptı. Yalnız eklenir; düzenlenemez, silinemez. Son 150 kayıt.'),
     el('div', { class: 'kart tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, ['Zaman', 'Kim', 'Eylem', 'Kayıt', 'Ayrıntı'].map((b) => el('th', {}, b)))),
@@ -768,7 +811,7 @@ function ustBar() {
 }
 function isaretle() {
   const h = location.hash.split('?')[0];
-  const esle = { '#/e/': '#/kiosk', '#/ekipman/': '#/envanter', '#/tutanak/': '#/kalici', '#/etiketler': '#/envanter' };
+  const esle = { '#/e/': '#/kiosk', '#/ekipman/': '#/envanter', '#/tutanak/': '#/kalici', '#/etiketler': '#/envanter', '#/sayim': '#/vardiya' };
   for (const a of $('menu').querySelectorAll('a')) {
     const hedef = a.getAttribute('href');
     const ust = Object.entries(esle).find(([o]) => h.startsWith(o))?.[1];

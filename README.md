@@ -13,6 +13,7 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 - **Teslimden önce dört kapı:** 1) ekipman uygun mu (kullanım dışı, kayıp ya da periyodik kontrolü geçmiş değil, başkasında değil), 2) kişinin belgesi geçerli mi (forklift operatör belgesi, akülü transpalet eğitimi, yüksekte çalışma eğitimi), 3) üzerinde aynı türden açık zimmet var mı, 4) vardiya başı kontrol listesinde her madde "evet" mi. Takılan deneme "engel" olarak amire düşer.
 - **"Hayır" ekipmanı durdurur:** Kontrol listesinde "fren tutmuyor" diyen çalışan teslim almaz; ekipman kullanım dışına geçer, kimse alamaz, amirin listesine düşer.
 - **Durumuyla iade:** Sağlam, hasarlı ya da eksik parça. Hasarlı ve eksik iade ekipmanı kullanım dışına alır; onarımdan sonra amir gerekçeyle geri açar.
+- **Dolap sayımı (0.2.0):** Amir yerinde olanı işaretler; kimsede görünmeyip yerinde olmayan "aranacak", birinde görünüp dolapta duran "iade alınmamış" çıkar.
 - **Kayıp şüphesi:** İade edilmeden 12 saat geçen vardiyalık zimmet. Amir "bulundu, iade al" ya da "kayıp" der.
 - **Vardiya ekranı:** Sahada ne var, önceki vardiyadan ne kaldı, kim neden alamadı, ne kullanım dışı, kimin belgesi doluyor, hangi kontrol geçti.
 - **Hasar sicili ve ekipman geçmişi:** Son 60 günde hangi ekipman kaç teslimde kaç kez hasarlı döndü; her ekipmanın hareketleri ve olayları.

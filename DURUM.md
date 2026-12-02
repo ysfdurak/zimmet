@@ -5,8 +5,8 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 0.1.2 |
-| **Son doğrulama** | 2026-12-02 · pilot çıkışı denetimi: 6 deneme görevi telefonda ve masaüstünde yardımsız tamam; 6 bulgu düzeltildi (ekipman kartı güncelliği, türe uygun hasar görseli, kontrast, telefon menüsü, odaklanabilir tablo, rol kartı); axe 8 ekranda 0 ihlal; 19 test + tarayıcı duman testi |
+| **Sürüm** | 0.2.0 |
+| **Son doğrulama** | 2026-12-02 · kıyas: dolap sayımı (Snipe-IT audit karşılığı), kontrol listesi maddeleri ÇSGB rehberi ve EN 365 ile, kemer muayene şartı; axe 0 ihlal; 21 test + duman testi (docs/KIYAS.md) |
 | **Test** | `npm test` |
 | **Demo** | https://zimmet.ysfdurak.com |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d` |

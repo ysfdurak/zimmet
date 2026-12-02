@@ -15,6 +15,11 @@ export const BELGE_TURLERI = [
  * Ekipman türleri.
  * belge: teslim için gereken belge · enCok: bir kişide aynı anda en çok kaç tane · liste: vardiya başı kontrol maddeleri
  * (hepsi "evet" olmalı) · periyotAy: periyodik kontrol (yoksa null) · kalici: vardiyalık değil, tutanakla uzun süreli zimmet
+ *
+ * Kıyas (Aralık 2026, docs/KIYAS.md): forklift listesine ÇSGB "Forkliftlerle Güvenli Çalışma Rehberi"nin günlük kontrol
+ * maddelerinden hidrolik kaçağı ve operatör emniyet kemeri, kemere düşüş göstergesi eklendi. Düşüşü tutan ya da kullanım
+ * dışına alınan kemer, yetkili kişi muayene edip yazılı onay vermeden yeniden kullanılmaz (EN 365; üretici talimatları);
+ * kemerin periyodik muayenesi en az 12 ayda bir (EN 365).
  */
 export const TURLER = [
   { kod: 'terminal', ad: 'El terminali', belge: null, enCok: 1, periyotAy: null, kalici: false,
@@ -22,13 +27,13 @@ export const TURLER = [
   { kod: 'telsiz', ad: 'Telsiz', belge: null, enCok: 1, periyotAy: null, kalici: false,
     liste: ['Pil dolu', 'Anten ve kasa sağlam', 'Kanal 3\'te ses denemesi yapıldı'] },
   { kod: 'forklift', ad: 'Forklift', belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
-    liste: ['Fren ve el freni tutuyor', 'Korna ve geri vites ikazı çalışıyor', 'Çatal ve zincirde çatlak ya da gevşeklik yok', 'Akü seviyesi yeterli', 'Lastiklerde hasar yok'] },
+    liste: ['Fren ve el freni tutuyor', 'Korna ve geri vites ikazı çalışıyor', 'Çatal ve zincirde çatlak ya da gevşeklik yok', 'Hidrolik hortum ve silindirlerde yağ kaçağı yok', 'Operatör emniyet kemeri takılıyor', 'Akü seviyesi yeterli', 'Lastiklerde hasar yok'] },
   { kod: 'reach', ad: 'Reach truck', belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
-    liste: ['Fren tutuyor', 'Korna ve ikaz ışığı çalışıyor', 'Direk ve çatalda hasar yok', 'Akü seviyesi yeterli'] },
+    liste: ['Fren tutuyor', 'Korna ve ikaz ışığı çalışıyor', 'Direk ve çatalda hasar yok', 'Hidrolik yağ kaçağı yok', 'Akü seviyesi yeterli'] },
   { kod: 'transpalet', ad: 'Akülü transpalet', belge: 'transpalet', enCok: 1, periyotAy: null, kalici: false,
     liste: ['Fren çalışıyor', 'Kol ve tekerlekler sağlam', 'Akü yeterli'] },
   { kod: 'kemer', ad: 'Yüksekte çalışma emniyet kemeri', belge: 'yuksekte', enCok: 1, periyotAy: 12, kalici: false,
-    liste: ['Dikiş ve kayışlarda yırtık yok', 'Tokalar kilitleniyor', 'Lanyard ve kanca sağlam'] },
+    liste: ['Dikiş ve kayışlarda yırtık yok', 'Tokalar kilitleniyor', 'Lanyard ve kanca sağlam', 'Düşüş göstergesi açılmamış (kemer bir düşüşü tutmadı)'] },
   { kod: 'tablet', ad: 'Tablet (kalıcı zimmet)', belge: null, enCok: 1, periyotAy: null, kalici: true, liste: [] },
 ];
 
@@ -59,8 +64,8 @@ export const KISILER = [
 /** Roller ve yetkileri. Sunucu her istekte buna bakar. */
 export const ROLLER = {
   calisan: { ad: 'Çalışan', yetki: ['teslim', 'benim'] },
-  amir: { ad: 'Vardiya amiri', yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade'] },
-  yonetici: { ad: 'Depo yöneticisi', yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'belge', 'kalici', 'denetim'] },
+  amir: { ad: 'Vardiya amiri', yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim'] },
+  yonetici: { ad: 'Depo yöneticisi', yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'belge', 'kalici', 'denetim'] },
 };
 
 /** Vardiyalar (Türkiye saati). 3. vardiya gece yarısından sabah 8'e. */
