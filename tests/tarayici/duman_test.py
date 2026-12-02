@@ -30,6 +30,10 @@ with sync_playwright() as p:
             ilk = (sayfa.query_selector("main h1") or sayfa.query_selector("main .kod")).inner_text()
             assert baslik in ilk, f"{ad}{yol}: başlık yok ({ilk})"
             assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"{ad}{yol}: yatay taşma"
+            # Denetim 2026-12-02: menünün her kalemi ekranda görünür; yana kayan tablolar klavyeyle odaklanabilir
+            gizli = sayfa.evaluate("[...document.querySelectorAll('#menu a')].filter(a => a.getBoundingClientRect().right > innerWidth + 1).map(a => a.innerText)")
+            assert not gizli, f"{ad}{yol}: ekran dışında kalan menü kalemi: {gizli}"
+            assert sayfa.evaluate("[...document.querySelectorAll('.tablo-sar')].every(t => t.tabIndex === 0)"), f"{ad}{yol}: odaklanamayan kaydırmalı tablo"
             sayfa.screenshot(path=str(cikti / f"{yol.strip('#/').replace('/', '-')}-{ad}.png"), full_page=False)
         # Kiosk: Kemal FL-03'ü alır, sağlam iade eder
         sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'calisan'})})")
@@ -42,10 +46,20 @@ with sync_playwright() as p:
         sayfa.screenshot(path=str(cikti / f"kontrol-listesi-{ad}.png"), full_page=True)
         sayfa.click("form button[type=submit]")
         sayfa.wait_for_selector(".buyuk-sonuc.iyi")
+        # Denetim 2026-12-02: işlemden sonra baştaki ekipman kartı da güncellenir (önce "Boşta" kalıyordu)
+        sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Zimmetli')", timeout=5000)
         sayfa.reload()
         sayfa.wait_for_selector("button:has-text('FL-03 iade et')")
+        # Hasarlı iade: forklift için yalnız ona uygun örnek görseller çıkar (önce terminal ekranı ve telsiz anteni çıkıyordu)
+        sayfa.click(".cipler button[data-k=hasarli]")
+        sahneler = sayfa.eval_on_selector_all(".sahne-sec button span", "els => els.map(e => e.innerText)")
+        assert sahneler and not any("terminal" in s.lower() or "telsiz" in s.lower() for s in sahneler), f"{ad}: forklift için ilgisiz görsel: {sahneler}"
+        assert any("çatal" in s.lower() for s in sahneler), f"{ad}: forklift hasar görseli yok: {sahneler}"
+        sayfa.fill("form textarea", "Sol çatal ucunda çatlak")
+        sayfa.click(".sahne-sec button:has-text('Çatalda çatlak')")
         sayfa.click("button:has-text('FL-03 iade et')")
-        sayfa.wait_for_selector(".buyuk-sonuc.iyi")
+        sayfa.wait_for_selector(".buyuk-sonuc.kotu")
+        sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Kullanım dışı')", timeout=5000)
         sayfa.close()
     tarayici.close()
     if hatalar:

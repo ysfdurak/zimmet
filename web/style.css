@@ -8,7 +8,7 @@
   --ana: #2d4a7a;
   --ana-acik: #e5ebf5;
   --vurgu: #b45309;
-  --iyi: #2f7a4f;
+  --iyi: #2a7049; /* denetim 2026-12-02: #2f7a4f açık zeminde 4,48 (AA altı) */
   --iyi-acik: #e2f1e8;
   --uyari: #8a5a00;
   --uyari-acik: #fdf1d6;
@@ -155,7 +155,7 @@ tr.tikla { cursor: pointer; }
 .grafik .s2 { fill: var(--vurgu); }
 
 .rol-kartlari { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-.rol-karti { text-align: left; border: 1px solid var(--cizgi); background: var(--kart); border-radius: var(--r); padding: 14px; cursor: pointer; font: inherit; color: inherit; }
+.rol-karti { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; border: 1px solid var(--cizgi); background: var(--kart); border-radius: var(--r); padding: 14px; cursor: pointer; font: inherit; color: inherit; }
 .rol-karti:hover { border-color: var(--ana); }
 .rol-karti b { display: block; font-size: 1.05rem; margin-bottom: 4px; }
 .adimlar { padding-left: 20px; margin: 0; }
@@ -170,8 +170,8 @@ details > summary { cursor: pointer; color: var(--ana); font-weight: 600; }
   .ust-ic { gap: 6px 10px; }
   .rol-kutu { margin-left: auto; }
   .rol-kutu > span:first-child { display: none; }
-  .menu { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 12px 4px; }
-  .menu::-webkit-scrollbar { display: none; }
+  /* Denetim 2026-12-02: telefonda kayan menü, yöneticinin 6 kaleminden 2'sini görünmez bırakıyordu; satır kırar */
+  .menu { order: 3; flex: 1 0 100%; flex-wrap: wrap; margin: 0 -16px; padding: 0 12px 4px; }
   .menu a { white-space: nowrap; }
   .demo-serit { font-size: .8rem; padding: 5px 12px; }
 }

@@ -155,11 +155,11 @@ function fotoSira(fotolar) {
  * Fotoğraf seçici. Demoda hazır sahne görselleri (gerçek fotoğraf yüklenmez); kurumda kameradan ya da dosyadan.
  * Döner: { dugum, al: async () => [kimlik/sahne kodu] }
  */
-function fotoSecici({ etiket = 'Fotoğraf (isteğe bağlı)', enCok = 3 } = {}) {
+function fotoSecici({ etiket = 'Fotoğraf (isteğe bağlı)', enCok = 3, tur = null } = {}) {
   if (D.demo) {
     const secili = new Set();
     const izgara = el('div', { class: 'sahne-sec', role: 'group', 'aria-label': etiket });
-    for (const s of D.katalog.sahneler) {
+    for (const s of D.katalog.sahneler.filter((x) => !tur || !x.turler || x.turler.includes(tur))) {
       const b = el('button', { type: 'button', 'aria-pressed': 'false', onclick: () => {
         if (secili.has(s.kod)) secili.delete(s.kod); else if (secili.size < enCok) secili.add(s.kod);
         b.setAttribute('aria-pressed', String(secili.has(s.kod)));
@@ -299,14 +299,16 @@ SAYFALAR.e = async (sayfa, [kod], q) => {
   sayfa.append(main);
   const e = await api(`ekipman/${encodeURIComponent(kod)}${kq()}`);
   const kim = kimAlani();
-  const bas = el('section', { class: 'kart' }, el('div', { class: 'ekipman-bas' }, el('span', { class: 'kod' }, e.kod), el('div', {}, el('b', {}, e.ad), el('div', { class: 'soluk kucuk' }, `${e.turAd} · ${e.bolge}`)), durumRozet(e)),
+  const basKart = (e) => el('section', { class: 'kart' }, el('div', { class: 'ekipman-bas' }, el('span', { class: 'kod' }, e.kod), el('div', {}, el('b', {}, e.ad), el('div', { class: 'soluk kucuk' }, `${e.turAd} · ${e.bolge}`)), durumRozet(e)),
     e.durum !== 'uygun' && e.durumNotu ? el('p', { class: 'oneri' }, e.durumNotu) : null,
     e.kimde ? el('p', {}, e.kimde.ad ? `${e.kimde.ad} üzerinde, ${tarihSaat(e.kimde.alis)} itibarıyla (${sure(Date.now() - e.kimde.alis)}).` : `Zimmetli (${tarihSaat(e.kimde.alis)}).`) : null,
     e.belge ? el('p', { class: 'soluk kucuk' }, `Teslim için ${e.belge.ad} gerekir.`) : null,
     e.kontrol.durum !== 'gerekmez' ? el('p', { class: 'kucuk' }, 'Periyodik kontrol: ', kontrolRozet(e.kontrol), e.kontrol.sonraki ? ` · sonraki ${tarih(e.kontrol.sonraki)}` : '') : null,
     e.kontrol.durum !== 'gerekmez' ? raporSatiri(e) : null,
     el('p', { class: 'yazdirma-gizle' }, el('a', { href: '#/kiosk' + kq() }, '← Bütün ekipman')));
-  main.append(bas);
+  main.append(basKart(e));
+  // Denetim 2026-12-02: teslim ya da iadeden sonra baştaki kart da güncellenir (önce eski durumu gösteriyordu)
+  main.tazele = async () => { try { const y = await api(`ekipman/${encodeURIComponent(kod)}${kq()}`); main.firstChild.replaceWith(basKart(y)); } catch { /* kart eski kalır, sonuç kartı doğru */ } };
   if (e.kimde) iadeFormu(main, e, kim, q.get('adina') === '1');
   else if (e.kalici) main.append(bolum('Bu ekipman vardiyalık değil', null, el('p', {}, 'Tablet gibi kişiye verilen cihazlar kioskta alınmaz; depo yöneticisi tutanakla kalıcı zimmetler.')));
   else teslimAkisi(main, e, kim);
@@ -373,6 +375,7 @@ function sonucGoster(main, e, r) {
       el('h2', {}, `${e.kod} teslim edilmedi`), kapiListesi({ kapi: r.kapi, neden: r.neden }), el('p', { class: 'ne-yap' }, el('b', {}, 'Ne yapmalıyım? '), NE_YAP[r.kapi]),
       el('div', { class: 'dugmeler' }, el('a', { class: 'dugme', href: `#/kiosk${kq()}` }, 'Başka ekipman seç'))));
   }
+  main.tazele?.();
   window.scrollTo(0, 0);
 }
 
@@ -382,7 +385,7 @@ function iadeFormu(main, e, kim, adina) {
   const hata = hataKutusu();
   const not = el('textarea', { maxlength: 400, placeholder: 'Ne oldu? Örnek: Ekran köşesinden çatlak, dokunmatik çalışıyor.' });
   const notKutu = el('div', { class: 'gizli' }, el('label', {}, 'Hasarı ya da eksik parçayı kısaca yaz', not));
-  const foto = fotoSecici({ etiket: 'Fotoğraf (önerilir)' });
+  const foto = fotoSecici({ etiket: 'Fotoğraf (önerilir)', tur: e.tur });
   const fotoKutu = el('div', { class: 'gizli' }, foto.dugum);
   const cipler = el('div', { class: 'cipler', role: 'group', 'aria-label': 'İade durumu' }, Object.entries(D.katalog.iadeDurumlari).map(([k, a]) => el('button', {
     type: 'button', class: 'cip', 'aria-pressed': String(k === 'saglam'), 'data-k': k, onclick: (ev) => {
@@ -400,6 +403,7 @@ function iadeFormu(main, e, kim, adina) {
       el('h2', {}, `${e.kod} iade alındı · ${r.durumAd}`),
       el('p', {}, r.kullanimDisi ? 'Ekipman kullanım dışına alındı ve amirin listesine düştü. Teşekkürler, bir sonraki kişi arızalı ekipmanla çıkmayacak.' : `${sure(r.sure)} senin üzerindeydi. Teşekkürler.`),
       el('div', { class: 'dugmeler' }, el('a', { class: 'dugme', href: `#/kiosk${kq()}` }, 'Kioska dön'))));
+    main.tazele?.();
   }); } },
   el('h2', {}, 'İade et'),
   e.kimde.kalici ? el('p', { class: 'oneri' }, 'Kalıcı zimmet: iadeyi depo yöneticisi tutanakla alır.') : null,
@@ -797,6 +801,11 @@ async function yonlendir() {
   }
   if (benim !== sira) return;
   main.replaceChildren(...yeni.childNodes);
+  // Yana kayan tablolar klavyeyle de kaydırılabilsin (WCAG: odaklanabilir kaydırma alanı)
+  for (const t of main.querySelectorAll('.tablo-sar:not([tabindex])')) {
+    t.tabIndex = 0; t.setAttribute('role', 'region');
+    t.setAttribute('aria-label', t.closest('section')?.querySelector('h2')?.textContent || 'Tablo');
+  }
   isaretle();
   if (location.hostname === 'zimmet.ysfdurak.com') window.olcumKuyruk.push(['ekran', ad || 'baslangic']);
   window.scrollTo(0, 0);
