@@ -288,3 +288,20 @@ test('yük testi anahtarı: yalnız doğru anahtar sınırları atlar, anahtar t
 test('yük testi anahtarı: kısa ya da geçersiz anahtar kabul edilmez', () => {
   assert.ok(loadConfig({ DATA_DIR: tmpdir(), YUK_TESTI_ANAHTARI: 'kisa' }).errors.some((e) => e.startsWith('YUK_TESTI_ANAHTARI')));
 });
+
+test('dışa aktarma: envanter ve hasar sicili Excel CSV olarak iner; çalışan (kiosk) alamaz', async (t) => {
+  const s = await sunucu({});
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  assert.equal((await s.istek('/api/disa/envanter.csv')).durum, 403, 'kiosk envanteri indirmez');
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  for (const [yol, baslik, ad] of [['/api/disa/envanter.csv', 'Kod;Ekipman;Tür;Bölge', /zimmet-envanter-\d{4}-\d{2}-\d{2}\.csv/], ['/api/disa/hasar.csv', 'Kod;Ekipman;Tür;Durum', /zimmet-hasar-sicili-\d{4}-\d{2}-\d{2}\.csv/]]) {
+    const r = await s.istek(yol);
+    assert.equal(r.durum, 200, yol);
+    assert.match(r.basliklar.get('content-type'), /^text\/csv; charset=utf-8/);
+    assert.match(r.basliklar.get('content-disposition'), ad);
+    assert.ok(String(r.veri).replace(/^﻿/, '').startsWith(baslik), `${yol}: başlık`);
+    assert.ok(String(r.veri).split('\r\n').length > 3, `${yol}: satırlar`);
+  }
+});

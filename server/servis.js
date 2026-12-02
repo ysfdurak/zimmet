@@ -286,6 +286,25 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       return { gun: 60, satirlar, turler };
     },
 
+    /** Dışa aktarma (Excel'de açılan CSV): envanter ve hasar sicili. Okuma yetkisi gerekir. */
+    disaEnvanter(oturum) {
+      const gun = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 10) : '');
+      const KONTROL = { gerekmez: 'Gerekmez', yok: 'Kayıt yok', gecti: 'Süresi geçti', yaklasiyor: 'Yaklaşıyor', zamaninda: 'Zamanında' };
+      return {
+        basliklar: ['Kod', 'Ekipman', 'Tür', 'Bölge', 'Durum', 'Durum notu', 'Kimde', 'Alış', 'Kalıcı zimmet', 'Periyodik kontrol', 'Son kontrol', 'Sonraki kontrol', 'Son 60 gün hasar/eksik'],
+        satirlar: this.envanter(oturum).ekipmanlar.map((e) => [e.kod, e.ad, e.turAd, e.bolge, e.durumAd, e.durumNotu, e.kimde?.ad ?? '', gun(e.kimde?.alis), e.kimde?.kalici ?? false,
+          KONTROL[e.kontrol.durum] ?? e.kontrol.durum, gun(e.sonKontrol), gun(e.kontrol.sonraki), e.hasar60]),
+      };
+    },
+    disaHasar(oturum) {
+      const gun = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 10) : '');
+      const h = this.hasarSicili(oturum);
+      return {
+        basliklar: ['Kod', 'Ekipman', 'Tür', 'Durum', `Hasar/eksik (son ${h.gun} gün)`, 'Teslim sayısı', 'Hasar oranı (%)', 'Son hasar', 'Son not'],
+        satirlar: h.satirlar.map((r) => [r.kod, r.ad, r.turAd, r.durumAd, r.hasar, r.teslim, r.oran, gun(r.sonTarih), r.sonNot]),
+      };
+    },
+
     /** Amir: ekipmanı kullanım dışına alır ya da geri açar; kayıp ekipman bulununca geri açılır. */
     durumDegistir(oturum, kod, g) {
       yetki(oturum, 'durum_degistir');

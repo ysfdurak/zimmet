@@ -122,6 +122,11 @@ const hataKutusu = () => el('p', { class: 'form-hata gizli', role: 'alert' });
 function bolum(baslik, aciklama, ...icerik) {
   return el('section', { class: 'kart' }, el('h2', {}, baslik), aciklama ? el('p', { class: 'soluk kucuk' }, aciklama) : null, icerik);
 }
+/** Excel'e aktarma bağlantısı (CSV; Türkçe Excel'de doğrudan açılır). */
+function disaAktar(yol) {
+  return el('a', { class: 'dugme ikincil', href: yol, download: '' }, 'Excel\'e aktar');
+}
+
 function sayfaBasi(baslik, aciklama, ...sag) {
   return el('div', { class: 'sayfa-bas' }, el('div', {}, el('h1', {}, baslik), aciklama ? el('p', {}, aciklama) : null), sag.length ? el('div', { class: 'dugmeler yazdirma-gizle' }, sag) : null);
 }
@@ -553,7 +558,7 @@ SAYFALAR.envanter = async (main) => {
     s.tur = k; for (const b of cipler.children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); ciz();
   } }, a)));
   const sorun = el('label', { class: 'satir' }, el('input', { type: 'checkbox', onchange: (e) => { s.sorun = e.target.checked; ciz(); } }), 'Yalnız sorunlular (kullanım dışı, kayıp şüphesi, kontrolü yaklaşan ya da geçen)');
-  main.append(sayfaBasi('Envanter', `${ekipmanlar.length} paylaşımlı ekipman: durumu, kimde olduğu, kontrolü.`, el('a', { class: 'dugme ikincil', href: '#/etiketler' }, 'QR etiketlerini yazdır')), el('div', { class: 'kart' }, cipler, sorun), tablo);
+  main.append(sayfaBasi('Envanter', `${ekipmanlar.length} paylaşımlı ekipman: durumu, kimde olduğu, kontrolü.`, el('a', { class: 'dugme ikincil', href: '#/etiketler' }, 'QR etiketlerini yazdır'), disaAktar('api/disa/envanter.csv')), el('div', { class: 'kart' }, cipler, sorun), tablo);
   ciz();
 };
 
@@ -631,7 +636,7 @@ function kontrolFormu(e, yenile) {
 
 SAYFALAR.hasar = async (main) => {
   const h = await api('hasar');
-  main.append(sayfaBasi('Hasar sicili', `Son ${h.gun} günde hasarlı ya da eksik parçayla dönen ekipman.`),
+  main.append(sayfaBasi('Hasar sicili', `Son ${h.gun} günde hasarlı ya da eksik parçayla dönen ekipman.`, disaAktar('api/disa/hasar.csv')),
     el('p', { class: 'ozet-cumle' }, h.satirlar.length ? `${h.satirlar[0].kod} öne çıkıyor: ${h.satirlar[0].teslim} teslimde ${h.satirlar[0].hasar} hasar. Tekrar eden hasar çoğu zaman ekipmanın yenilenme zamanının geldiğini söyler.` : 'Son 60 günde hasarlı iade yok.'),
     el('div', { class: 'kart tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ekipman', 'Tür', 'Hasar', 'Teslim', 'Oran', 'Son not', 'Şu an'].map((x) => el('th', {}, x)))),
       el('tbody', {}, h.satirlar.map((r) => el('tr', {}, el('td', {}, el('a', { href: `#/ekipman/${r.kod}` }, el('b', {}, r.kod))), el('td', {}, r.turAd), el('td', { class: 'sayi-h' }, r.hasar), el('td', { class: 'sayi-h' }, r.teslim),
