@@ -203,7 +203,7 @@ Dördü sağlanınca durum "Tamamlandı" olur ve site proje sayfası eklenir.
 | --- | --- | --- | --- |
 | 1 | Canlıda 14 gün kararlı | VPS'te `docker inspect zimmet --format '{{.RestartCount}} {{.State.StartedAt}}'` ve `docker stats zimmet --no-stream` | Kullanıcıda (yeniden başlama 0, bellek < 300 MB) |
 | 2 | İlk kez gelen biri yardımsız kullanır | "3 dakikalık deneme"nin 6 görevi temiz tarayıcıyla | Tamam (6/6, bulgular düzeltildi) |
-| 3 | Kurallar alan uzmanınca onaylı | §8b'deki iki yönetmelik kuralı Resmî Gazete metniyle; belge süreleri ve kontrol listesi maddeleri bir İSG uzmanıyla | Kullanıcıda |
+| 3 | Kurallar "örnek" olarak işaretli | Alt bilgide ve belgede "kurallar örnektir, kurumda İSG uzmanıyla doğrulayın" notu. Uzman onayı beklenmeden yayımlanmasına karar verildi (3 Aralık 2026); §8b'deki **[doğrulanacak]** maddeler kurum kurulumunda Resmî Gazete metni ve İSG uzmanıyla teyit edilir | Tamam (karar) |
 | 4 | Gerçek QR akışı | Basılı bir QR etiketini Android telefonla okut, teslim al ve iade et | Kullanıcıda |
 
 ## 9a. Kıyas: varlık takip yazılımları ve iş güvenliği kaynakları (2 Aralık 2026)
