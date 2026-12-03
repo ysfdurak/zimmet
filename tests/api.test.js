@@ -98,7 +98,7 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.equal((await s.istek('/api/ekipman/FL-02/durum', { govde: { durum: 'uygun', not: 'Lastik değişti, denendi.' } })).veri.durum, 'uygun');
   assert.equal((await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'kullanim_disi', not: 'Deneme amaçlı kapatma' } })).durum, 200);
   assert.equal((await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'uygun', not: 'Geri açılıyor ama kontrol yok' } })).veri.kod, 'kontrol', 'kontrolü geçmiş ekipman geri açılmaz');
-  const bugun = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  const bugun = new Date(gunduz.getTime() + 3 * 3600e3).toISOString().slice(0, 10); // sunucunun sabit saatiyle aynı gün (gece 21:00 UTC sonrası test kırılıyordu)
   const kontrolYanit = (ek) => s.istek('/api/ekipman/YK-02/kontrol', { govde: { tarih: bugun, uygun: true, not: 'Yıllık kontrol', ...ek } });
   assert.equal((await kontrolYanit({})).veri.kod, 'katip', 'İSG-KATİP sözleşmesi işaretlenmeden uygun rapor alınmaz');
   assert.equal((await kontrolYanit({ katip: true })).veri.kod, 'imza', 'imza türü seçilmeli');
