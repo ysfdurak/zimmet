@@ -351,3 +351,12 @@ test('web kancası: ekipman kullanım dışına düşünce imzalı olay gider (k
   assert.deepEqual(olaylar.map((o) => [o.tur, o.veri.ekipman, o.veri.neden]), [['ekipman_kullanim_disi', 'FL-02', 'kontrol_listesi'], ['ekipman_kullanim_disi', 'FL-03', 'hasarli']]);
   assert.ok(olaylar.every((o) => o.imzaDogru && o.proje === 'zimmet'));
 });
+
+test('MCP varsayılan kapalı: demo ve kurum kipinde /mcp 404 (kurum kurulumu yapay zekâ bağlantısını kendisi açar)', async () => {
+  for (const env of [{}, { DEMO_MODE: 'false', KIOSK_KODU: 'kurum2026abcdef' }]) {
+    const { istek, kapat } = await sunucu(env);
+    try {
+      assert.equal((await istek('/mcp', { govde: {} })).durum, 404);
+    } finally { kapat(); }
+  }
+});
