@@ -179,7 +179,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
    * Kioskta işlemi yapan kişi. Demo: listeden seçilen kişi (doğrulama yok, demonun parçası).
    * Kurum: sicil + PIN (her işlemde); giriş yapmış amir/yönetici kendi adına sicilsiz de işlem yapabilir.
    */
-  function kioskKisi(store, oturum, g, kim) {
+  function kioskKisi(store, oturum, g, kim, req) {
     if (config.demo) {
       const k = store.get('SELECT kod FROM kisi WHERE kod = ? AND aktif = 1', String(g.kisi || ''));
       if (!k) throw new KuralHatasi('Önce kim olduğunu seç.', { durum: 400, kod: 'kisi_sec' });
@@ -187,7 +187,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     }
     if (!g.sicil && oturum) return oturum.kisi;
     if (!oturum && String(g.k || '') !== config.kioskKodu) throw new KuralHatasi('Kiosk bağlantısı geçersiz. Ekipmandaki QR kodu okutun.', { durum: 403, kod: 'kiosk_kodu' });
-    if (!sinirla(`pin:${kim}`, 30, 15 * 60_000)) throw new KuralHatasi('Bu cihazdan çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.', { durum: 429 });
+    // IP başına PIN deneme sınırı yük testi isteğini saymaz (tek IP'den 1000 kişi); sicil başına kilit testte de geçerli.
+    if (!sinirla(`pin:${kim}`, 30, 15 * 60_000, req)) throw new KuralHatasi('Bu cihazdan çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.', { durum: 429 });
     const sicil = String(g.sicil || '').trim(), pin = String(g.pin || '');
     if (!/^\d{3,10}$/.test(sicil) || !/^\d{6}$/.test(pin)) throw new KuralHatasi('Sicil numarası ve 6 haneli PIN gerekli.', { durum: 400, kod: 'pin' });
     const an = simdi();
@@ -316,7 +317,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim'].includes(path)) {
       const g = await readJson(req);
       if (!sinirla(`kiosk:${kim}`, 120, 60_000, req)) return json(res, 429, { hata: 'Çok hızlı işlem.' });
-      const kisi = kioskKisi(store, oturum, g, kim);
+      const kisi = kioskKisi(store, oturum, g, kim, req);
       if (path === '/api/teslim/on') return json(res, 200, servis.teslimOn(kisi, g.ekipman));
       if (path === '/api/teslim') {
         // Kapıya takılmak bir hata değil, iş sonucudur (engel kaydı yazılır): 200 + tamam:false.

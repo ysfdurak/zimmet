@@ -3,7 +3,11 @@
 Ağırlıklar (alan uzmanı gözüyle): çalışanlar kioskta ekipman alır, kontrol listesini cevaplar, iade eder;
 vardiya amiri sahadakilere ve hasar siciline bakar, dolap sayımı yapar; yönetici panoya arada bir bakar.
 Çalıştırma: python ../ysfdurak.com/sablonlar/kurum-paketi/yuk/tarayici.py --senaryo tests/yuk/senaryo.py ...
+Kurum kipi (tek veritabanı, her teslim ve iadede sicil + PIN): YUK_KURUM_PAROLA, YUK_KIOSK_KODU ve YUK_PIN verilirse
+çalışan kiosku QR bağlantısıyla (?k=) açar, rastgele bir sicille (20001-20600) PIN girer; amir ve yönetici
+yuk-<rol>@firma.test ile giriş yapar (hesaplar ve PIN'ler: tools/yuk-kurum-tohum.mjs).
 """
+import os
 import random
 
 ROLLER = {"calisan": 8, "amir": 2, "yonetici": 1}
@@ -11,10 +15,37 @@ ROL_EKRAN = {"calisan": 800, "amir": 390}  # kiosk tableti, amirin telefonu
 ANA = {"calisan": "#/kiosk", "amir": "#/vardiya", "yonetici": "#/pano"}
 KART = {"calisan": "Çalışan (kiosk)", "amir": "Vardiya amiri", "yonetici": "Depo yöneticisi"}
 ADRES = {}
+KURUM_PAROLA = os.environ.get("YUK_KURUM_PAROLA")
+KIOSK = os.environ.get("YUK_KIOSK_KODU")
+PIN = os.environ.get("YUK_PIN")
+SICIL = {}
+
+
+def kimlik_gir(sayfa):
+    """Kurumda her teslim ve iadede: sicil + PIN (ortak tablette önceki kişinin oturumu açık kalmasın)."""
+    if not KURUM_PAROLA:
+        return
+    satir = sayfa.locator(".pin-satir").first
+    if satir.count():
+        satir.locator("input:not(.pin)").fill(SICIL[id(sayfa)])
+        satir.locator("input.pin").fill(PIN)
 
 
 def basla(sayfa, adres, rol):
     ADRES[id(sayfa)] = adres
+    if KURUM_PAROLA:
+        if rol == "calisan":
+            SICIL[id(sayfa)] = str(random.randint(20001, 20600))
+            sayfa.goto(adres + f"#/kiosk?k={KIOSK}")
+            sayfa.wait_for_selector("a.ekipman-kutu")
+            return
+        sayfa.goto(adres)
+        sayfa.fill("input[type=email]", f"yuk-{rol}@firma.test")
+        sayfa.fill("input[type=password]", KURUM_PAROLA)
+        sayfa.get_by_role("button", name="Giriş yap").click()
+        sayfa.wait_for_url("**" + ANA[rol])
+        sayfa.wait_for_selector("main h1")
+        return
     sayfa.goto(adres)
     sayfa.click("text=Deneme alanını aç")
     sayfa.wait_for_selector("button.rol-karti")
@@ -33,7 +64,7 @@ def git(sayfa, yol, bekle="main h1"):
 
 
 def al_iade(sayfa):
-    git(sayfa, "#/kiosk", "a.ekipman-kutu")
+    git(sayfa, f"#/kiosk?k={KIOSK}" if KURUM_PAROLA else "#/kiosk", "a.ekipman-kutu")
     bos = sayfa.locator("a.ekipman-kutu:not(.kotu):not(.dolu):not(.sende)")
     if not bos.count():
         return
@@ -41,6 +72,7 @@ def al_iade(sayfa):
     kod = kutu.locator("b").inner_text()
     kutu.click()
     sayfa.wait_for_selector(".ekipman-bas")
+    kimlik_gir(sayfa)
     al = sayfa.locator(f"button:has-text('{kod} teslim al')")
     if not al.count():  # belge eksik ya da başka engel: ekranda nedeni yazar, kullanıcı geri döner
         return
@@ -55,7 +87,8 @@ def al_iade(sayfa):
     sayfa.wait_for_selector(".buyuk-sonuc")
     if sayfa.locator(".buyuk-sonuc.kotu").count():
         return
-    git(sayfa, f"#/e/{kod}", f"button:has-text('{kod} iade et')")
+    git(sayfa, f"#/e/{kod}" + (f"?k={KIOSK}" if KURUM_PAROLA else ""), f"button:has-text('{kod} iade et')")
+    kimlik_gir(sayfa)
     sayfa.click(f"button:has-text('{kod} iade et')")
     sayfa.wait_for_selector(".buyuk-sonuc")
 
