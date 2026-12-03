@@ -6,7 +6,7 @@
 //   Kurum : amir ve yönetici e-posta + parolayla girer ("zimmet_oturum" çerezi; veritabanında yalnız özeti durur).
 //           Kiosk (ortak tablet ya da ekipmandaki QR) oturum açmaz: her teslim ve iadede sicil + 6 haneli PIN istenir,
 //           ayrıca QR bağlantısındaki KIOSK_KODU gerekir. 5 yanlış PIN'de o sicil 15 dakika kilitlenir.
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gercekIp } from './gercek-ip.js';
@@ -133,13 +133,34 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     const tuzP = randomBytes(16);
     return `scrypt$${tuzP.toString('base64url')}$${scryptSync(parola, tuzP, 64).toString('base64url')}`;
   };
-  const parolaDogru = (parola, kayit) => {
+  // Doğrulama arka iş parçacığında (crypto.scrypt): yük testinde (kurum kipi, 1000 kişi, her teslim ve iadede PIN)
+  // eşzamanlı scryptSync olay döngüsünü kilitleyip işlemcinin %92'sini alıyordu; p95 30 sn'ye çıktı (Aralık 2026).
+  const scryptAsync = (parola, tuz) => new Promise((ok, hata) => scrypt(parola, tuz, 64, (err, k) => (err ? hata(err) : ok(k))));
+  const parolaDogru = async (parola, kayit) => {
     const [, t, h] = String(kayit).split('$');
     if (!t || !h) return false;
     const beklenen = Buffer.from(h, 'base64url');
-    const gelen = scryptSync(String(parola), Buffer.from(t, 'base64url'), 64);
+    const gelen = await scryptAsync(String(parola), Buffer.from(t, 'base64url'));
     return beklenen.length === gelen.length && timingSafeEqual(beklenen, gelen);
   };
+  // Doğrulanmış PIN önbelleği (yalnız bellekte): aynı vardiyada aynı kişinin teslim ve iadesi scrypt'i tekrarlamaz.
+  // Anahtar süreç başına rastgele bir sırla HMAC'lenir (PIN'in kendisi tutulmaz); kayıtlı özet değişirse (PIN yenilendi)
+  // ya da 12 saat geçerse geçersizdir.
+  const pinSirri = randomBytes(32);
+  const pinIzi = (sicil, pin) => createHmac('sha256', pinSirri).update(`${sicil}:${pin}`).digest();
+  const pinOnbellek = new Map(); // sicil → { iz, kayit, zaman }
+  async function pinDogru(sicil, pin, kayit) {
+    const o = pinOnbellek.get(sicil);
+    const iz = pinIzi(sicil, pin);
+    if (o && o.kayit === kayit && simdi() - o.zaman < 12 * 3_600_000 && timingSafeEqual(o.iz, iz)) return true;
+    const dogru = await parolaDogru(pin, kayit);
+    if (dogru) {
+      pinOnbellek.delete(sicil);
+      pinOnbellek.set(sicil, { iz, kayit, zaman: simdi() });
+      if (pinOnbellek.size > 5000) pinOnbellek.delete(pinOnbellek.keys().next().value);
+    }
+    return dogru;
+  }
 
   const ROL_ANASAYFA = { amir: '/vardiya', yonetici: '/pano' }; // web/app.js ile aynı
   const oidc = config.oidc?.acik
@@ -179,7 +200,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
    * Kioskta işlemi yapan kişi. Demo: listeden seçilen kişi (doğrulama yok, demonun parçası).
    * Kurum: sicil + PIN (her işlemde); giriş yapmış amir/yönetici kendi adına sicilsiz de işlem yapabilir.
    */
-  function kioskKisi(store, oturum, g, kim, req) {
+  async function kioskKisi(store, oturum, g, kim, req) {
     if (config.demo) {
       const k = store.get('SELECT kod FROM kisi WHERE kod = ? AND aktif = 1', String(g.kisi || ''));
       if (!k) throw new KuralHatasi('Önce kim olduğunu seç.', { durum: 400, kod: 'kisi_sec' });
@@ -197,7 +218,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       throw new KuralHatasi(`Bu sicil çok sayıda yanlış PIN nedeniyle ${Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - d.son)) / 60_000)} dakika kilitli. Amirine haber ver.`, { durum: 429, kod: 'kilit' });
     }
     const k = store.get('SELECT kod, pin FROM kisi WHERE sicil = ? AND aktif = 1', sicil);
-    const dogru = k?.pin ? parolaDogru(pin, k.pin) : (parolaDogru(pin, SAHTE_OZET), false);
+    const dogru = k?.pin ? await pinDogru(sicil, pin, k.pin) : (await parolaDogru(pin, SAHTE_OZET), false);
     if (!dogru) {
       const sayi = d && an - d.son < AYARLAR.pinKilitDk * 60_000 ? d.sayi + 1 : 1;
       store.run('INSERT INTO pin_deneme (sicil, sayi, son) VALUES (?, ?, ?) ON CONFLICT(sicil) DO UPDATE SET sayi = excluded.sayi, son = excluded.son', sicil, sayi, an);
@@ -237,7 +258,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       const g = await readJson(req);
       const k = kurumStore.get("SELECT * FROM kisi WHERE eposta = ? AND aktif = 1 AND rol != 'calisan'", String(g.eposta || '').trim().toLowerCase());
       // Kullanıcı yoksa da aynı süreyi harca (var olan e-postaları zamanlamayla ayırt etmek zorlaşsın).
-      const dogru = k?.parola ? parolaDogru(g.parola, k.parola) : (parolaDogru(String(g.parola), SAHTE_OZET), false);
+      const dogru = k?.parola ? await parolaDogru(g.parola, k.parola) : (await parolaDogru(String(g.parola), SAHTE_OZET), false);
       if (!dogru) return json(res, 401, { hata: 'E-posta ya da parola hatalı.' });
       oturumAc(res, k, 'parola');
       return json(res, 200, { tamam: true });
@@ -317,7 +338,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim'].includes(path)) {
       const g = await readJson(req);
       if (!sinirla(`kiosk:${kim}`, 120, 60_000, req)) return json(res, 429, { hata: 'Çok hızlı işlem.' });
-      const kisi = kioskKisi(store, oturum, g, kim, req);
+      const kisi = await kioskKisi(store, oturum, g, kim, req);
       if (path === '/api/teslim/on') return json(res, 200, servis.teslimOn(kisi, g.ekipman));
       if (path === '/api/teslim') {
         // Kapıya takılmak bir hata değil, iş sonucudur (engel kaydı yazılır): 200 + tamam:false.
