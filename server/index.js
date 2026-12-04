@@ -20,7 +20,12 @@ app.bakim();
 const server = createServer(app.handle);
 server.requestTimeout = 30_000;
 server.headersTimeout = 15_000;
-server.listen(config.port, config.host, () => {
+// Boşta bağlantı 65 sn açık kalır (Node varsayılanı 5 sn). Ters vekil (Caddy) ve tarayıcı bağlantıyı yeniden kullanır;
+// 5 sn'de kapanınca düşünme süresi olan her kullanıcı her istekte yeni bağlantı açıyordu. Olay döngüsü 1-1,5 sn
+// duraklayınca kabul kuyruğu (511) taşıyor, düşen SYN 1-3-7-15 sn sonra yeniden deneniyordu: sunucuda 3 sn'yi aşan
+// istek 0 iken istemcide p99 10 sn ve 30 sn zaman aşımı (yük testi, Aralık 2026). Kuyruk da 2048'e çıktı.
+server.keepAliveTimeout = 65_000;
+server.listen({ port: config.port, host: config.host, backlog: 2048 }, () => {
   log(`Zimmet: ${config.appUrl} (dinlenen ${config.host}:${config.port}) · mod: ${config.demo ? `demo (alan ${config.demoSaat} saat, en çok ${config.demoMax})` : 'kurum'} · MCP: ${config.mcpEnabled ? 'açık' : 'kapalı'}${config.yukTestiAnahtari ? ' · UYARI: yük testi anahtarı AÇIK (test bitince .env\'den YUK_TESTI_ANAHTARI satırını sil)' : ''}`);
 });
 
