@@ -279,6 +279,35 @@ rozeti satıra sığmıyordu. *Çözüm:* belge tarihi rozetin altına indi (iki
 
 Doğrulama: ajan (5 persona) yerelde 0 bulgu; `npm test` geçti.
 
+### Kayıt numarası sayacı (4 Aralık 2026)
+
+Ortak yük testinin işlemci profilinde (Zimmet demo, 1000 kullanıcı) ilk sırada `sonrakiId` vardı (%5,1). Her teslimde yeni
+zimmet numarası (`Z-00042`) şöyle bulunuyordu:
+
+```sql
+SELECT id FROM zimmet WHERE id LIKE 'Z-%' ORDER BY length(id) DESC, id DESC LIMIT 1
+```
+
+*İçeride ne oluyordu?* `ORDER BY length(id)` bir ifadeye göre sıralar; birincil anahtar dizini bu sırayı bilmez. SQLite bütün
+`Z-` kayıtlarını okuyup sıralar. Bu, teslim işleminin içinde, yani **yazma kilidi açıkken** olur: o sırada başka hiçbir teslim
+ya da iade yazılamaz. Tablo büyüdükçe her teslim biraz daha yavaşlar:
+
+| Zimmet kaydı | Önce | Sonra |
+|---:|---:|---:|
+| 1.000 | 0,33 ms | 0,05 ms |
+| 10.000 | 2,40 ms | 0,05 ms |
+| 50.000 | 11,14 ms | 0,06 ms |
+
+600 çalışanlı bir depoda yılda ~300.000 zimmet birikir: eski yolla her teslim 60 ms'yi aşar ve vardiya başında bütün teslimler
+sıraya girerdi. **Çözüm** (Kalkan'da zaten vardı, aynısı): sayaç `meta` tablosunda (`sira:zimmet:Z-`). Sayaç yoksa (eski dosya,
+örnek veri) bir kez taranır; sayaç dışında yazılmış bir kimlik varsa boş kimliğe kadar ilerlenir (birincil anahtar dizini, tek
+okuma); sayaç işlemle birlikte geri alınır, reddedilen teslim numara yakmaz. Testler: `tests/sira.test.js` (5).
+
+> **Öğretici not:** "En büyük numara + 1" deseni küçük tabloda masum görünür, ölçeklenince kilit altındaki tam tarama olur.
+> Bir sorgunun dizini kullanıp kullanmadığını `EXPLAIN QUERY PLAN` gösterir. Bu iki sorgunun gerçek planı:
+> eski: `SCAN zimmet USING COVERING INDEX sqlite_autoindex_zimmet_1 | USE TEMP B-TREE FOR ORDER BY` (hepsini oku, sonra sırala);
+> yeni kontrol: `SEARCH zimmet USING COVERING INDEX sqlite_autoindex_zimmet_1 (id=?)` (tek okuma). `SCAN` ve `TEMP B-TREE` uyarıdır.
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -336,3 +365,4 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |
 | 02.12.2026 | 0.2.0 · Kıyas: dolap sayımı (eksik / iade alınmamış, geçmişe olay), forklift ve kemer kontrol listesi maddeleri, kemerde yetkili kişi muayenesi şartı; docs/KIYAS.md |
 | 04.12.2026 | Ajan bulguları: Türkçe bağlantı iletisi (kuyruk tanımaya devam eder), telefonda taşma |
+| 04.12.2026 | Kayıt numarası sayacı (`sonrakiId` tarama yerine `meta` sayacı; 50.000 kayıtta 11 ms → 0,06 ms) |
