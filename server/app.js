@@ -420,6 +420,10 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   }
 
   async function handle(req, res) {
+    if (config.yukTestiAnahtari) { // yük testi tanısı: 3 sn'yi aşan istekleri yaz
+      const t0 = performance.now();
+      res.once('close', () => { const ms = performance.now() - t0; if (ms > 3000) log(`TANI_YAVAS ${req.method} ${req.url.split('?')[0]} ${Math.round(ms)}ms durum=${res.statusCode} bitti=${res.writableFinished}`); });
+    }
     basliklar(res);
     let url;
     try {
