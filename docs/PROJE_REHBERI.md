@@ -269,7 +269,7 @@ Ortak gece yük testine eklenen ajan (`ysfdurak.com/sablonlar/kurum-paketi/yuk/a
 okuma için "Sunucuya ulaşılamıyor…", kayıt için "Bağlantı yok, kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi." iletisiyle düşer.
 Zimmet'te bağlantısız kuyruk yok; kayıt hatası formun altındaki hata alanında kalıcı görünür.
 
-**Telefonda yatay taşma (düşük).** 360 px ve %125 yazıda Üzerimdekiler 53–91 px, Sayım 12–69 px yana taşıyordu (iki gece aynı).
+**Telefonda yatay taşma (düşük).** 360 px ve %125 yazıda Üzerimdekiler 53–91 px, Sayım 12–69 px yana taşıyordu (ilk tam koşuda tek ve komşu kipte aynı).
 *Neden:* Belgeler tablosunda üç sütun (ad, rozet, tarih) ve kırılmayan rozet (`white-space: nowrap`); Sayım satırında "Kullanım dışı · sayılmaz"
 rozeti satıra sığmıyordu. *Çözüm:* belge tarihi rozetin altına indi (iki sütun), "Son hareketlerin" tablosu `tablo-sar` ile sarıldı
 (kendi içinde kayar), sayım satırı sarılabilir ve oradaki rozet alt satıra inebilir. Sonra: iki ekranda taşma 0.
