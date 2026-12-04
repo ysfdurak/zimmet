@@ -188,7 +188,10 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
       z.id = `Z-${String(++n).padStart(5, '0')}`;
       store.run('INSERT INTO zimmet (id, ekipman, kisi, alis, iade, iade_durumu, iade_notu, iade_eden, kalici) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
         z.id, z.ekipman, z.kisi, z.alis, z.iade, z.iade ? z.durum : null, z.not, z.iade ? (z.iadeEden || z.kisi) : null);
-      for (const m of turBul(ekipman.get(z.ekipman).tur).liste) store.run('INSERT INTO kontrol_cevabi (zimmet, madde, cevap) VALUES (?, ?, 1)', z.id, m);
+      // Kontrol listesi cevapları yalnız son 7 günün teslimlerine yazılır: hiçbir ekranda okunmuyor (denetim kaydı) ama
+      // 60 günün tamamı alan dosyasının %43'üydü. 1000 ziyaretçi alanı (her biri ~0,5 MB) 384 MB kapta sayfa önbelleğine
+      // sığmayınca okumalar diske düşüyor, disk yoğunken istekler 6-30 sn bekliyordu (yük testi, Aralık 2026).
+      if (z.alis >= bugun - 7 * GUN) for (const m of turBul(ekipman.get(z.ekipman).tur).liste) store.run('INSERT INTO kontrol_cevabi (zimmet, madde, cevap) VALUES (?, ?, 1)', z.id, m);
     }
     kalicilar.forEach((k, i) => {
       const id = `Z-${String(++n).padStart(5, '0')}`;
