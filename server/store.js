@@ -103,12 +103,24 @@ export function openStore(dosya, { gecici = false } = {}) {
       q('INSERT INTO meta (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').run(anahtar, String(deger));
       return deger;
     },
-    /** Sıradaki kimlik: "B-0042", "D-007". Önek + sıfırla doldurulmuş sayı. */
+    /** Sıradaki kimlik: "Z-00042", "S-0007". Önek + sıfırla doldurulmuş sayı. */
+    // Sayaç meta tablosunda (Kalkan'daki çözümün aynısı; Zimmet'te ortak yük testi profili, Aralık 2026): eski sorgu
+    // `ORDER BY length(id)` dizini kullanamadığı için her teslimde tüm zimmet kayıtlarını tarıyordu ve bunu yazma kilidi
+    // (BEGIN IMMEDIATE) açıkken yapıyordu: 1.000 kayıtta 0,33 ms, 50.000'de 11 ms; o sırada başka teslim yazılamaz.
+    // Sayaç yoksa (eski dosya, örnek veri) bir kez taranır. Kimliği sayaç dışında yazan olursa çakışmasın diye boş kimliğe
+    // kadar ilerlenir (birincil anahtar dizini). Sayaç işlemle birlikte geri alınır: geri alınan teslim numara yakmaz.
     sonrakiId(tablo, onek, hane) {
       if (!['zimmet', 'fotograf', 'tutanak', 'sayim'].includes(tablo)) throw new Error('bilinmeyen tablo');
-      const r = q(`SELECT id FROM ${tablo} WHERE id LIKE ? ORDER BY length(id) DESC, id DESC LIMIT 1`).get(onek + '%');
-      const n = r ? Number(r.id.slice(onek.length)) + 1 : 1;
-      return onek + String(n).padStart(hane, '0');
+      const anahtar = `sira:${tablo}:${onek}`;
+      let n = Number(q('SELECT deger FROM meta WHERE anahtar = ?').get(anahtar)?.deger || 0);
+      if (!n) {
+        const r = q(`SELECT id FROM ${tablo} WHERE id LIKE ? ORDER BY length(id) DESC, id DESC LIMIT 1`).get(onek + '%');
+        n = r ? Number(r.id.slice(onek.length)) : 0;
+      }
+      let id;
+      do { n += 1; id = onek + String(n).padStart(hane, '0'); } while (q(`SELECT 1 FROM ${tablo} WHERE id = ?`).get(id));
+      q('INSERT INTO meta (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').run(anahtar, String(n));
+      return id;
     },
     denetim(kim, eylem, nesne, ayrinti, tarih = Date.now()) {
       q('INSERT INTO denetim (tarih, kim, eylem, nesne, ayrinti) VALUES (?, ?, ?, ?, ?)').run(tarih, kim, eylem, nesne ?? null, ayrinti == null ? null : JSON.stringify(ayrinti));
