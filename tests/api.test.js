@@ -317,6 +317,22 @@ test('sağlık denetimi: sürüm ve çalışma süresi (izleme aracı için)', a
 });
 
 /** Web kancası alıcısı: imzayı doğrular, olayları toplar (kurumun sistemi yerine). */
+test('kurum: tek IP (NAT, ortak kiosk) — doğru PIN sınırsız, yanlış PIN IP başına 30', async (t) => {
+  const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK });
+  t.after(s.kapat);
+  const db = s.app.kurumStore;
+  const pin = s.app.parolaOzeti('482913');
+  for (let i = 0; i < 60; i++) db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, pin) VALUES (?, ?, ?, 'calisan', 1, ?)", `K-${30000 + i}`, String(30000 + i), `Çalışan ${i}`, pin);
+  // Vardiya başı: 60 kişi aynı tabletten (aynı IP) PIN girer; önceden 31. kişide 429 dönüyordu.
+  for (let i = 0; i < 60; i++) {
+    const r = await s.istek('/api/benim', { govde: { k: KIOSK, sicil: String(30000 + i), pin: '482913' } });
+    assert.equal(r.durum, 200, `${i + 1}. kişi`);
+  }
+  // Kaba kuvvet: farklı sicillere yanlış PIN (sicil kilidini aşmak için) → 30 yanlıştan sonra IP kapanır.
+  for (let i = 0; i < 30; i++) assert.equal((await s.istek('/api/benim', { govde: { k: KIOSK, sicil: String(30000 + i), pin: '000000' } })).durum, 401);
+  assert.equal((await s.istek('/api/benim', { govde: { k: KIOSK, sicil: '30059', pin: '000000' } })).durum, 429);
+});
+
 async function kancaAlicisi(sir) {
   const { createServer: sunucuKur } = await import("node:http");
   const { createHmac } = await import("node:crypto");
