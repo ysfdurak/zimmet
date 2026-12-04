@@ -260,6 +260,25 @@ ile CI testi (Docker'da Keycloak) bir sonraki adım.
 - Web kancasını neden transaction içinden göndermiyorsunuz? (geri alınan işlem için yanlış olay)
 - Kiosk ekranı yük testinde neden en yavaş adım? (çok adımlı: ön kapılar, kontrol listesi, teslim, iade; adım başına değil iş başına süre)
 
+### Yük altında kullanıcı gibi deneyen ajanın bulguları (4 Aralık 2026)
+
+Ortak gece yük testine eklenen ajan (`ysfdurak.com/sablonlar/kurum-paketi/yuk/ajan.py`) 1000 kullanıcı yükteyken projeyi rollerle gezdi.
+
+**Bağlantı kopunca ham "Failed to fetch" (orta).** `fetch` yalnız ağ düzeyinde düşer ve tarayıcının İngilizce iletisini taşır
+(Chrome "Failed to fetch", Safari "Load failed"); kod bunu `e.message` ile olduğu gibi gösteriyordu. *Çözüm:* `api()` ağ hatasını yakalar,
+okuma için "Sunucuya ulaşılamıyor…", kayıt için "Bağlantı yok, kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi." iletisiyle düşer.
+Zimmet'te bağlantısız kuyruk yok; kayıt hatası formun altındaki hata alanında kalıcı görünür.
+
+**Telefonda yatay taşma (düşük).** 360 px ve %125 yazıda Üzerimdekiler 53–91 px, Sayım 12–69 px yana taşıyordu (iki gece aynı).
+*Neden:* Belgeler tablosunda üç sütun (ad, rozet, tarih) ve kırılmayan rozet (`white-space: nowrap`); Sayım satırında "Kullanım dışı · sayılmaz"
+rozeti satıra sığmıyordu. *Çözüm:* belge tarihi rozetin altına indi (iki sütun), "Son hareketlerin" tablosu `tablo-sar` ile sarıldı
+(kendi içinde kayar), sayım satırı sarılabilir ve oradaki rozet alt satıra inebilir. Sonra: iki ekranda taşma 0.
+
+> **Öğretici not:** Bağlantısız kuyruğu olan bir uygulamada hata iletisini değiştirirken hatanın *türünü* koru. Kuyruk "bu ağ hatası mı?" diye
+> `instanceof TypeError` ya da `durum === 0` ile bakıyorsa ve yeni hata bu işareti taşımıyorsa kayıt telefonda saklanmak yerine kaybolur.
+
+Doğrulama: ajan (5 persona) yerelde 0 bulgu; `npm test` geçti.
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -316,3 +335,4 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 2026-11-30 | 0.1.1 | Güncellik Radarı (§8b): periyodik kontrol raporu (İSG-KATİP, imza türü, rapor no; QR'da son rapor), işe dönüş eğitimi şartı (2. kapı), demo verisi sürüm 2; Node 26. 17 test + duman testi. |
 | 2026-11-27 | 0.1.0 | V1: kiosk ve QR sayfası, dört kapılı teslim, durumuyla iade, kayıp şüphesi ve amir kararı, vardiya ekranı, envanter ve ekipman geçmişi, hasar sicili, belgeler, periyodik kontrol, kalıcı zimmet tutanağı, QR etiketleri, pano, denetim kaydı, demo alanları, kurum (kiosk kodu, sicil + PIN, kilit, amir/yönetici girişi), EXIF temizliği, MCP (7 araç). 15 test + duman testi. Kullanıcı gözüyle ilk tur (§8). |
 | 02.12.2026 | 0.2.0 · Kıyas: dolap sayımı (eksik / iade alınmamış, geçmişe olay), forklift ve kemer kontrol listesi maddeleri, kemerde yetkili kişi muayenesi şartı; docs/KIYAS.md |
+| 04.12.2026 | Ajan bulguları: Türkçe bağlantı iletisi (kuyruk tanımaya devam eder), telefonda taşma |

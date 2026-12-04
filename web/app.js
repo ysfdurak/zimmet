@@ -82,13 +82,24 @@ const MENU = {
 class ApiHatasi extends Error {
   constructor(mesaj, durum, veri) { super(mesaj); this.durum = durum; this.kod = veri?.kod; this.veri = veri; }
 }
+// fetch yalnız ağ düzeyinde (bağlantı yok, DNS, sunucu kapalı) düşer ve tarayıcının ham İngilizce iletisini taşır ("Failed to
+// fetch" Chrome'da, "Load failed" Safari'de). Kullanıcı ne olduğunu ve ne yapacağını Türkçe görsün. Hata durum 0 ve ag=true ile
+// işaretlenir: bağlantısız kuyruk ve ekranlar onu ağ hatası olarak tanımaya devam eder.
+// (Kullanıcı gibi deneyen ajan, ortak gece yük testi, Aralık 2026.)
+const BAGLANTI_OKU = 'Sunucuya ulaşılamıyor. İnternet bağlantını kontrol et; bağlantı gelince sayfayı yenile.';
+const BAGLANTI_YAZ = 'Bağlantı yok, kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.';
+function baglantiHatasi(kayit, sebep) {
+  const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
+  const h = new ApiHatasi(m, 0, { kod: 'ag' }); h.ag = true; h.cause = sebep; return h;
+}
 async function api(yol, govde, secenek = {}) {
   const istek = { method: govde === undefined ? 'GET' : 'POST', headers: {}, credentials: 'same-origin' };
   if (govde !== undefined) {
     if (govde instanceof Blob) { istek.body = govde; istek.headers['Content-Type'] = govde.type || 'application/octet-stream'; }
     else { istek.body = JSON.stringify(govde); istek.headers['Content-Type'] = 'application/json'; }
   }
-  const r = await fetch(`api/${yol}`, istek);
+  let r;
+  try { r = await fetch(`api/${yol}`, istek); } catch (e) { throw baglantiHatasi(istek.method !== 'GET', e); }
   const veri = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (veri.kod === 'alan_yok' && !secenek.sessiz) { D.alan = false; location.hash = '#/'; }
@@ -443,9 +454,10 @@ SAYFALAR.benim = async (sayfa) => {
           z.kalici ? null : el('a', { class: 'dugme kucuk sag', href: `#/e/${z.ekipman}${kq()}` }, 'İade et')),
         el('div', { class: 'soluk kucuk' }, `${tarihSaat(z.alis)}'den beri (${sure(Date.now() - z.alis)})`)))) : el('p', { class: 'bos' }, 'Üzerinde ekipman yok.')),
       bolum('Belgelerin', 'Belgesi dolan kişiye o ekipman verilmez. Bitişe 30 gün kala sarı görünür.',
-        el('table', {}, el('tbody', {}, b.belgeler.map((x) => el('tr', {}, el('td', {}, x.ad), el('td', {}, belgeRozet(x)), el('td', { class: 'soluk kucuk' }, x.bitis ? tarih(x.bitis) : '')))))),
-      bolum('Son hareketlerin', 'Yalnız sen ve amirin görür.', b.son.length ? el('table', {}, el('thead', {}, el('tr', {}, ['Ekipman', 'Alış', 'İade', 'Durum'].map((h) => el('th', {}, h)))),
-        el('tbody', {}, b.son.map((z) => el('tr', {}, el('td', {}, z.ekipman), el('td', {}, tarihSaat(z.alis)), el('td', {}, tarihSaat(z.iade)), el('td', {}, D.katalog.iadeDurumlari[z.iade_durumu] || z.iade_durumu || ''))))) : el('p', { class: 'bos' }, 'Henüz hareket yok.')));
+        el('table', {}, el('tbody', {}, b.belgeler.map((x) => el('tr', { class: 'belge-satir' }, el('td', {}, x.ad),
+          el('td', {}, belgeRozet(x), x.bitis ? el('span', { class: 'bitis soluk kucuk' }, tarih(x.bitis)) : null)))))),
+      bolum('Son hareketlerin', 'Yalnız sen ve amirin görür.', b.son.length ? el('div', { class: 'tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ekipman', 'Alış', 'İade', 'Durum'].map((h) => el('th', {}, h)))),
+        el('tbody', {}, b.son.map((z) => el('tr', {}, el('td', {}, z.ekipman), el('td', {}, tarihSaat(z.alis)), el('td', {}, tarihSaat(z.iade)), el('td', {}, D.katalog.iadeDurumlari[z.iade_durumu] || z.iade_durumu || '')))))) : el('p', { class: 'bos' }, 'Henüz hareket yok.')));
   };
   main.append(sayfaBasi('Üzerimdekiler', 'Şu an üzerinde ne var, belgelerin ne zaman doluyor.'));
   if (D.demo) {
@@ -872,7 +884,7 @@ async function yonlendir() {
 
 window.addEventListener('hashchange', yonlendir);
 (async () => {
-  try { await oturumYenile(); } catch (e) { $('icerik').replaceChildren(el('p', { class: 'form-hata' }, `Sunucuya ulaşılamadı: ${e.message}`)); return; }
+  try { await oturumYenile(); } catch (e) { $('icerik').replaceChildren(el('p', { class: 'form-hata' }, e.ag ? e.message : `Sunucuya ulaşılamadı: ${e.message}`)); return; }
   if (!location.hash && D.oturum && (D.alan || !D.demo)) location.hash = '#/';
   yonlendir();
 })();
