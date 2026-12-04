@@ -251,5 +251,11 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
 .satir-ici { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 6px; }
 .satir-ici input[type='date'] { width: auto; }
 .kart.uyari-kenar { border-left: 4px solid var(--uyari); }
-.liste.sayim label.satir { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.liste.sayim label.satir { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; flex-wrap: wrap; }
+/* Dar ekranda rozet ("Kullanım dışı · sayılmaz", "Ad Soyad üzerinde") alt satıra iner, satırı yana taşırmaz.
+   (Kullanıcı gibi deneyen ajan, Aralık 2026: 360 px + %125 yazıda Sayım 12-69 px, Üzerimdekiler 53-91 px taşıyordu.) */
+.liste.sayim .rozet { white-space: normal; }
+/* Belgeler tablosu: tarih rozetin altında, iki sütun; dar ekranda da sığar */
+.belge-satir td { vertical-align: top; }
+.belge-satir .bitis { display: block; margin-top: 2px; }
 .liste.sayim input[type=checkbox] { width: 22px; height: 22px; }
