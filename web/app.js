@@ -888,3 +888,7 @@ window.addEventListener('hashchange', yonlendir);
   if (!location.hash && D.oturum && (D.alan || !D.demo)) location.hash = '#/';
   yonlendir();
 })();
+
+// Gizlilik bağlantısı (Aralık 2026): yalnız canlı demoda (*.ysfdurak.com) görünür; ölçüm de yalnız orada yapılır.
+// Kurum kurulumunda görünmez: kurumun çalışanı ölçülmez, aydınlatmayı kurum kendisi yapar.
+(() => { const g = document.getElementById('gizlilik-baglanti'); if (g && /(^|\.)ysfdurak\.com$/.test(location.hostname)) g.hidden = false; })();
