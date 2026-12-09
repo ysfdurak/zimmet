@@ -120,6 +120,8 @@ def arayuz_metni(s, ayar):
         return False  # yol, anahtar ya da biçim dizesi: api/{0}, pin:{0}
     if KOD.search(re.sub(r'\{\d+\}', '', s)):
         return False
+    if s in ('Türkçe', 'English'):
+        return False  # dil düğmesinin etiketleri bilerek iki dilde
     if SINIF.fullmatch(s) and not TR.search(s) and ' ' not in s.strip('{}0123456789') or SINIF.fullmatch(s) and '-' in s or SQL.search(s) or s in ('use strict', 'use client'):
         return False
     if TR.search(s):

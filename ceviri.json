@@ -15,7 +15,6 @@
  "dokunma": [
   "Allow",
   "Demo temizliği: {0} alan silindi.",
-  "English",
   "FROM ekipman e",
   "OIDC_ISSUER geçerli bir adres değil.",
   "OIDC_ISTEMCI (client id) gerekli.",
@@ -23,7 +22,6 @@
   "OIDC_SIRRI (client secret) gerekli.",
   "Secure",
   "TANI_YAVAS {0} {1} {2}ms durum={3} bitti={4}",
-  "Türkçe",
   "WHERE z.iade IS NULL AND z.kalici = 0 ORDER BY z.alis",
   "Zimmet",
   "dugme metin",
