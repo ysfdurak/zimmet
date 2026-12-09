@@ -28,11 +28,14 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 Arayüz Türkçe ve İngilizce: üstteki düğme ya da adreste `?lang=en`. The app is available in English: use the button
 in the header or add `?lang=en` to the address.
 
-Metinler kaynakta Türkçe durur; `web/ceviri-en.js` sözlüğü ve `web/ceviri.js` (ortak çevirmen, kaynak
-ysfdurak.com/araclar/ceviri) ekrana giren her metni çevirir: sunucu iletileri, kapı gerekçeleri, kontrol listesi,
-tutanak. Kişi adları ve ekipman kodları çevrilmez. `python3 tools/ceviri/ceviri_kontrol.py` (CI'da) yeni bir metnin
-İngilizcesi yoksa durdurur; tarayıcı duman testi üç rolün sayfalarında ve kiosk engel akışında çevrilmemiş metin
-kalmadığını denetler. API alan adları, CSV başlıkları ve MCP araç çıktıları Türkçe kalır.
+Anahtar tabanlı çeviri (Aralık 2026; ortak kaynak ysfdurak.com/araclar/i18n): her arayüz metni kodda
+`__('Türkçe metin', [değer])` çağrısıdır, İngilizcesi `web/i18n-en.js` kataloğundadır. Sunucu aynı kataloğu kullanır
+(`server/i18n.js`, istek dili `AsyncLocalStorage`): arayüz İngilizce kipte `X-Dil: en` gönderir; kapı gerekçeleri ve okuma
+yanıtları İngilizce üretilir. Yazma istekleri (teslim, iade, hasar) Türkçe çalışır, kayıt tek dilde kalır; ekranda `__d()`
+katalog deseninden çevirir. Ekipman, belge ve kapı adları `__n()` ile işaretli veri değeridir. Kişi adları, ekipman
+kodları ve kullanıcının yazdığı notlar (`translate="no"`) çevrilmez. `python3 tools/i18n/i18n_kontrol.py` (CI) katalogda
+olmayan iletiyi ve `__()` dışında kalan metni durdurur; tarayıcı duman testi üç rolün sayfalarında ve kiosk engel akışında
+ekranda Türkçe kalmadığını denetler. API alan adları, CSV başlıkları ve MCP araç çıktıları Türkçe kalır.
 ## Yapı
 
 ```

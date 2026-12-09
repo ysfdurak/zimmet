@@ -227,7 +227,7 @@ düzenli aralıkla görünür kılar.
 - Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
 - Vardiya saatleri sabit (08-16-24); farklı vardiya düzeni `katalog.js → VARDIYALAR`.
 - Kalıcı zimmet tutanağı ıslak imza için yazdırılır; e-imza yok.
-- Arayüz Türkçe; İngilizce yok.
+- Arayüz Türkçe ve İngilizce (bkz. 9d).
 
 ## 9c. Kuruma hazır paket ve yük testi (0.3.0, Aralık 2026)
 
@@ -308,6 +308,23 @@ okuma); sayaç işlemle birlikte geri alınır, reddedilen teslim numara yakmaz.
 > eski: `SCAN zimmet USING COVERING INDEX sqlite_autoindex_zimmet_1 | USE TEMP B-TREE FOR ORDER BY` (hepsini oku, sonra sırala);
 > yeni kontrol: `SEARCH zimmet USING COVERING INDEX sqlite_autoindex_zimmet_1 (id=?)` (tek okuma). `SCAN` ve `TEMP B-TREE` uyarıdır.
 
+## 9d. İngilizce sürüm: anahtar tabanlı çeviri (Aralık 2026)
+
+Her arayüz metni `__('Türkçe metin', [değer])` çağrısıdır; İngilizcesi `web/i18n-en.js`. Önceki DOM çevirmeni ekrana giren
+metni sözlükten çeviriyordu; çoğul ("1 blocks"), cümle bütünlüğü ve eksiklerin kaynaktan bulunması için bırakıldı
+(gerekçe ve araçlar: ysfdurak.com `araclar/i18n/README.md`).
+
+| Metin | Nasıl çevrilir |
+|---|---|
+| Arayüz | `__()`; statik HTML `data-i18n` |
+| Sunucu okuma yanıtı (kapı gerekçesi, özet) | `server/i18n.js`: istek dili `AsyncLocalStorage`, arayüz `X-Dil: en` gönderir |
+| Teslim, iade, hasar (yazma) | Türkçe çalışır, kayıt tek dilde; hata ve sonuç iletisi ekranda `__d()` ile katalog deseninden |
+| Ekipman, belge, kapı adı | `katalog.js`'te `__n()`: veri değeri, ekranda `__d()` (`ekle()` yardımcısı) |
+| Kullanıcının yazdığı not | `translate="no"`: çevrilmez (sistem öneki varsa yalnız o çevrilir) |
+| Yüzde | Türkçede `%36`, İngilizcede `36%` (`yuzdeIsareti()`) |
+
+**Mülakat:** "Hasar notunu neden çevirmiyorsunuz?" → Not kişinin kendi cümlesidir, kanıttır; çevirmek anlamını değiştirebilir.
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -366,3 +383,4 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 02.12.2026 | 0.2.0 · Kıyas: dolap sayımı (eksik / iade alınmamış, geçmişe olay), forklift ve kemer kontrol listesi maddeleri, kemerde yetkili kişi muayenesi şartı; docs/KIYAS.md |
 | 04.12.2026 | Ajan bulguları: Türkçe bağlantı iletisi (kuyruk tanımaya devam eder), telefonda taşma |
 | 04.12.2026 | Kayıt numarası sayacı (`sonrakiId` tarama yerine `meta` sayacı; 50.000 kayıtta 11 ms → 0,06 ms) |
+| 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda istek dili, yazma Türkçe, notlar çevrilmez); bkz. 9d |

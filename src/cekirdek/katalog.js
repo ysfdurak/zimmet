@@ -5,10 +5,11 @@
 // Buradaki değerler örnektir [doğrulanacak: iş yerinin eğitim ve yetkilendirme prosedürü]; değişirse yalnız bu dosya değişir.
 
 /** Yetki belgesi türleri. gecerlilikAy: kurum kuralına göre yenileme süresi (yeni belge girilirken önerilir). */
+import '../../server/i18n.js';
 export const BELGE_TURLERI = [
-  { kod: 'forklift', ad: 'Forklift operatör belgesi', gecerlilikAy: 60, not: 'Forklift ve reach truck için.' },
-  { kod: 'transpalet', ad: 'Akülü transpalet eğitimi', gecerlilikAy: 24, not: 'Kurum içi eğitim.' },
-  { kod: 'yuksekte', ad: 'Yüksekte çalışma eğitimi', gecerlilikAy: 12, not: 'Emniyet kemeri için.' },
+  { kod: 'forklift', ad: __n('Forklift operatör belgesi'), gecerlilikAy: 60, not: __n('Forklift ve reach truck için.') },
+  { kod: 'transpalet', ad: __n('Akülü transpalet eğitimi'), gecerlilikAy: 24, not: __n('Kurum içi eğitim.') },
+  { kod: 'yuksekte', ad: __n('Yüksekte çalışma eğitimi'), gecerlilikAy: 12, not: __n('Emniyet kemeri için.') },
 ];
 
 /**
@@ -22,31 +23,31 @@ export const BELGE_TURLERI = [
  * kemerin periyodik muayenesi en az 12 ayda bir (EN 365).
  */
 export const TURLER = [
-  { kod: 'terminal', ad: 'El terminali', belge: null, enCok: 1, periyotAy: null, kalici: false,
-    liste: ['Ekran sağlam, dokunmatik çalışıyor', 'Pil en az %50', 'Barkod okuyucu okuyor'] },
-  { kod: 'telsiz', ad: 'Telsiz', belge: null, enCok: 1, periyotAy: null, kalici: false,
-    liste: ['Pil dolu', 'Anten ve kasa sağlam', 'Kanal 3\'te ses denemesi yapıldı'] },
-  { kod: 'forklift', ad: 'Forklift', belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
-    liste: ['Fren ve el freni tutuyor', 'Korna ve geri vites ikazı çalışıyor', 'Çatal ve zincirde çatlak ya da gevşeklik yok', 'Hidrolik hortum ve silindirlerde yağ kaçağı yok', 'Operatör emniyet kemeri takılıyor', 'Akü seviyesi yeterli', 'Lastiklerde hasar yok'] },
-  { kod: 'reach', ad: 'Reach truck', belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
-    liste: ['Fren tutuyor', 'Korna ve ikaz ışığı çalışıyor', 'Direk ve çatalda hasar yok', 'Hidrolik yağ kaçağı yok', 'Akü seviyesi yeterli'] },
-  { kod: 'transpalet', ad: 'Akülü transpalet', belge: 'transpalet', enCok: 1, periyotAy: null, kalici: false,
-    liste: ['Fren çalışıyor', 'Kol ve tekerlekler sağlam', 'Akü yeterli'] },
-  { kod: 'kemer', ad: 'Yüksekte çalışma emniyet kemeri', belge: 'yuksekte', enCok: 1, periyotAy: 12, kalici: false,
-    liste: ['Dikiş ve kayışlarda yırtık yok', 'Tokalar kilitleniyor', 'Lanyard ve kanca sağlam', 'Düşüş göstergesi açılmamış (kemer bir düşüşü tutmadı)'] },
-  { kod: 'tablet', ad: 'Tablet (kalıcı zimmet)', belge: null, enCok: 1, periyotAy: null, kalici: true, liste: [] },
+  { kod: 'terminal', ad: __n('El terminali'), belge: null, enCok: 1, periyotAy: null, kalici: false,
+    liste: [__n('Ekran sağlam, dokunmatik çalışıyor'), __n('Pil en az %50'), __n('Barkod okuyucu okuyor')] },
+  { kod: 'telsiz', ad: __n('Telsiz'), belge: null, enCok: 1, periyotAy: null, kalici: false,
+    liste: [__n('Pil dolu'), __n('Anten ve kasa sağlam'), __n('Kanal 3\'te ses denemesi yapıldı')] },
+  { kod: 'forklift', ad: __n('Forklift'), belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
+    liste: [__n('Fren ve el freni tutuyor'), __n('Korna ve geri vites ikazı çalışıyor'), __n('Çatal ve zincirde çatlak ya da gevşeklik yok'), __n('Hidrolik hortum ve silindirlerde yağ kaçağı yok'), __n('Operatör emniyet kemeri takılıyor'), __n('Akü seviyesi yeterli'), __n('Lastiklerde hasar yok')] },
+  { kod: 'reach', ad: __n('Reach truck'), belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
+    liste: [__n('Fren tutuyor'), __n('Korna ve ikaz ışığı çalışıyor'), __n('Direk ve çatalda hasar yok'), __n('Hidrolik yağ kaçağı yok'), __n('Akü seviyesi yeterli')] },
+  { kod: 'transpalet', ad: __n('Akülü transpalet'), belge: 'transpalet', enCok: 1, periyotAy: null, kalici: false,
+    liste: [__n('Fren çalışıyor'), __n('Kol ve tekerlekler sağlam'), __n('Akü yeterli')] },
+  { kod: 'kemer', ad: __n('Yüksekte çalışma emniyet kemeri'), belge: 'yuksekte', enCok: 1, periyotAy: 12, kalici: false,
+    liste: [__n('Dikiş ve kayışlarda yırtık yok'), __n('Tokalar kilitleniyor'), __n('Lanyard ve kanca sağlam'), __n('Düşüş göstergesi açılmamış (kemer bir düşüşü tutmadı)')] },
+  { kod: 'tablet', ad: __n('Tablet (kalıcı zimmet)'), belge: null, enCok: 1, periyotAy: null, kalici: true, liste: [] },
 ];
 
 const sira = (onek, n, tur, adOnek, ekle = {}) => Array.from({ length: n }, (_, i) => ({ kod: `${onek}-${String(i + 1).padStart(2, '0')}`, tur, ad: `${adOnek} ${i + 1}`, ...ekle }));
 /** Ekipman listesi. bolge: durduğu yer (dolap, şarj istasyonu). */
 export const EKIPMANLAR = [
-  ...sira('T', 10, 'terminal', 'El terminali', { bolge: 'Ekipman dolabı' }),
-  ...sira('TS', 6, 'telsiz', 'Telsiz', { bolge: 'Ekipman dolabı' }),
-  ...sira('FL', 8, 'forklift', 'Forklift', { bolge: 'Şarj alanı' }),
-  ...sira('RT', 4, 'reach', 'Reach truck', { bolge: 'Şarj alanı' }),
-  ...sira('TP', 3, 'transpalet', 'Akülü transpalet', { bolge: 'Şarj alanı' }),
-  ...sira('YK', 3, 'kemer', 'Emniyet kemeri', { bolge: 'İSG dolabı' }),
-  ...sira('TB', 3, 'tablet', 'Tablet', { bolge: 'Ofis' }),
+  ...sira('T', 10, 'terminal', __n('El terminali'), { bolge: __n('Ekipman dolabı') }),
+  ...sira('TS', 6, 'telsiz', __n('Telsiz'), { bolge: __n('Ekipman dolabı') }),
+  ...sira('FL', 8, 'forklift', __n('Forklift'), { bolge: __n('Şarj alanı') }),
+  ...sira('RT', 4, 'reach', __n('Reach truck'), { bolge: __n('Şarj alanı') }),
+  ...sira('TP', 3, 'transpalet', __n('Akülü transpalet'), { bolge: __n('Şarj alanı') }),
+  ...sira('YK', 3, 'kemer', __n('Emniyet kemeri'), { bolge: __n('İSG dolabı') }),
+  ...sira('TB', 3, 'tablet', __n('Tablet'), { bolge: __n('Ofis') }),
 ];
 
 /** Kişiler. Operatörler Arıza Defteri'yle aynı; sicil numarası kiosk girişi için. */
@@ -63,9 +64,9 @@ export const KISILER = [
 
 /** Roller ve yetkileri. Sunucu her istekte buna bakar. */
 export const ROLLER = {
-  calisan: { ad: 'Çalışan', yetki: ['teslim', 'benim'] },
-  amir: { ad: 'Vardiya amiri', yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim'] },
-  yonetici: { ad: 'Depo yöneticisi', yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'belge', 'kalici', 'denetim'] },
+  calisan: { ad: __n('Çalışan'), yetki: ['teslim', 'benim'] },
+  amir: { ad: __n('Vardiya amiri'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim'] },
+  yonetici: { ad: __n('Depo yöneticisi'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'belge', 'kalici', 'denetim'] },
 };
 
 /** Vardiyalar (Türkiye saati). 3. vardiya gece yarısından sabah 8'e. */
@@ -89,8 +90,8 @@ export const AYARLAR = {
  * [doğrulanacak: Resmî Gazete metni ve İSG uzmanı; eğitimin hangi ekipmanlar için şart sayılacağı kurum kararıdır]
  */
 export const EGITIM_SEBEPLERI = {
-  uzun_ayrilik: { ad: '6 aydan uzun ayrılık', egitim: 'bilgi yenileme eğitimi' },
-  is_kazasi: { ad: 'İş kazası sonrası işe dönüş', egitim: 'ilave eğitim' },
+  uzun_ayrilik: { ad: __n('6 aydan uzun ayrılık'), egitim: __n('bilgi yenileme eğitimi') },
+  is_kazasi: { ad: __n('İş kazası sonrası işe dönüş'), egitim: __n('ilave eğitim') },
 };
 
 /**
@@ -98,16 +99,16 @@ export const EGITIM_SEBEPLERI = {
  * değişikliği (23 Aralık 2025): İSG-KATİP'te sözleşmesi olmadan düzenlenen periyodik kontrol raporu geçersiz;
  * güvenli elektronik imzalı rapor geçerli. [doğrulanacak: Resmî Gazete metni ve İSG uzmanı]
  */
-export const IMZA_TURLERI = { e_imza: 'Güvenli e-imza', islak: 'Islak imza' };
+export const IMZA_TURLERI = { e_imza: __n('Güvenli e-imza'), islak: __n('Islak imza') };
 
 /** Demo için hazır sahne görselleri (hasar fotoğrafı yerine). turler: hangi ekipman türlerinde gösterilir (yoksa hepsinde).
  *  Denetim 2026-12-02: forklift hasarında "çatlak terminal ekranı" seçtirmek demoda yanlış hikâye anlatıyordu. */
 export const SAHNELER = [
-  { kod: 'ekran-catlak', ad: 'Çatlak terminal ekranı', turler: ['terminal', 'tablet'] },
-  { kod: 'anten-kirik', ad: 'Kırık telsiz anteni', turler: ['telsiz'] },
-  { kod: 'catal-catlak', ad: 'Çatalda çatlak', turler: ['forklift', 'reach', 'transpalet'] },
-  { kod: 'kemer-yipranmis', ad: 'Yıpranmış kemer kayışı', turler: ['kemer'] },
-  { kod: 'saglam', ad: 'Sağlam ekipman' },
+  { kod: 'ekran-catlak', ad: __n('Çatlak terminal ekranı'), turler: ['terminal', 'tablet'] },
+  { kod: 'anten-kirik', ad: __n('Kırık telsiz anteni'), turler: ['telsiz'] },
+  { kod: 'catal-catlak', ad: __n('Çatalda çatlak'), turler: ['forklift', 'reach', 'transpalet'] },
+  { kod: 'kemer-yipranmis', ad: __n('Yıpranmış kemer kayışı'), turler: ['kemer'] },
+  { kod: 'saglam', ad: __n('Sağlam ekipman') },
 ];
 
 export const turBul = (kod) => TURLER.find((t) => t.kod === kod);

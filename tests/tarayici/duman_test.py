@@ -12,6 +12,22 @@ cikti.mkdir(parents=True, exist_ok=True)
 SAYFALAR = [("calisan", "#/kiosk", "Ekipman al"), ("calisan", "#/benim", "Üzerimdekiler"), ("amir", "#/vardiya", "Vardiya"), ("amir", "#/envanter", "Envanter"),
             ("amir", "#/hasar", "Hasar sicili"), ("amir", "#/ekipman/T-07", "T-07"), ("amir", "#/sayim", "Dolap sayımı"), ("yonetici", "#/pano", "Pano"), ("yonetici", "#/belgeler", "Yetki belgeleri")]
 
+import json as _json
+import re as _re
+_KOK = Path(__file__).resolve().parents[2]
+_KAT = (_KOK / "web" / "i18n-en.js").read_text(encoding="utf-8")
+_KAT = _json.loads(_KAT[_KAT.index("{"):_KAT.rindex("}") + 1])
+_AD = r"[A-ZÇĞİÖŞÜ][a-zçğıöşü]+"
+# İzinli: i18n.json turkce_izin ve örnek verideki "Ad Soyad" değerlerinden katalogda karşılığı olmayanlar (kişi adları)
+IZINLI = sorted(set(_json.loads((_KOK / "i18n.json").read_text(encoding="utf-8")).get("turkce_izin", []))
+                | {x for f in ("katalog.js", "uretici.js")
+                   for tam in _re.findall(rf"'({_AD} {_AD})'", (_KOK / "src" / "cekirdek" / f).read_text(encoding="utf-8"))
+                   if tam not in _KAT for x in (tam, *tam.split())}, key=len, reverse=True)
+GORUNEN_JS = """(izin) => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (n.parentElement.closest('[translate=no], script, style, textarea, .gizli')) continue;
+    let t = n.textContent; for (const k of izin) t = t.split(k).join(''); if (/[çğıöşüÇĞİÖŞÜ]/.test(t)) out.push(n.textContent.trim().slice(0, 120)); }
+  return out; }"""
+
 with sync_playwright() as p:
     tarayici = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
     hatalar = []
@@ -74,14 +90,14 @@ with sync_playwright() as p:
         sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Kullanım dışı')", timeout=5000)
         sayfa.close()
     # İngilizce sürüm (Aralık 2026): her rol sayfasında ve kiosk engel akışında çevrilmemiş metin kalmamalı
-    # (kaynak denetimi: tools/ceviri/ceviri_kontrol.py; burada ekranda birleşerek oluşan metinler yakalanır)
+    # (kaynak denetimi: tools/i18n/i18n_kontrol.py; burada i18nEksik() ve ekranda kalan Türkçe harf yakalanır)
     sayfa = tarayici.new_context(viewport={"width": 1350, "height": 900}).new_page()
     sayfa.on("pageerror", lambda e: hatalar.append(f"en: {e}"))
     eksik = set()
     sayfa.goto(adres + "?lang=en#/")
     sayfa.click("text=Open a sandbox")
     sayfa.wait_for_selector("button.rol-karti")
-    eksik |= set(sayfa.evaluate("ceviriEksik()"))
+    eksik |= set(sayfa.evaluate("i18nEksik()")) | set(sayfa.evaluate(GORUNEN_JS, IZINLI))
     for rol, yol, _ in SAYFALAR + [("yonetici", "#/kalici", ""), ("yonetici", "#/denetim", ""), ("calisan", "#/e/FL-03", "")]:
         sayfa.evaluate("r => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: r})})", rol)
         sayfa.goto(adres + "?lang=en" + yol)
@@ -90,7 +106,7 @@ with sync_playwright() as p:
         sayfa.wait_for_timeout(400)
         if yol == "#/pano":
             sayfa.screenshot(path=str(cikti / "pano-en.png"))
-        eksik |= set(sayfa.evaluate("ceviriEksik()"))
+        eksik |= set(sayfa.evaluate("i18nEksik()")) | set(sayfa.evaluate(GORUNEN_JS, IZINLI))
     # Belgesi dolmuş kişiyle forklift: sunucudan gelen engel iletisi de İngilizce olmalı
     secenek = [o for o in sayfa.locator("main select option").all_inner_texts() if "Volkan" in o][0]
     sayfa.locator("main select").first.select_option(label=secenek)
@@ -98,7 +114,7 @@ with sync_playwright() as p:
     sayfa.wait_for_selector("text=not checked out")
     sayfa.wait_for_timeout(300)
     sayfa.screenshot(path=str(cikti / "kiosk-engel-en.png"))
-    eksik |= set(sayfa.evaluate("ceviriEksik()"))
+    eksik |= set(sayfa.evaluate("i18nEksik()")) | set(sayfa.evaluate(GORUNEN_JS, IZINLI))
     assert not eksik, f"İngilizce ekranda çevrilmemiş metin: {sorted(eksik)[:20]}"
     assert sayfa.locator("#dil").inner_text() == "Türkçe"
     sayfa.close()
