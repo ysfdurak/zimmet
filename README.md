@@ -23,6 +23,16 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 - **Pano:** Türe göre kullanım oranı, kapılara göre engeller, haftalık eğilim.
 - **MCP:** Claude vardiya durumunu, envanteri, hasar sicilini ve belgeleri okuyabilir; "Volkan FL-03'ü alabilir mi?" sorusunu kapılara bakarak yanıtlar (salt okuma).
 
+
+## Dil / Language
+Arayüz Türkçe ve İngilizce: üstteki düğme ya da adreste `?lang=en`. The app is available in English: use the button
+in the header or add `?lang=en` to the address.
+
+Metinler kaynakta Türkçe durur; `web/ceviri-en.js` sözlüğü ve `web/ceviri.js` (ortak çevirmen, kaynak
+ysfdurak.com/araclar/ceviri) ekrana giren her metni çevirir: sunucu iletileri, kapı gerekçeleri, kontrol listesi,
+tutanak. Kişi adları ve ekipman kodları çevrilmez. `python3 tools/ceviri/ceviri_kontrol.py` (CI'da) yeni bir metnin
+İngilizcesi yoksa durdurur; tarayıcı duman testi üç rolün sayfalarında ve kiosk engel akışında çevrilmemiş metin
+kalmadığını denetler. API alan adları, CSV başlıkları ve MCP araç çıktıları Türkçe kalır.
 ## Yapı
 
 ```

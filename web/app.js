@@ -71,6 +71,14 @@ function sure(ms) {
 // --- Durum ---------------------------------------------------------------------------
 // kioskKisi: demoda "kimsin?" seçimi (bellekte; sayfa yenilenince role göre baştan). k: kurumda QR'daki kiosk kodu.
 const D = { oturum: null, demo: true, alan: false, katalog: null, kioskKisi: null, k: null };
+// Dil düğmesi (ceviri.js + ceviri-en.js): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
+const dilDugmesi = document.getElementById('dil');
+if (dilDugmesi) {
+  dilDugmesi.textContent = window.DIL === 'en' ? 'Türkçe' : 'English';
+  dilDugmesi.lang = window.DIL === 'en' ? 'tr' : 'en';
+  dilDugmesi.addEventListener('click', () => window.dilDegistir(window.DIL === 'en' ? 'tr' : 'en'));
+}
+
 const ROL_ANASAYFA = { calisan: '#/kiosk', amir: '#/vardiya', yonetici: '#/pano' };
 const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', yonetici: 'K-NBOZKURT' };
 const MENU = {

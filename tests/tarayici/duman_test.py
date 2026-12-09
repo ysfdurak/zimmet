@@ -73,6 +73,35 @@ with sync_playwright() as p:
         sayfa.wait_for_selector(".buyuk-sonuc.kotu")
         sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Kullanım dışı')", timeout=5000)
         sayfa.close()
+    # İngilizce sürüm (Aralık 2026): her rol sayfasında ve kiosk engel akışında çevrilmemiş metin kalmamalı
+    # (kaynak denetimi: tools/ceviri/ceviri_kontrol.py; burada ekranda birleşerek oluşan metinler yakalanır)
+    sayfa = tarayici.new_context(viewport={"width": 1350, "height": 900}).new_page()
+    sayfa.on("pageerror", lambda e: hatalar.append(f"en: {e}"))
+    eksik = set()
+    sayfa.goto(adres + "?lang=en#/")
+    sayfa.click("text=Open a sandbox")
+    sayfa.wait_for_selector("button.rol-karti")
+    eksik |= set(sayfa.evaluate("ceviriEksik()"))
+    for rol, yol, _ in SAYFALAR + [("yonetici", "#/kalici", ""), ("yonetici", "#/denetim", ""), ("calisan", "#/e/FL-03", "")]:
+        sayfa.evaluate("r => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: r})})", rol)
+        sayfa.goto(adres + "?lang=en" + yol)
+        sayfa.reload()
+        sayfa.wait_for_selector("main h1, main .kod")
+        sayfa.wait_for_timeout(400)
+        if yol == "#/pano":
+            sayfa.screenshot(path=str(cikti / "pano-en.png"))
+        eksik |= set(sayfa.evaluate("ceviriEksik()"))
+    # Belgesi dolmuş kişiyle forklift: sunucudan gelen engel iletisi de İngilizce olmalı
+    secenek = [o for o in sayfa.locator("main select option").all_inner_texts() if "Volkan" in o][0]
+    sayfa.locator("main select").first.select_option(label=secenek)
+    sayfa.locator("main button", has_text="Check out").first.click()
+    sayfa.wait_for_selector("text=not checked out")
+    sayfa.wait_for_timeout(300)
+    sayfa.screenshot(path=str(cikti / "kiosk-engel-en.png"))
+    eksik |= set(sayfa.evaluate("ceviriEksik()"))
+    assert not eksik, f"İngilizce ekranda çevrilmemiş metin: {sorted(eksik)[:20]}"
+    assert sayfa.locator("#dil").inner_text() == "Türkçe"
+    sayfa.close()
     tarayici.close()
     if hatalar:
         print("\n".join(hatalar))
