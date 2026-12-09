@@ -1,0 +1,34 @@
+{
+ "sozluk": "web/ceviri-en.js",
+ "kaynaklar": [
+  "web/app.js",
+  "web/index.html",
+  "server/app.js",
+  "server/servis.js",
+  "server/alanlar.js",
+  "server/foto.js",
+  "server/oidc.js",
+  "src/cekirdek/katalog.js",
+  "src/cekirdek/kurallar.js",
+  "src/cekirdek/uretici.js"
+ ],
+ "dokunma": [
+  "Allow",
+  "Demo temizliği: {0} alan silindi.",
+  "FROM ekipman e",
+  "OIDC_ISSUER geçerli bir adres değil.",
+  "OIDC_ISTEMCI (client id) gerekli.",
+  "OIDC_ROLLER: \"{0}\" anlaşılmadı (grup=rol biçiminde olmalı).",
+  "OIDC_SIRRI (client secret) gerekli.",
+  "Secure",
+  "TANI_YAVAS {0} {1} {2}ms durum={3} bitti={4}",
+  "WHERE z.iade IS NULL AND z.kalici = 0 ORDER BY z.alis",
+  "Zimmet",
+  "dugme metin",
+  "openid email profile"
+ ],
+ "dokunma_desen": [
+  "^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ [A-ZÇĞİÖŞÜ][a-zçğıöşü]+$",
+  "^OIDC_"
+ ]
+}
