@@ -66,7 +66,7 @@ Kurum kurulumu (gerçek veri, sicil + PIN, fotoğraf): [docs/SUNUCU_KURULUMU.md]
 
 ## Doğrulanacaklar
 
-Hangi ekipmanın hangi belgeyi istediği, belge geçerlilik süreleri, kontrol listesi maddeleri ve periyodik kontrol aralıkları iş yerinin kendi prosedürüdür; buradaki değerler örnektir ve `src/cekirdek/katalog.js` içinde tek yerde durur. Kalıcı zimmet tutanağının metni kurumun İK ve hukuk birimiyle gözden geçirilmelidir. Çalışan verisi işlendiği için kurum kurulumunda KVKK aydınlatma metni gerekir.
+Hangi ekipmanın hangi belgeyi istediği, belge geçerlilik süreleri, kontrol listesi maddeleri ve periyodik kontrol aralıkları iş yerinin kendi prosedürüdür; buradaki değerler örnektir ve `src/cekirdek/katalog.js` içinde tek yerde durur. Kalıcı zimmet tutanağının metni kurumun İK ve hukuk birimiyle gözden geçirilmelidir. Çalışan verisi işlendiği için kurum kurulumunda KVKK aydınlatma metni gerekir. Teslim biyometrisiz (QR, sicil ve PIN) tasarlandı; KVKK Kurulu'nun 2026/921 sayılı ilke kararının (mesai takibinde biyometri orantısız) ekipman teslimine etkisi kurumun hukuk birimiyle teyit edilmeli **[doğrulanacak]**.
 
 ## Lisans
 

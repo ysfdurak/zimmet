@@ -67,6 +67,7 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Kap güvenliği | Kök dosya sistemi salt okunur, Linux yetkileri kapalı, yetki yükseltme yok, bellek ve süreç sınırlı (`compose.yml`). |
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
 | Claude bağlantısı (MCP) | Varsayılan **kapalı** (`MCP_ENABLED=false`). Açılırsa erişim anahtarla; ayrıntı depodaki `docs/MCP.md`. |
+| Teslimi parmak izi ya da yüzle doğrulayabilir miyiz? | Zimmet bilinçli olarak biyometri kullanmaz: QR ile ekipman, sicil ve kişisel kod (PIN) ile kişi. KVKK Kurulu'nun 29.04.2026 tarihli, 2026/921 sayılı ilke kararı (Resmî Gazete 02.06.2026) yalnız mesai takibi için biyometrik veri işlemeyi açık rızayla bile orantısız bulur; kart ve QR gibi daha az müdahaleci yolları yeterli sayar. Karar mesai takibi içindir, ekipman teslimine doğrudan uygulanıp uygulanmadığını kurumun hukuk birimi değerlendirmelidir **[doğrulanacak]**. |
 
 Ayrıntılı sunucu notları ve kurum hesabıyla giriş (OIDC): depodaki [docs/SUNUCU_KURULUMU.md](https://github.com/ysfdurak/zimmet/blob/main/docs/SUNUCU_KURULUMU.md).
 
@@ -87,6 +88,6 @@ izne bağlıdır (`LICENSE.md`).
 Zimmet runs on your own server with Docker; data stays in the `/data` volume on your network. Download the install kit
 from [Releases](https://github.com/ysfdurak/zimmet/releases), copy `.env.ornek` to `.env` and fill in the required
 settings, then `docker compose up -d` and put an HTTPS reverse proxy in front (the app listens on `127.0.0.1:8080`).
-No internet needed: load the image archive with `docker load`. Each release is smoke-tested in CI in a container with
+No biometrics: hand-over uses QR, employee ID and PIN; Türkiye's data protection board found biometric attendance tracking disproportionate even with consent (principle decision 2026/921), so ask your legal team before adding fingerprint or face checks. No internet needed: load the image archive with `docker load`. Each release is smoke-tested in CI in a container with
 no network, a read-only root and no Linux capabilities. MCP (Claude connection) is off by default. Nothing is sent out
 unless you configure it. Licence: PolyForm Shield 1.0.0 (free for personal, school and internal use).
