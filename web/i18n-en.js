@@ -392,6 +392,7 @@ window.I18N_EN = {
  "Yetki belgeleri": "Certificates",
  "Yetkili kişi kemeri muayene etti ve yazılı onay verdi (EN 365)": "A competent person inspected the harness and gave written approval (EN 365)",
  "Yok": "None",
+ "Yok.": "None.",
  "Yöntem desteklenmiyor.": "Method not supported.",
  "Yükleme bağlantısı geçersiz.": "Invalid upload link.",
  "Yükleniyor…": "Loading…",
