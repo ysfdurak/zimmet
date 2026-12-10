@@ -76,7 +76,7 @@ function sure(ms) {
 // --- Durum ---------------------------------------------------------------------------
 // kioskKisi: demoda "kimsin?" seçimi (bellekte; sayfa yenilenince role göre baştan). k: kurumda QR'daki kiosk kodu.
 const D = { oturum: null, demo: true, alan: false, katalog: null, kioskKisi: null, k: null };
-// Dil düğmesi (ceviri.js + ceviri-en.js): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
+// Dil düğmesi (i18n.js + i18n-en.js, anahtar tabanlı): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
 const dilDugmesi = document.getElementById('dil');
 if (dilDugmesi) {
   dilDugmesi.textContent = window.DIL === 'en' ? 'Türkçe' : 'English';
