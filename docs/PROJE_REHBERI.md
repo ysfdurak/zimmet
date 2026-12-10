@@ -191,6 +191,8 @@ Ders: Testler işlemin sonucunu (sonuç kartı) doğruluyordu, ekrandaki *bütü
 
 **Karar → sonuç:** Eğitim şartı yalnız belge isteyen ekipmanı (forklift, reach truck, transpalet, kemer) kapatır; el terminali ve telsiz verilmeye devam eder. Yönetmelik eğitimi işe dönüş için ister, ekipman için değil; Zimmet'in yapabildiği, riskli ekipmanın teslimini durdurmak. Hangi ekipmanların kapsanacağı kurum kararıdır.
 
+**Biyometri sorusu (Güncellik Radarı, 10 Aralık 2026):** Kurum "teslimi parmak izi ya da yüzle doğrulayalım" derse cevap kurulum belgesinin BT tablosunda: KVKK Kurulu'nun 2026/921 sayılı ilke kararı (29.04.2026, RG 02.06.2026) yalnız mesai takibi için biyometrik veriyi açık rızayla bile orantısız buluyor, kart ve QR'ı yeterli sayıyor. Zimmet'in QR + sicil + PIN tasarımı bu çizgide. Karar ekipman teslimi için değil mesai takibi için verildi; bu yüzden **[doğrulanacak]**, hukukçuya sorulacak. Kaynak: Alomaliye özeti (resmî metin Resmî Gazete 33268).
+
 **Kalkan bağı (V2):** Kalkan'da kaza kaydı kapandığında buraya "iş kazası" sebebiyle şart açılacak. Kural iki uygulamada da hazır, bağlayan MCP çağrısı V2'de.
 
 **Şöyle daha iyi olur:** Eski veritabanlarında `son_rapor` boş; ilk yeni kontrol girilene kadar "ayrıntısı girilmemiş" yazar. İstersen yöneticiye "raporu eksik ekipman" listesi eklenebilir.
@@ -383,4 +385,5 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 02.12.2026 | 0.2.0 · Kıyas: dolap sayımı (eksik / iade alınmamış, geçmişe olay), forklift ve kemer kontrol listesi maddeleri, kemerde yetkili kişi muayenesi şartı; docs/KIYAS.md |
 | 04.12.2026 | Ajan bulguları: Türkçe bağlantı iletisi (kuyruk tanımaya devam eder), telefonda taşma |
 | 04.12.2026 | Kayıt numarası sayacı (`sonrakiId` tarama yerine `meta` sayacı; 50.000 kayıtta 11 ms → 0,06 ms) |
+| 10 Aralık 2026 | Kurum kurulum belgesine biyometri sorusu ve cevabı (KVKK 2026/921, [doğrulanacak]); bkz. 8b |
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda istek dili, yazma Türkçe, notlar çevrilmez); bkz. 9d |
