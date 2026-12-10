@@ -1,17 +1,26 @@
 {
- "sozluk": "web/ceviri-en.js",
  "kaynaklar": [
   "web/app.js",
-  "web/index.html",
   "server/app.js",
   "server/servis.js",
   "server/alanlar.js",
-  "server/foto.js",
-  "server/oidc.js",
   "src/cekirdek/katalog.js",
-  "src/cekirdek/kurallar.js",
-  "src/cekirdek/uretici.js"
+  "src/cekirdek/kurallar.js"
  ],
+ "sunucu_kaynaklar": [
+  "server/app.js",
+  "server/servis.js",
+  "server/alanlar.js",
+  "src/cekirdek/katalog.js",
+  "src/cekirdek/kurallar.js"
+ ],
+ "html": [
+  "web/index.html"
+ ],
+ "css": [
+  "web/*.css"
+ ],
+ "katalog": "web/i18n-en.js",
  "dokunma": [
   "Allow",
   "Demo temizliği: {0} alan silindi.",
@@ -30,5 +39,12 @@
  "dokunma_desen": [
   "^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ [A-ZÇĞİÖŞÜ][a-zçğıöşü]+$",
   "^OIDC_"
+ ],
+ "turkce_izin": [
+  "Yıldız Ev",
+  "Yaşam",
+  "İSG-KATİP",
+  "Okan Güler",
+  "Volkan Şen"
  ]
 }

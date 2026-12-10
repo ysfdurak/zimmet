@@ -3,6 +3,7 @@
 //         demoSaat sonra silinir; aynı anda en çok demoMax alan; IP başına saatte demoIpSaat alan.
 //   Vitrin: demo kurulumunda MCP'nin okuduğu ortak alan (data/vitrin.db), her gün yeniden üretilir.
 //   Kurum: tek dosya (data/zimmet.db), sentetik veri yok.
+import './i18n.js';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -37,8 +38,8 @@ export function alanYoneticisi({ config, simdi = Date.now, log = () => {} }) {
     olustur(ipAnahtari) {
       const an = simdi();
       const liste = (ipSayac.get(ipAnahtari) || []).filter((t) => an - t < 3_600_000);
-      if (liste.length >= config.demoIpSaat) throw new KuralHatasi('Bu bağlantıdan bu saat içinde çok sayıda deneme alanı açıldı. Biraz sonra tekrar deneyin.', { durum: 429 });
-      if (sayi() >= config.demoMax) throw new KuralHatasi('Şu anda çok sayıda deneme alanı açık. Birkaç saat sonra tekrar deneyin.', { durum: 503 });
+      if (liste.length >= config.demoIpSaat) throw new KuralHatasi(__('Bu bağlantıdan bu saat içinde çok sayıda deneme alanı açıldı. Biraz sonra tekrar deneyin.'), { durum: 429 });
+      if (sayi() >= config.demoMax) throw new KuralHatasi(__('Şu anda çok sayıda deneme alanı açık. Birkaç saat sonra tekrar deneyin.'), { durum: 503 });
       const id = randomBytes(16).toString('base64url').slice(0, 22);
       const store = openStore(dosya(id), { gecici: true });
       alaniDoldur(store, an);

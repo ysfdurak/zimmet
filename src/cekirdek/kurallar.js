@@ -6,6 +6,7 @@
 //   kontrolDurumu      periyodik kontrol (raf ve kemer gibi) zamanında mı
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
 //   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
+import '../../server/i18n.js';
 import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul } from './katalog.js';
 
 export const GUN = 86_400_000;
@@ -53,43 +54,43 @@ export function kontrolDurumu(sonKontrol, periyotAy, simdi, ayar = AYARLAR) {
  */
 export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, cevaplar = null, simdi, egitimSartlari = [] }) {
   // 1. Ekipman uygun mu?
-  if (ekipman.durum === 'kullanim_disi') return { gecti: false, kapi: 1, neden: `${ekipman.kod} kullanım dışı${ekipman.durum_notu ? `: ${ekipman.durum_notu}` : ''}.` };
-  if (ekipman.durum === 'kayip') return { gecti: false, kapi: 1, neden: `${ekipman.kod} kayıp olarak işaretli.` };
+  if (ekipman.durum === 'kullanim_disi') return { gecti: false, kapi: 1, neden: __('{0} kullanım dışı{1}.', [ekipman.kod, ekipman.durum_notu ? `: ${ekipman.durum_notu}` : '']) };
+  if (ekipman.durum === 'kayip') return { gecti: false, kapi: 1, neden: __('{0} kayıp olarak işaretli.', [ekipman.kod]) };
   const kimde = acikZimmetler.find((z) => z.ekipman === ekipman.kod);
-  if (kimde) return { gecti: false, kapi: 1, neden: kimde.kisi === kisi.kod ? `${ekipman.kod} zaten sende.` : `${ekipman.kod} şu an başkasında; önce iade edilmeli.` };
+  if (kimde) return { gecti: false, kapi: 1, neden: kimde.kisi === kisi.kod ? __('{0} zaten sende.', [ekipman.kod]) : __('{0} şu an başkasında; önce iade edilmeli.', [ekipman.kod]) };
   const kd = kontrolDurumu(ekipman.son_kontrol, tur.periyotAy, simdi);
-  if (kd.durum === 'gecti' || kd.durum === 'yok') return { gecti: false, kapi: 1, neden: `${ekipman.kod}: periyodik kontrolün süresi ${kd.durum === 'yok' ? 'bilinmiyor (kayıt yok)' : `${-kd.kalanGun} gün önce doldu`}.` };
+  if (kd.durum === 'gecti' || kd.durum === 'yok') return { gecti: false, kapi: 1, neden: __('{0}: periyodik kontrolün süresi {1}.', [ekipman.kod, kd.durum === 'yok' ? __('bilinmiyor (kayıt yok)') : __('{0} gün önce doldu', [-kd.kalanGun])]) };
   // 2. Kişinin belgesi var mı?
   if (tur.belge) {
     const en = belgeler.filter((b) => b.tur === tur.belge).sort((a, b) => b.bitis - a.bitis)[0];
     const bd = belgeDurumu(en, simdi);
     const ad = belgeTuruBul(tur.belge)?.ad || tur.belge;
-    if (bd.durum === 'yok') return { gecti: false, kapi: 2, neden: `${tur.ad} için ${ad} gerekli; kayıtlı belgen yok.` };
-    if (bd.durum === 'doldu') return { gecti: false, kapi: 2, neden: `${ad} süren ${-bd.kalanGun} gün önce doldu.` };
+    if (bd.durum === 'yok') return { gecti: false, kapi: 2, neden: __('{0} için {1} gerekli; kayıtlı belgen yok.', [tur.ad, ad]) };
+    if (bd.durum === 'doldu') return { gecti: false, kapi: 2, neden: __('{0} süren {1} gün önce doldu.', [ad, -bd.kalanGun]) };
     // Belge geçerli olsa da işe dönüş eğitimi bekleniyorsa ekipman verilmez
     const sart = egitimSartlari[0];
     if (sart) {
-      const s = EGITIM_SEBEPLERI[sart.sebep] || { ad: sart.sebep, egitim: 'eğitim' };
-      return { gecti: false, kapi: 2, neden: `${s.ad} nedeniyle ${s.egitim} bekleniyor; eğitim kaydı girilmeden ${tur.ad} verilmez.` };
+      const s = EGITIM_SEBEPLERI[sart.sebep] || { ad: sart.sebep, egitim: __('eğitim') };
+      return { gecti: false, kapi: 2, neden: __('{0} nedeniyle {1} bekleniyor; eğitim kaydı girilmeden {2} verilmez.', [s.ad, s.egitim, tur.ad]) };
     }
   }
   // 3. Aynı türden açık zimmet var mı?
   const ayniTur = acikZimmetler.filter((z) => z.kisi === kisi.kod && z.tur === ekipman.tur);
-  if (ayniTur.length >= tur.enCok) return { gecti: false, kapi: 3, neden: `Üzerinde ${ayniTur.map((z) => z.ekipman).join(', ')} var; önce onu iade et.` };
+  if (ayniTur.length >= tur.enCok) return { gecti: false, kapi: 3, neden: __('Üzerinde {0} var; önce onu iade et.', [ayniTur.map((z) => z.ekipman).join(', ')]) };
   // 4. Kontrol listesi (hepsi "evet")
   if (cevaplar === null) return { gecti: true, kapi: null, neden: null, listeBekliyor: tur.liste.length > 0 };
   const hayirlar = tur.liste.filter((m) => cevaplar[m] !== true);
   const eksik = tur.liste.filter((m) => !(m in cevaplar));
-  if (eksik.length) return { gecti: false, kapi: 4, neden: 'Kontrol listesindeki her maddeyi cevapla.', hayirlar: [], eksik: true };
-  if (hayirlar.length) return { gecti: false, kapi: 4, neden: `Kontrolde hayır denen madde: ${hayirlar.map((m) => `"${m}"`).join(', ')}. Ekipman kullanım dışına alındı, amire bildirildi.`, hayirlar };
+  if (eksik.length) return { gecti: false, kapi: 4, neden: __('Kontrol listesindeki her maddeyi cevapla.'), hayirlar: [], eksik: true };
+  if (hayirlar.length) return { gecti: false, kapi: 4, neden: __('Kontrolde hayır denen madde: {0}. Ekipman kullanım dışına alındı, amire bildirildi.', [hayirlar.map((m) => `"${m}"`).join(', ')]), hayirlar };
   return { gecti: true, kapi: null, neden: null };
 }
 
-export const IADE_DURUMLARI = { saglam: 'Sağlam', hasarli: 'Hasarlı', eksik: 'Eksik parça' };
+export const IADE_DURUMLARI = { saglam: __n('Sağlam'), hasarli: __n('Hasarlı'), eksik: __n('Eksik parça') };
 /** İade durumu → ekipmanın yeni hali. Hasarlı ve eksik parça ekipmanı kullanım dışı yapar; geri açmak amirin. */
 export function iadeSonucu(durum, not) {
-  if (!IADE_DURUMLARI[durum]) throw new KuralHatasi('İade durumu sağlam, hasarlı ya da eksik parça olmalı.');
-  if (durum !== 'saglam' && String(not || '').trim().length < 5) throw new KuralHatasi('Hasar ya da eksik parçayı kısaca yaz (amir neyi onaracağını bilmeli).');
+  if (!IADE_DURUMLARI[durum]) throw new KuralHatasi(__('İade durumu sağlam, hasarlı ya da eksik parça olmalı.'));
+  if (durum !== 'saglam' && String(not || '').trim().length < 5) throw new KuralHatasi(__('Hasar ya da eksik parçayı kısaca yaz (amir neyi onaracağını bilmeli).'));
   return durum === 'saglam' ? { ekipmanDurumu: 'uygun', olay: null } : { ekipmanDurumu: 'kullanim_disi', olay: durum === 'hasarli' ? 'hasar' : 'eksik' };
 }
 
@@ -98,8 +99,8 @@ export function kayipSuphesi(zimmet, simdi, ayar = AYARLAR) {
   return !zimmet.kalici && zimmet.iade == null && simdi - zimmet.alis > ayar.kayipSaat * SAAT;
 }
 
-export const KAPI_ADLARI = { 1: 'Ekipman uygun değil', 2: 'Belge ya da eğitim eksik', 3: 'Aynı türden açık zimmet', 4: 'Kontrol listesinde sorun' };
-export const EKIPMAN_DURUMLARI = { uygun: 'Uygun', kullanim_disi: 'Kullanım dışı', kayip: 'Kayıp' };
+export const KAPI_ADLARI = { 1: __n('Ekipman uygun değil'), 2: __n('Belge ya da eğitim eksik'), 3: __n('Aynı türden açık zimmet'), 4: __n('Kontrol listesinde sorun') };
+export const EKIPMAN_DURUMLARI = { uygun: __n('Uygun'), kullanim_disi: __n('Kullanım dışı'), kayip: __n('Kayıp') };
 
 /**
  * Periyodik kontrol raporu (uygun sonuç için). İSG-KATİP'te sözleşmesi olmayan kişinin raporu geçersizdir:
@@ -107,8 +108,8 @@ export const EKIPMAN_DURUMLARI = { uygun: 'Uygun', kullanim_disi: 'Kullanım dı
  * @returns {{ katip: true, imza: string, no: string|null }}
  */
 export function kontrolRaporu({ katip, imza, raporNo }) {
-  if (katip !== true) throw new KuralHatasi('Raporu düzenleyen kişinin İSG-KATİP\'te bu iş yeriyle sözleşmesi olmalı; sözleşmesiz düzenlenen periyodik kontrol raporu geçersizdir.', { kod: 'katip' });
-  if (!IMZA_TURLERI[imza]) throw new KuralHatasi('Raporun imza türünü seç (güvenli e-imza ya da ıslak imza).', { kod: 'imza' });
+  if (katip !== true) throw new KuralHatasi(__('Raporu düzenleyen kişinin İSG-KATİP\'te bu iş yeriyle sözleşmesi olmalı; sözleşmesiz düzenlenen periyodik kontrol raporu geçersizdir.'), { kod: 'katip' });
+  if (!IMZA_TURLERI[imza]) throw new KuralHatasi(__('Raporun imza türünü seç (güvenli e-imza ya da ıslak imza).'), { kod: 'imza' });
   const no = String(raporNo ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
   return { katip: true, imza, no: no || null };
 }
