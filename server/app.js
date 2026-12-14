@@ -60,6 +60,11 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     }
   };
   yukle(config.webDir, '');
+  // Kurum geri bildirimi (ysfdurak.com/sablonlar/geri-bildirim): index.html'deki <meta name="geri-bildirim"> etiketine
+  // ZIMMET_GERI_BILDIRIM_ADRES (data-adres: GitHub ve geliştirici adresi gizlenir) ya da ZIMMET_GERI_BILDIRIM=kapali (data-kapali)
+  // yazılır. Kurum hazır imajı kullandığı için ayar dosyadan değil ortamdan gelir.
+  const anaSayfa = dosyalar.get('/index.html');
+  if (anaSayfa) anaSayfa.icerik = Buffer.from(geriBildirimMeta(anaSayfa.icerik.toString('utf8'), config.geriBildirim));
 
   const ziyaretci = (req) => ozet(tuz + gercekIp(req)).toString('base64url').slice(0, 22);
   // Geçici yük testi anahtarı (YUK_TESTI_ANAHTARI): yalnız tanımlıyken ve X-Yuk-Testi başlığı tutuyorsa istek
@@ -513,4 +518,10 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
 
   // İstek dili: arayüz İngilizcede X-Dil: en gönderir; yazma isteği Türkçe çalışır (kayıt tek dilde, ekranda __d())
   return { handle: (req, res) => dilleCalistir(req, () => handle(req, res)), bakim, kapat, parolaOzeti, kurumStore };
+}
+
+/** <meta name="geri-bildirim"> etiketine kurum ayarını ekler; adres yalnız [A-Za-z0-9.@_+-] (config.js süzer). */
+export function geriBildirimMeta(html, gb = {}) {
+  const ek = gb.kapali ? ' data-kapali' : gb.adres ? ` data-adres="${String(gb.adres).replace(/[^A-Za-z0-9.@_+-]/g, '')}"` : '';
+  return ek ? html.replace(/(<meta name="geri-bildirim"[^>]*?)>/, `$1${ek}>`) : html;
 }
