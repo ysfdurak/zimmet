@@ -6,8 +6,8 @@
 // Bu dosya kural İÇERMEZ. Araçların hepsi salt okumadır: teslim, iade ve kayıp kararı kişinin kendi doğrulamasıyla
 // (sicil + PIN) ya da amirin arayüzünden yapılır; bir yapay zekâ asistanı kimsenin adına ekipman alamaz.
 // Demoda araçlar her gün yeniden üretilen vitrin alanını okur.
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { McpServer } from '@modelcontextprotocol/server';
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from 'zod';
 import { KuralHatasi } from '../src/cekirdek/kurallar.js';
 
@@ -47,7 +47,7 @@ export function createMcpHandler({ servis, demo = true, log = () => {} }) {
   function buildServer() {
     const server = new McpServer({ name: 'zimmet', version: '0.1.0' }, { instructions: talimat(demo) });
     for (const [name, description, inputSchema, calistir] of ARACLAR) {
-      server.registerTool(name, { description, inputSchema, annotations: OKUMA }, async (args) => {
+      server.registerTool(name, { description, inputSchema: z.object(inputSchema), annotations: OKUMA }, async (args) => {
         try {
           return { content: [{ type: 'text', text: JSON.stringify(calistir(args), null, 2) }] };
         } catch (err) {
@@ -62,7 +62,7 @@ export function createMcpHandler({ servis, demo = true, log = () => {} }) {
 
   async function handle(req, res, body) {
     const server = buildServer();
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { transport.close(); server.close(); });
     await server.connect(transport);
     await transport.handleRequest(req, res, body);
