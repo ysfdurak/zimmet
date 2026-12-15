@@ -11,12 +11,10 @@
 //   oturum       amir ve yönetici oturumları (yalnız kurum); pin_deneme yanlış PIN sayacı
 //   denetim      kim, ne zaman, neyi değiştirdi (yalnız eklenir)
 //   egitim_sarti işe dönüş eğitimi şartı (6 aydan uzun ayrılık, iş kazası); egitim NULL ise açık, 2. kapıyı kapatır
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 const SEMA = `
-  PRAGMA journal_mode = WAL;
-  PRAGMA busy_timeout = 5000;
-  PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS meta (anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS ekipman (
     kod TEXT PRIMARY KEY, tur TEXT NOT NULL, ad TEXT NOT NULL, bolge TEXT,
@@ -62,17 +60,28 @@ function gocler(db) {
   if (!sutunlar.has('son_rapor')) db.exec('ALTER TABLE ekipman ADD COLUMN son_rapor TEXT');
 }
 
-// Demo alanları geçicidir (saatler içinde silinir): WAL yerine TRUNCATE ve synchronous=OFF. Yük testi (Aralık 2026):
-// 1000 eşzamanlı ziyaretçide alanlar sürekli açılıp kapanıyor; WAL'da her açılış -wal/-shm dosyası kurup her kapanış
-// checkpoint ve fsync yapıyordu (işlemcinin üçte biri). Geçici kipte açılış+sorgu+kapanış 1,4 ms → 0,14 ms.
-// Kurum dosyası ve vitrin WAL + tam eşitlemede kalır (veri kaybı olmasın).
-const SEMA_GECICI = SEMA.replace('PRAGMA journal_mode = WAL;', 'PRAGMA journal_mode = TRUNCATE;\n  PRAGMA synchronous = OFF;');
+// Bağlantı ayarları her açılışta verilir (dosyada kalıcı olan yalnız WAL). Demo alanları geçicidir (saatler içinde silinir):
+// WAL yerine TRUNCATE ve synchronous=OFF. Yük testi (Aralık 2026): 1000 eşzamanlı ziyaretçide alanlar sürekli açılıp
+// kapanıyor; WAL'da her açılış -wal/-shm dosyası kurup her kapanış checkpoint ve fsync yapıyordu (işlemcinin üçte biri).
+// Geçici kipte açılış+sorgu+kapanış 1,4 ms → 0,14 ms. Kurum dosyası ve vitrin WAL + tam eşitlemede kalır (veri kaybı olmasın).
+const AYAR = 'PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;';
+const AYAR_KALICI = `PRAGMA journal_mode = WAL; ${AYAR}`;
+const AYAR_GECICI = `PRAGMA journal_mode = TRUNCATE; PRAGMA synchronous = OFF; ${AYAR}`;
 
-/** Bir çalışma alanı dosyasını açar (yoksa oluşturur). gecici: demo alanı (bkz. SEMA_GECICI). */
+// Şeması güncel dosyada tablo ve göç denetimi atlanır: yük testi profilinde (15 Aralık 2026) bir alanı yeniden açmak
+// işlemcinin %19'uydu, çoğu 20 "CREATE … IF NOT EXISTS" satırının her açılışta yeniden derlenmesiydi. Dosyanın hangi şemayla
+// kurulduğu PRAGMA user_version'da durur; değer şema ve göç kodunun özetidir, yani şema değişince elle artırılması gerekmez.
+export const SEMA_OZETI = createHash('sha256').update(SEMA + gocler.toString()).digest().readUInt32BE(0) >>> 1 || 1;
+
+/** Bir çalışma alanı dosyasını açar (yoksa oluşturur). gecici: demo alanı (bkz. AYAR_GECICI). */
 export function openStore(dosya, { gecici = false } = {}) {
   const db = new DatabaseSync(dosya);
-  db.exec(gecici ? SEMA_GECICI : SEMA);
-  gocler(db);
+  db.exec(gecici ? AYAR_GECICI : AYAR_KALICI);
+  if (db.prepare('PRAGMA user_version').get().user_version !== SEMA_OZETI) {
+    db.exec(SEMA);
+    gocler(db);
+    db.exec(`PRAGMA user_version = ${SEMA_OZETI}`);
+  }
   const hazir = new Map();
   /** Hazırlanmış sorgular önbelleklenir (aynı SQL tekrar derlenmez). */
   const q = (sql) => {
