@@ -12,7 +12,10 @@ import { alaniDoldur, gunBasi, URETICI_SURUMU } from '../src/cekirdek/uretici.js
 import { KuralHatasi } from '../src/cekirdek/kurallar.js';
 
 const KIMLIK = /^[A-Za-z0-9_-]{22}$/;
-export const ACIK_EN_COK = 100; // bellekte açık tutulan alan sayısı (fazlası kapatılır, dosya kalır). Yük testi: 40 → p95 73 ms, 100 → 18 ms; bellek 171 → 215 MB (384 MB sınır)
+// Bellekte açık tutulan alan sayısı (fazlası kapatılır, dosya kalır). Yük testi: 40 → p95 73 ms, 100 → 18 ms; bellek
+// 171 → 215 MB (384 MB sınır). 15 Aralık 2026'da 100 → 200: 400'den çok etkin ziyaretçide neredeyse her istek alanı yeniden
+// açıyordu. 500 alanla yerel ölçüm: yeniden açma %25 azaldı, bellek ~22 MB arttı.
+export const ACIK_EN_COK = 200;
 // Kullanımdaki alan kapatılmaz (yük testi, Aralık 2026): alanı almış bir istek gövdesini okurken (await) alan kapanırsa
 // "database is not open" ile 500 alıyordu. İlk düzeltme kapatmayı 5 sn ertelemekti; 500 eşzamanlı alanda her istek bir
 // alan açıp birini kapattığı için bekleyen bağlantılar binlere çıktı, bellek 384 MB konteyner sınırını aştı. Doğrusu sayaç:
