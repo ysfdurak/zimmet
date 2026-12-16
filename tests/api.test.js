@@ -128,7 +128,8 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   const sartEngel = (await s.istek("/api/teslim/on", { govde: { kisi: "K-O09", ekipman: "FL-04" } })).veri;
   assert.equal(sartEngel.kapi, 2);
   assert.match(sartEngel.neden, /İş kazası sonrası işe dönüş nedeniyle ilave eğitim bekleniyor/);
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'T-05' } })).veri.gecti, true, 'el terminali belge istemez');
+  const bosTerminal = (await s.istek('/api/kiosk')).veri.ekipmanlar.find((x) => x.tur === 'terminal' && x.gorunen === 'bosta').kod; // örnek veri değişince elle kod düzeltmek gerekmesin
+  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: bosTerminal } })).veri.gecti, true, 'el terminali belge istemez');
   assert.ok((await s.istek('/api/belgeler')).veri.egitimSartlari.some((x) => x.kisi === 'K-O09' && x.egitim === null));
   assert.equal((await s.istek(`/api/egitim-sarti/${sart.veri.id}/verildi`, { govde: { tarih: bugun } })).durum, 200);
   assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true, 'eğitim verilince kapı açılır');

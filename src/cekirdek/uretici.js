@@ -7,17 +7,20 @@
 //   4. FL-07 kullanım dışı (Kalkan ve Arıza Defteri'ndeki fren hikâyesi).
 //   5. Emniyet kemeri YK-02'nin periyodik kontrolü geçti; biri almaya çalıştı (engellendi).
 //   6. Önceki vardiyadan bir ekipman henüz iade edilmedi (vardiya sonu listesi).
+//   7. Okan Güler 7 aylık ayrılıktan iki gün önce döndü: ayrıyken hiç hareketi yok; dönünce belge istemeyen ekipmanı alır,
+//      bilgi yenileme eğitimi verilene kadar forklift alamaz (2. kapı).
+// Veri kuralı (tests/uretici.test.js): örnek veri uygulamanın kendi kapılarını çiğneyemez.
 // Arka plan: her vardiyada çalışanlar terminal, bazen telsiz ve (belgesi varsa) forklift alır, vardiya sonunda iade eder.
 import { EKIPMANLAR, KISILER, VARDIYALAR, turBul } from './katalog.js';
 import { uretec } from './rastgele.js';
-import { GUN, SAAT } from './kurallar.js';
+import { GUN, SAAT, gunBasi, kontrolDurumu, tarihYaz } from './kurallar.js';
 
-export const URETICI_SURUMU = '2'; // 2: periyodik kontrol raporu (son_rapor) ve işe dönüş eğitimi şartı
+export { gunBasi };
+
+export const URETICI_SURUMU = '3'; // 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
 const DK = 60_000;
 const YONETICI = 'K-NBOZKURT';
 
-/** Türkiye saatiyle günün 00:00'ı (UTC+3, yaz saati yok). */
-export const gunBasi = (t) => Math.floor((t + 3 * SAAT) / GUN) * GUN - 3 * SAAT;
 /** Bir anın vardiyası ve o vardiyanın başlangıcı. */
 export function vardiyaOf(t) {
   const g = gunBasi(t), saat = Math.floor((t - g) / SAAT);
@@ -38,20 +41,22 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
   // --- Periyodik kontroller -------------------------------------------------
   for (const e of ekipman.values()) if (turBul(e.tur).periyotAy) e.son_kontrol = bugun - r.tam(40, 300) * GUN + 10 * SAAT;
   ekipman.get('YK-02').son_kontrol = bugun - 381 * GUN + 10 * SAAT;
-  ekipman.get('FL-07').son_kontrol = bugun - 14 * GUN + 10 * SAAT;
+  ekipman.get('FL-07').son_uygunsuz = bugun - 14 * GUN + 10 * SAAT;
 
-  // --- Belgeler ---------------------------------------------------------------
+  // --- Belgeler (bitiş gününün sonuna kadar geçerli, belge formundaki gibi 23:59) ---
+  const gunSonu = 23 * SAAT + 59 * DK;
+  const okanDonus = bugun - 2 * GUN + 8 * SAAT;
   const operatorler = KISILER.filter((k) => k.rol === 'calisan');
   const belgesiz = new Set(['K-O03', 'K-O08', 'K-O13']); // forklift belgesi olmayanlar
   for (const k of operatorler) {
     if (!belgesiz.has(k.kod)) {
-      let bitis = bugun + r.tam(200, 1400) * GUN;
-      if (k.kod === 'K-O04') bitis = bugun + 6 * GUN; // Kemal Aksoy: yaklaşıyor
-      if (k.kod === 'K-O09') bitis = bugun - 12 * GUN; // Volkan Şen: doldu
+      let bitis = bugun + r.tam(200, 1400) * GUN + gunSonu;
+      if (k.kod === 'K-O04') bitis = bugun + 6 * GUN + gunSonu; // Kemal Aksoy: yaklaşıyor
+      if (k.kod === 'K-O09') bitis = bugun - 12 * GUN + gunSonu; // Volkan Şen: doldu
       belgeler.push({ kisi: k.kod, tur: 'forklift', baslangic: bitis - 60 * 30.44 * GUN, bitis, no: `FO-${r.tam(10000, 99999)}` });
     }
-    belgeler.push({ kisi: k.kod, tur: 'transpalet', baslangic: bugun - r.tam(30, 600) * GUN, bitis: bugun + r.tam(60, 700) * GUN, no: null });
-    if (['K-O01', 'K-O06', 'K-O11'].includes(k.kod)) belgeler.push({ kisi: k.kod, tur: 'yuksekte', baslangic: bugun - 200 * GUN, bitis: bugun + 165 * GUN, no: null });
+    belgeler.push({ kisi: k.kod, tur: 'transpalet', baslangic: bugun - r.tam(30, 600) * GUN, bitis: bugun + r.tam(60, 700) * GUN + gunSonu, no: null });
+    if (['K-O01', 'K-O06', 'K-O11'].includes(k.kod)) belgeler.push({ kisi: k.kod, tur: 'yuksekte', baslangic: bugun - 200 * GUN, bitis: bugun + 165 * GUN + gunSonu, no: null });
   }
 
   // --- Hikâye 4: FL-07 kullanım dışı; T-07 hasar geçmişi --------------------
@@ -72,6 +77,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
       if (vBas > simdi) continue;
       const suanki = vBas <= simdi && simdi < vBit;
       for (const k of operatorler.filter((x) => x.vardiya === v.no)) {
+        if (k.kod === 'K-O14' && vBas < okanDonus) continue; // Okan 7 aydır ayrı: bu dönemde hareketi olamaz
         if (r.sayi() < 0.08) continue; // izinli
         const alis = vBas + r.tam(2, 25) * DK;
         if (alis + 4 * DK > simdi) continue;
@@ -82,6 +88,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
         if (['K-O01', 'K-O06', 'K-O11'].includes(k.kod) && r.sayi() < 0.25) istekler.push('kemer'); // yüksekte çalışma belgeliler, raf üstü işler
         for (const tur of istekler) {
           if ((tur === 'forklift' || tur === 'reach') && k.kod === 'K-O09' && d < 12) continue; // belgesi doldu
+          if (turBul(tur).belge && k.kod === 'K-O14') continue; // işe dönüş eğitimi bekleniyor (2. kapı)
           if ((tur === 'forklift' || tur === 'reach') && k.kod === 'K-O04' && suanki) continue; // demo turu: Kemal şu an forkliftsiz
           const e = sec(tur, { alis });
           if (!e) continue;
@@ -160,7 +167,8 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
 
   // --- Hikâye 3 ve 5: engellenen denemeler -----------------------------------------
   engeller.push({ tarih: bugun - GUN + 16 * SAAT + 9 * DK, ekipman: 'FL-03', kisi: 'K-O09', kapi: 2, neden: 'Forklift operatör belgesi süren 11 gün önce doldu.' });
-  engeller.push({ tarih: bugun - 3 * GUN + 8 * SAAT + 20 * DK, ekipman: 'YK-02', kisi: 'K-O01', kapi: 1, neden: 'YK-02: periyodik kontrolün süresi 13 gün önce doldu.' });
+  const ykEngel = bugun - 3 * GUN + 8 * SAAT + 20 * DK;
+  engeller.push({ tarih: ykEngel, ekipman: 'YK-02', kisi: 'K-O01', kapi: 1, neden: `YK-02: periyodik kontrolün süresi ${-kontrolDurumu(ekipman.get('YK-02').son_kontrol, 12, ykEngel).kalanGun} gün önce doldu.` });
   engeller.push({ tarih: bugun - 5 * GUN + 0 * SAAT + 15 * DK, ekipman: 'FL-02', kisi: 'K-O13', kapi: 2, neden: 'Forklift için Forklift operatör belgesi gerekli; kayıtlı belgen yok.' });
   engeller.push({ tarih: bugun - 9 * GUN + 16 * SAAT + 12 * DK, ekipman: 'T-04', kisi: 'K-O07', kapi: 3, neden: 'Üzerinde T-02 var; önce onu iade et.' });
   const fl05 = bugun - 22 * GUN + 8 * SAAT + 14 * DK;
@@ -173,13 +181,17 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
   // --- Kalıcı zimmet (tablet) -----------------------------------------------------
   const kalicilar = [{ ekipman: 'TB-01', kisi: 'K-AKOC', alis: bugun - 120 * GUN + 10 * SAAT }, { ekipman: 'TB-02', kisi: 'K-TOZTURK', alis: bugun - 85 * GUN + 10 * SAAT }];
 
+  // Periyodik kontroller ekipmanın olaylarında da görünür
+  const raporNo = (e) => `PK-${new Date(e.son_kontrol).getUTCFullYear()}-${e.kod}`;
+  for (const e of ekipman.values()) if (e.son_kontrol) olaylar.push({ tarih: e.son_kontrol, ekipman: e.kod, tur: 'kontrol', not: `Periyodik kontrol uygun (${tarihYaz(e.son_kontrol)}, rapor ${raporNo(e)}, ${e.kod.startsWith('YK') ? 'ıslak imza' : 'güvenli e-imza'}).`, kim: 'K-AKOC' });
+
   // --- Yaz -------------------------------------------------------------------------
   zimmetler.sort((a, b) => a.alis - b.alis);
   store.islem(() => {
     for (const e of ekipman.values()) {
       // Periyodik kontrollü ekipmanın son raporu (rastgele sayı tüketmez: eski verinin geri kalanı aynı kalır)
-      const rapor = e.son_kontrol ? JSON.stringify({ katip: true, imza: e.kod.startsWith('YK') ? 'islak' : 'e_imza', no: `PK-${new Date(e.son_kontrol).getUTCFullYear()}-${e.kod}` }) : null;
-      store.run('INSERT INTO ekipman (kod, tur, ad, bolge, durum, durum_notu, son_kontrol, son_rapor) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', e.kod, e.tur, e.ad, e.bolge, e.durum, e.durum_notu, e.son_kontrol, rapor);
+      const rapor = e.son_kontrol ? JSON.stringify({ katip: true, imza: e.kod.startsWith('YK') ? 'islak' : 'e_imza', no: raporNo(e) }) : null;
+      store.run('INSERT INTO ekipman (kod, tur, ad, bolge, durum, durum_notu, son_kontrol, son_rapor, son_uygunsuz) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', e.kod, e.tur, e.ad, e.bolge, e.durum, e.durum_notu, e.son_kontrol, rapor, e.son_uygunsuz ?? null);
     }
     for (const k of KISILER) store.run('INSERT INTO kisi (kod, sicil, ad, rol, vardiya) VALUES (?, ?, ?, ?, ?)', k.kod, k.sicil, k.ad, k.rol, k.vardiya);
     for (const b of belgeler) store.run('INSERT INTO belge (kisi, tur, baslangic, bitis, belge_no, ekleyen, tarih) VALUES (?, ?, ?, ?, ?, ?, ?)', b.kisi, b.tur, Math.round(b.baslangic), Math.round(b.bitis), b.no, YONETICI, Math.round(b.baslangic));
@@ -202,7 +214,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
     for (const o of olaylar.sort((a, b) => a.tarih - b.tarih)) store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', o.tarih, o.ekipman, o.tur, o.not, o.kim, o.zimmetRef?.id ?? null);
     fotolar.forEach((f, i) => store.run('INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, ?, ?, ?, NULL, ?, ?)', `F-${String(i + 1).padStart(5, '0')}`, 'zimmet', f.sahip.id, f.sahne, f.tarih, f.sahip.kisi));
     // Demo: Okan Güler 7 aylık ayrılıktan dönüyor; forklift belgesi geçerli ama bilgi yenileme eğitimi verilene kadar forklift alamaz (2. kapı)
-    store.run('INSERT INTO egitim_sarti (kisi, sebep, baslangic, ekleyen, tarih) VALUES (?, ?, ?, ?, ?)', 'K-O14', 'uzun_ayrilik', bugun - 2 * GUN + 8 * SAAT, YONETICI, bugun - 2 * GUN + 9 * SAAT);
+    store.run('INSERT INTO egitim_sarti (kisi, sebep, baslangic, ekleyen, tarih) VALUES (?, ?, ?, ?, ?)', 'K-O14', 'uzun_ayrilik', okanDonus, YONETICI, bugun - 2 * GUN + 9 * SAAT);
     store.meta('uretici', URETICI_SURUMU);
     store.meta('uretim_zamani', simdi);
     store.denetim('sistem', 'sentetik_veri', null, { zimmet: zimmetler.length, engel: engeller.length }, simdi);
