@@ -108,7 +108,7 @@ Envanter (**Envanter → Excel'e aktar**, `/api/disa/envanter.csv`: durum, kimde
 
 ### Web kancası
 
-`.env`: `KANCA_URL=https://…` ve `KANCA_SIRRI=$(openssl rand -hex 32)`. Olaylar: `ekipman_kullanim_disi` (`ekipman, neden: kontrol_listesi | hasarli | eksik | kayip, maddeler`): kontrol listesinde "hayır" ya da hasarlı/eksik iade. Bakım iş emri ya da Teams bildirimi buna bağlanır. Biçim, imza doğrulama örneği ve teslim kuralları: kurum paketi README → "Web kancası".
+`.env`: `KANCA_URL=https://…` ve `KANCA_SIRRI=$(openssl rand -hex 32)`. Olaylar: `ekipman_kullanim_disi` (`ekipman, neden: kontrol_listesi | hasarli | eksik, maddeler | zimmet`): kontrol listesinde "hayır" ya da hasarlı/eksik iade (kayıp şüphesinden bulunup öyle alınan dahil). Kayıp kararı, uygunsuz periyodik kontrol ve amirin elle kullanım dışına alması olay göndermez. Bakım iş emri ya da Teams bildirimi buna bağlanır. Biçim, imza doğrulama örneği ve teslim kuralları: kurum paketi README → "Web kancası".
 
 ### Yedek ve geri yükleme
 

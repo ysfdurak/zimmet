@@ -229,6 +229,7 @@ düzenli aralıkla görünür kılar.
 ## 9b. Bilinen sınırlar ve sonraki adımlar
 
 - **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
+- Eski sürümde uygunsuz çıkıp onarım notuyla geri açılmış ekipmanı göç kapatmaz; yükseltmeden sonra son kontrolü uygunsuz olan ekipman elle gözden geçirilmeli (karar bekliyor).
 - Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
 - Vardiya saatleri sabit (08-16-24); farklı vardiya düzeni `katalog.js → VARDIYALAR`.
 - Kalıcı zimmet tutanağı ıslak imza için yazdırılır; e-imza yok.
