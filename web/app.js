@@ -860,8 +860,8 @@ function haftaGrafik(hafta) {
     g.append(r, svg('text', { x: x + w / 2, y: H - 8, 'text-anchor': 'middle' }, new Date(h.bas).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit' })));
   });
   return el('div', {}, g, el('details', {}, el('summary', {}, __('Tablo olarak gör (engel ve hasar dahil)')),
-    el('table', {}, el('thead', {}, el('tr', {}, [__('Hafta'), __('Teslim'), __('Engel'), __('Hasar')].map((x) => el('th', {}, x)))),
-      el('tbody', {}, hafta.map((h) => el('tr', {}, el('td', {}, tarih(h.bas)), el('td', { class: 'sayi-h' }, h.teslim), el('td', { class: 'sayi-h' }, h.engel), el('td', { class: 'sayi-h' }, h.hasar)))))));
+    el('div', { class: 'tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, [__('Hafta'), __('Teslim'), __('Engel'), __('Hasar')].map((x) => el('th', {}, x)))),
+      el('tbody', {}, hafta.map((h) => el('tr', {}, el('td', {}, tarih(h.bas)), el('td', { class: 'sayi-h' }, h.teslim), el('td', { class: 'sayi-h' }, h.engel), el('td', { class: 'sayi-h' }, h.hasar))))))));
 }
 
 SAYFALAR.denetim = async (main) => {

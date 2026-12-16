@@ -18,7 +18,7 @@ import { csv, csvGonder } from './csv.js';
 import { OidcHatasi, oidcOlustur, rolBul } from './oidc.js';
 import { kancaOlustur } from './kanca.js';
 import { openStore } from './store.js';
-import { FOTO_SINIRI, fotoTemizle } from './foto.js';
+import { FOTO_SINIRI, fotoTemizle, eskiFotolariTemizle } from './foto.js';
 import { AYARLAR, KISILER, ROLLER } from '../src/cekirdek/katalog.js';
 import QRCode from 'qrcode';
 
@@ -41,7 +41,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   // Web kancası (KANCA_URL): ekipman kullanım dışına düşünce kurumun sistemine (bakım iş emri, Teams).
   const kanca = kancaOlustur({ ...config.kanca, proje: 'zimmet', surum: SURUM, depo: kurumStore?.db, fetchFn, gunluk: log }); // kalıcı kuyruk: kurum veritabanında
   const fotoDir = join(config.dataDir, 'foto');
-  if (!config.demo) mkdirSync(fotoDir, { recursive: true });
+  if (!config.demo) { mkdirSync(fotoDir, { recursive: true }); eskiFotolariTemizle(fotoDir, join(config.dataDir, '.foto-temizlik-2')); }
   const servisler = new WeakMap();
   const servisAl = (store) => {
     let s = servisler.get(store);
