@@ -31,7 +31,7 @@ export function createMcpHandler({ servis, demo = true, log = () => {} }) {
       () => { const v = s().vardiya(OKUYUCU); return { ...v, acik: v.acik.map(({ id, ekipman, ad, alis, grup, turAd }) => ({ id, ekipman, tur: turAd, kimde: ad, alis: new Date(alis).toISOString(), grup })) }; }],
     ['envanter', 'Bütün ekipman: tür, durum, kimde, periyodik kontrol, son 60 günde hasar sayısı.', {
       tur: z.enum(['terminal', 'telsiz', 'forklift', 'reach', 'transpalet', 'kemer', 'tablet']).optional(),
-    }, (a) => ({ ekipmanlar: s().envanter(OKUYUCU).ekipmanlar.filter((e) => !a.tur || e.tur === a.tur).map((e) => ({ kod: e.kod, tur: e.turAd, durum: e.durumAd, not: e.durumNotu, kimde: e.kimde?.ad ?? null, kayipSuphesi: e.kimde?.kayip ?? false, kontrol: e.kontrol.durum, hasar60: e.hasar60 })) })],
+    }, (a) => ({ ekipmanlar: s().envanter(OKUYUCU).ekipmanlar.filter((e) => !a.tur || e.tur === a.tur).map((e) => ({ kod: e.kod, tur: e.turAd, durum: e.gorunenAd, not: e.durumNotu, kimde: e.kimde?.ad ?? null, kayipSuphesi: e.kimde?.kayip ?? false, kontrol: e.kontrol.durum, hasar60: e.hasar60 })) })],
     ['ekipman_gecmisi', 'Tek ekipmanın son 40 hareketi (kim aldı, ne zaman, nasıl iade etti), olayları (hasar, kullanım dışı, geri açıldı, kayıp, bulundu) ve son 30 gün kullanım oranı.', { kod: KOD },
       (a) => { const d = s().ekipmanDetay(OKUYUCU, a.kod); return { ...d, hareketler: d.hareketler.map(({ fotolar, ...h }) => ({ ...h, foto: fotolar.length })) }; }],
     ['hasar_sicili', 'Son 60 günde hasarlı ya da eksik parçayla dönen ekipman, hasar sayısı ve oranı (ekipman bazında; kişi bazında değil).', {}, () => s().hasarSicili(OKUYUCU)],

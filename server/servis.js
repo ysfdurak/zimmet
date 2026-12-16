@@ -7,7 +7,7 @@
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
 import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul } from '../src/cekirdek/katalog.js';
-import { EKIPMAN_DURUMLARI, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, sayimKarsilastir, teslimKapilari } from '../src/cekirdek/kurallar.js';
+import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, gorunenDurum, gunFark, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, sayimKarsilastir, tarihYaz, teslimKapilari } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 
 export { KuralHatasi };
@@ -39,13 +39,18 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
   const fotolar = (sahipTur, sahipId) => store.all('SELECT id, sahne, dosya, tarih FROM fotograf WHERE sahip_tur = ? AND sahip_id = ? ORDER BY tarih', sahipTur, sahipId)
     .map((f) => ({ id: f.id, tarih: f.tarih, sahne: f.sahne, url: f.sahne ? `sahne/${f.sahne}.svg` : f.dosya ? `api/fotograf/${f.id}` : null, silindi: !f.sahne && !f.dosya }));
 
+  const kontrolu = (e) => kontrolDurumu(e.son_kontrol, turBul(e.tur).periyotAy, simdi(), AYARLAR, e.son_uygunsuz);
+
   /** Ekipmanın kioskta görünen hali. tam: kimin elinde olduğu adıyla (amir, yönetici ve demo). */
   function ekipmanKarti(e, tam) {
     const tur = turBul(e.tur);
     const z = acikZimmet(e.kod);
+    const kontrol = kontrolu(e);
+    const gorunen = gorunenDurum({ durum: e.durum, kontrol, kimde: z && { kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()), onceki: z.alis < vardiyaOf(simdi()).bas } });
     return {
       kod: e.kod, ad: e.ad, tur: e.tur, turAd: tur.ad, bolge: e.bolge, durum: e.durum, durumAd: EKIPMAN_DURUMLARI[e.durum], durumNotu: e.durum_notu,
-      kontrol: kontrolDurumu(e.son_kontrol, tur.periyotAy, simdi()), sonKontrol: e.son_kontrol, sonRapor: raporOku(e.son_rapor),
+      gorunen, gorunenAd: GORUNEN_DURUMLAR[gorunen],
+      kontrol, sonKontrol: e.son_uygunsuz ?? e.son_kontrol, sonRapor: e.son_uygunsuz ? { uygunsuz: true, no: e.uygunsuz_rapor } : raporOku(e.son_rapor),
       belge: tur.belge ? { kod: tur.belge, ad: belgeTuruBul(tur.belge).ad } : null, liste: tur.liste, kalici: tur.kalici,
       kimde: z ? { zimmet: z.id, kisi: tam ? z.kisi : undefined, ad: tam ? kisiAdi(z.kisi) : undefined, alis: z.alis, kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()) } : null,
     };
@@ -57,6 +62,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     if (!var_) store.run('INSERT INTO engel (tarih, ekipman, kisi, kapi, neden) VALUES (?, ?, ?, ?, ?)', an, ekipman, kisi, kapi, neden);
   }
 
+  /** Zimmet nasıl kapandı: iade (sağlam, hasarlı, eksik) ya da kayıp kararı. Kayıp bir iade değildir. */
+  const kapanisAd = (d) => (d === 'kayip' ? __('Kayıp') : IADE_DURUMLARI[d] || null);
   const acikEgitimSartlari = (kisi) => store.all('SELECT id, sebep, baslangic FROM egitim_sarti WHERE kisi = ? AND egitim IS NULL ORDER BY baslangic', kisi);
   const raporOku = (j) => {
     if (!j) return null;
@@ -136,7 +143,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const z = acikZimmet(e.kod);
       if (!z) throw new KuralHatasi(__('{0} kimsenin üzerinde görünmüyor; zaten iade edilmiş.', [e.kod]), { durum: 409, kod: 'acik_yok' });
       const adina = z.kisi !== kisi.kod;
-      if (adina && !ROLLER[oturumRol]?.yetki.includes('adina_iade')) throw new KuralHatasi(__('{0} senin üzerinde değil.', [e.kod]), { durum: 403, kod: 'baskasinda' });
+      if (adina && !ROLLER[oturumRol]?.yetki.includes('adina_iade')) throw new KuralHatasi(ROLLER[kisi.rol]?.yetki.includes('adina_iade') ? __('{0} senin üzerinde değil. Başkası adına iadeyi Vardiya ekranından alırsın.', [e.kod]) : __('{0} senin üzerinde değil.', [e.kod]), { durum: 403, kod: 'baskasinda' });
       if (z.kalici && !ROLLER[oturumRol]?.yetki.includes('kalici')) throw new KuralHatasi(__('Kalıcı zimmetin iadesini depo yöneticisi tutanakla alır.'), { durum: 403, kod: 'kalici' });
       const durum = String(g.durum || 'saglam');
       const not = metin(g.not, 400);
@@ -159,7 +166,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
           }
         }
         store.denetim(kisi.kod, adina ? 'adina_iade' : 'iade', e.kod, { zimmet: z.id, durum, sahibi: adina ? z.kisi : undefined }, an);
-        return { tamam: true, zimmet: z.id, ekipman: e.kod, durum, durumAd: IADE_DURUMLARI[durum], kullanimDisi: !!sonuc.olay, sure: an - z.alis };
+        return { tamam: true, zimmet: z.id, ekipman: e.kod, durum, durumAd: IADE_DURUMLARI[durum], kullanimDisi: !!sonuc.olay, sure: an - z.alis, sahibi: adina ? kisiAdi(z.kisi) : null };
       });
     },
 
@@ -172,7 +179,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
         const s = sonBelge(kisi.kod, b.kod);
         return { tur: b.kod, ad: b.ad, bitis: s?.bitis ?? null, ...belgeDurumu(s, an) };
       });
-      const son = store.all('SELECT z.id, z.ekipman, z.alis, z.iade, z.iade_durumu FROM zimmet z WHERE z.kisi = ? AND z.iade IS NOT NULL ORDER BY z.alis DESC LIMIT 10', kisi.kod);
+      const son = store.all('SELECT z.id, z.ekipman, z.alis, z.iade, z.iade_durumu FROM zimmet z WHERE z.kisi = ? AND z.iade IS NOT NULL ORDER BY z.alis DESC LIMIT 10', kisi.kod)
+        .map((z) => ({ ...z, durumAd: kapanisAd(z.iade_durumu) }));
       return { kisi: { kod: kisi.kod, ad: kisi.ad, sicil: kisi.sicil, vardiya: kisi.vardiya }, acik, belgeler, son, vardiya: vardiyaOf(an) };
     },
 
@@ -185,7 +193,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const engeller = store.all('SELECT g.*, k.ad FROM engel g JOIN kisi k ON k.kod = g.kisi WHERE g.tarih > ? ORDER BY g.tarih DESC', an - GUN);
       const kullanimDisi = store.all("SELECT * FROM ekipman WHERE durum != 'uygun' ORDER BY kod").map((e) => {
         const o = store.get("SELECT tarih, tur, not_metni, kim FROM olay WHERE ekipman = ? AND tur IN ('kullanim_disi', 'kayip', 'hasar', 'eksik') ORDER BY tarih DESC LIMIT 1", e.kod);
-        return { kod: e.kod, ad: e.ad, durum: e.durum, durumAd: EKIPMAN_DURUMLARI[e.durum], not: e.durum_notu, tarih: o?.tarih ?? null, kim: o ? kisiAdi(o.kim) : null };
+        const sayimda = e.durum === 'kayip' ? store.get("SELECT tarih FROM olay WHERE ekipman = ? AND tur = 'sayim_kayip' AND tarih >= ? ORDER BY tarih DESC LIMIT 1", e.kod, o?.tarih ?? 0) : null;
+        return { kod: e.kod, ad: e.ad, durum: e.durum, durumAd: EKIPMAN_DURUMLARI[e.durum], sayimda: sayimda?.tarih ?? null, not: e.durum_notu, tarih: o?.tarih ?? null, kim: o ? kisiAdi(o.kim) : null };
       });
       const belgeUyari = [];
       for (const k of store.all("SELECT kod, ad, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY ad")) {
@@ -197,11 +206,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
           if (d.durum === 'doldu' || d.durum === 'yaklasiyor') belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: s.bitis, ...d });
         }
       }
-      const kontrolUyari = store.all('SELECT * FROM ekipman ORDER BY kod').map((e) => ({ kod: e.kod, ad: e.ad, ...kontrolDurumu(e.son_kontrol, turBul(e.tur).periyotAy, an) }))
-        .filter((k) => ['gecti', 'yok', 'yaklasiyor'].includes(k.durum));
+      const kontrolUyari = store.all('SELECT * FROM ekipman ORDER BY kod').map((e) => ({ kod: e.kod, ad: e.ad, ...kontrolu(e) }))
+        .filter((k) => ['gecti', 'yok', 'uygunsuz', 'yaklasiyor'].includes(k.durum));
       const say = (g) => acik.filter((z) => z.grup === g).length;
       return { vardiya: v, acik, engeller, kullanimDisi, belgeUyari: belgeUyari.sort((a, b) => a.kalanGun - b.kalanGun), kontrolUyari,
-        ozet: { bu: say('bu'), onceki: say('onceki'), kayip: say('kayip'), engel: engeller.length, kullanimDisi: kullanimDisi.length } };
+        ozet: { bu: say('bu'), onceki: say('onceki'), kayip: say('kayip'), engel: engeller.length, kullanimDisi: kullanimDisi.filter((e) => e.durum !== 'kayip').length, kayipEkipman: kullanimDisi.filter((e) => e.durum === 'kayip').length } };
     },
 
     /** Sayım listesi: bölge bölge, orada durması gereken vardiyalık ekipman ve şu an kimde olduğu; son sayım. */
@@ -210,7 +219,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const an = simdi();
       const acik = new Map(store.all('SELECT z.ekipman, z.alis, k.ad FROM zimmet z JOIN kisi k ON k.kod = z.kisi WHERE z.iade IS NULL').map((z) => [z.ekipman, z]));
       const bolgeler = new Map();
-      for (const e of store.all("SELECT * FROM ekipman WHERE durum != 'kayip' ORDER BY kod")) {
+      for (const e of store.all('SELECT * FROM ekipman ORDER BY kod')) {
         if (turBul(e.tur).kalici || !e.bolge) continue;
         if (!bolgeler.has(e.bolge)) {
           const son = store.get('SELECT * FROM sayim WHERE bolge = ? ORDER BY tarih DESC LIMIT 1', e.bolge);
@@ -229,14 +238,14 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       yetki(oturum, 'sayim');
       const an = simdi();
       const bolge = String(g.bolge || '');
-      const bolgedeki = store.all("SELECT kod, tur, durum FROM ekipman WHERE bolge = ? AND durum != 'kayip' ORDER BY kod", bolge).filter((e) => !turBul(e.tur).kalici);
+      const bolgedeki = store.all('SELECT kod, tur, durum FROM ekipman WHERE bolge = ? ORDER BY kod', bolge).filter((e) => !turBul(e.tur).kalici);
       if (!bolgedeki.length) throw new KuralHatasi(__('Sayılacak bölge bulunamadı.'), { durum: 404, kod: 'yok' });
       if (!Array.isArray(g.bulunan) || g.bulunan.length > 200) throw new KuralHatasi(__('Bulunan ekipman listesi gerekli.'));
       const gecerli = new Set(bolgedeki.map((e) => e.kod));
       const bulunan = new Set(g.bulunan.map(String).filter((k) => gecerli.has(k)));
       const acik = new Set(store.all('SELECT ekipman FROM zimmet WHERE iade IS NULL').map((z) => z.ekipman));
       const sonuc = sayimKarsilastir({ bolgedeki, acik, bulunan });
-      const sonKimde = (kod) => store.get('SELECT z.iade, k.ad FROM zimmet z JOIN kisi k ON k.kod = z.kisi WHERE z.ekipman = ? AND z.iade IS NOT NULL ORDER BY z.iade DESC LIMIT 1', kod);
+      const sonKimde = (kod) => store.get("SELECT z.iade, k.ad FROM zimmet z JOIN kisi k ON k.kod = z.kisi WHERE z.ekipman = ? AND z.iade IS NOT NULL AND z.iade_durumu IS NOT 'kayip' ORDER BY z.iade DESC LIMIT 1", kod);
       const kimde = (kod) => store.get('SELECT z.id, z.alis, k.ad FROM zimmet z JOIN kisi k ON k.kod = z.kisi WHERE z.ekipman = ? AND z.iade IS NULL', kod);
       const eksik = sonuc.eksik.map((kod) => { const s = sonKimde(kod); return { kod, sonIade: s?.iade ?? null, sonKimde: s?.ad ?? null }; });
       const fazla = sonuc.fazla.map((kod) => { const z = kimde(kod); return { kod, zimmet: z.id, kimde: z.ad, alis: z.alis }; });
@@ -248,8 +257,10 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
           __('{0}: {1} sayımında yoktu{2}.', [id, bolge, x.sonKimde ? (' ' + __('(son iade: {0})', [x.sonKimde])) : '']), oturum.kisi);
         for (const x of fazla) store.run("INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, 'sayim_fazla', ?, ?, ?)", an, x.kod,
           __('{0}: {1} sayımında yerindeydi ama {2} üzerinde görünüyor; iade alınmamış.', [id, bolge, x.kimde]), oturum.kisi, x.zimmet);
-        store.denetim(oturum.kisi, 'sayim', id, { bolge, beklenen: sonuc.beklenen, eksik: sonuc.eksik, fazla: sonuc.fazla }, an);
-        return { id, bolge, beklenen: sonuc.beklenen, bulunan: sonuc.bulunan, eksik, fazla, tamam: sonuc.tamam };
+        for (const kod of sonuc.kayipBulunan) store.run("INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, 'sayim_kayip', ?, ?)", an, kod,
+          __('{0}: kayıp işaretliydi, {1} sayımında yerinde bulundu.', [id, bolge]), oturum.kisi);
+        store.denetim(oturum.kisi, 'sayim', id, { bolge, beklenen: sonuc.beklenen, eksik: sonuc.eksik, fazla: sonuc.fazla, ...(sonuc.kayipBulunan.length ? { kayipBulunan: sonuc.kayipBulunan } : {}) }, an);
+        return { id, bolge, beklenen: sonuc.beklenen, bulunan: sonuc.bulunan, eksik, fazla, kayipBulunan: sonuc.kayipBulunan, tamam: sonuc.tamam };
       });
     },
 
@@ -265,7 +276,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       yetki(oturum, 'oku');
       const e = ekipmanAl(kod), an = simdi();
       const hareketler = store.all('SELECT z.*, k.ad FROM zimmet z JOIN kisi k ON k.kod = z.kisi WHERE z.ekipman = ? ORDER BY z.alis DESC LIMIT 40', e.kod)
-        .map((z) => ({ id: z.id, kisi: z.kisi, ad: z.ad, alis: z.alis, iade: z.iade, durum: z.iade_durumu, durumAd: z.iade_durumu === 'kayip' ? __('Kayıp') : IADE_DURUMLARI[z.iade_durumu] || null, not: z.iade_notu, iadeEden: z.iade_eden && z.iade_eden !== z.kisi ? kisiAdi(z.iade_eden) : null, kalici: !!z.kalici, tutanak: z.tutanak, fotolar: fotolar('zimmet', z.id) }));
+        .map((z) => ({ id: z.id, kisi: z.kisi, ad: z.ad, alis: z.alis, iade: z.iade, durum: z.iade_durumu, durumAd: kapanisAd(z.iade_durumu), not: z.iade_notu, teslimNotu: z.teslim_notu, iadeEden: z.iade_eden && z.iade_eden !== z.kisi ? kisiAdi(z.iade_eden) : null, kalici: !!z.kalici, tutanak: z.tutanak, fotolar: fotolar('zimmet', z.id) }));
       const olaylar = store.all('SELECT tarih, tur, not_metni AS not_, kim, zimmet FROM olay WHERE ekipman = ? ORDER BY tarih DESC', e.kod).map((o) => ({ ...o, not: o.not_, not_: undefined, kimAd: kisiAdi(o.kim) }));
       const son30 = store.all('SELECT alis, iade FROM zimmet WHERE ekipman = ? AND kalici = 0 AND (iade IS NULL OR iade > ?)', e.kod, an - 30 * GUN);
       const saat = son30.reduce((t, z) => t + (Math.min(z.iade ?? an, an) - Math.max(z.alis, an - 30 * GUN)), 0) / SAAT;
@@ -276,13 +287,15 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     hasarSicili(oturum) {
       yetki(oturum, 'oku');
       const an = simdi(), bas = an - 60 * GUN;
-      const satirlar = store.all(`SELECT e.kod, e.ad, e.tur, e.durum,
+      const satirlar = store.all(`SELECT e.*,
           (SELECT count(*) FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik') AND o.tarih > ?) AS hasar,
           (SELECT count(*) FROM zimmet z WHERE z.ekipman = e.kod AND z.alis > ?) AS teslim,
           (SELECT not_metni FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik') ORDER BY o.tarih DESC LIMIT 1) AS sonNot,
-          (SELECT max(tarih) FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik')) AS sonTarih
+          (SELECT max(tarih) FROM olay o WHERE o.ekipman = e.kod AND o.tur IN ('hasar', 'eksik')) AS sonTarih,
+          (SELECT max(tarih) FROM olay o WHERE o.ekipman = e.kod AND o.tur = 'geri_acildi') AS acilis
         FROM ekipman e`, bas, bas).filter((r) => r.hasar > 0).sort((a, b) => b.hasar - a.hasar || b.sonTarih - a.sonTarih)
-        .map((r) => ({ ...r, turAd: turBul(r.tur).ad, durumAd: EKIPMAN_DURUMLARI[r.durum], oran: r.teslim ? Math.round((r.hasar / r.teslim) * 1000) / 10 : null }));
+        .map((r) => ({ kod: r.kod, ad: r.ad, tur: r.tur, durum: r.durum, hasar: r.hasar, teslim: r.teslim, sonNot: r.sonNot, sonTarih: r.sonTarih, onarim: r.acilis > r.sonTarih ? r.acilis : null,
+          turAd: turBul(r.tur).ad, ...(({ gorunen, gorunenAd }) => ({ gorunen, durumAd: gorunenAd }))(ekipmanKarti(r, false)), oran: r.teslim ? Math.round((r.hasar / r.teslim) * 1000) / 10 : null }));
       const turler = TURLER.map((t) => ({ tur: t.kod, ad: t.ad, hasar: satirlar.filter((r) => r.tur === t.kod).reduce((s, r) => s + r.hasar, 0) })).filter((t) => t.hasar);
       return { gun: 60, satirlar, turler };
     },
@@ -290,10 +303,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     /** Dışa aktarma (Excel'de açılan CSV): envanter ve hasar sicili. Okuma yetkisi gerekir. */
     disaEnvanter(oturum) {
       const gun = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 10) : '');
-      const KONTROL = { gerekmez: __('Gerekmez'), yok: __('Kayıt yok'), gecti: __('Süresi geçti'), yaklasiyor: __('Yaklaşıyor'), zamaninda: __('Zamanında') };
+      const gunSaat = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '');
+      const KONTROL = { gerekmez: __('Gerekmez'), uygunsuz: __('Uygunsuz'), yok: __('Kayıt yok'), gecti: __('Süresi geçti'), yaklasiyor: __('Yaklaşıyor'), zamaninda: __('Zamanında') };
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Bölge'), __('Durum'), __('Durum notu'), __('Kimde'), __('Alış'), __('Kalıcı zimmet'), __('Periyodik kontrol'), __('Son kontrol'), __('Sonraki kontrol'), __('Son 60 gün hasar/eksik')],
-        satirlar: this.envanter(oturum).ekipmanlar.map((e) => [e.kod, e.ad, e.turAd, e.bolge, e.durumAd, e.durumNotu, e.kimde?.ad ?? '', gun(e.kimde?.alis), e.kimde?.kalici ?? false,
+        satirlar: this.envanter(oturum).ekipmanlar.map((e) => [e.kod, e.ad, e.turAd, e.bolge, e.gorunenAd, e.durumNotu, e.kimde?.ad ?? '', gunSaat(e.kimde?.alis), e.kimde?.kalici ?? false,
           KONTROL[e.kontrol.durum] ?? e.kontrol.durum, gun(e.sonKontrol), gun(e.kontrol.sonraki), e.hasar60]),
       };
     },
@@ -315,7 +329,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       if (not.length < 5) throw new KuralHatasi(__('Kısa bir gerekçe yaz (ör. "Ekran değişti, servis kontrol etti").'));
       if (yeni === 'kullanim_disi' && acikZimmet(e.kod)) throw new KuralHatasi(__('{0} şu an birinin üzerinde; önce iade alın.', [e.kod]), { durum: 409 });
       if (yeni === 'uygun') {
-        const kd = kontrolDurumu(e.son_kontrol, turBul(e.tur).periyotAy, an);
+        const kd = kontrolu(e);
+        if (kd.durum === 'uygunsuz') throw new KuralHatasi(__('{0}: son periyodik kontrol uygunsuz ({1}). Onarımdan sonra yeni bir uygun kontrol gir, sonra geri aç.', [e.kod, tarihYaz(kd.tarih)]), { durum: 409, kod: 'kontrol' });
         if (kd.durum === 'gecti' || kd.durum === 'yok') throw new KuralHatasi(__('{0}: periyodik kontrolün süresi dolmuş; önce kontrol kaydını gir.', [e.kod]), { durum: 409, kod: 'kontrol' });
       }
       if (yeni === 'uygun' && e.tur === 'kemer' && e.durum === 'kullanim_disi' && g.yetkiliMuayene !== true) {
@@ -337,20 +352,30 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const e = ekipmanAl(kod), tur = turBul(e.tur), an = simdi();
       if (!tur.periyotAy) throw new KuralHatasi(__('{0} için periyodik kontrol tutulmuyor.', [tur.ad]));
       const t = Date.parse(`${String(g.tarih || '')}T12:00:00+03:00`);
-      if (!Number.isFinite(t) || t > an + GUN || t < an - 365 * GUN) throw new KuralHatasi(__('Kontrol tarihi bugünden ileri ya da bir yıldan eski olamaz.'));
+      if (!Number.isFinite(t) || gunFark(t, an) > 0 || gunFark(t, an) < -365) throw new KuralHatasi(__('Kontrol tarihi bugünden ileri ya da bir yıldan eski olamaz.'));
       const uygun = g.uygun === true, not = metin(g.not, 300);
       if (!uygun && not.length < 5) throw new KuralHatasi(__('Uygunsuzluğu kısaca yaz.'));
       // Uygun sonuç geçerli bir rapora dayanmalı (İSG-KATİP sözleşmesi, imza türü). Uygunsuz sonuç her durumda kullanım dışına alır.
       const rapor = uygun ? kontrolRaporu(g) : null;
+      const raporNo = rapor ? rapor.no : metin(g.raporNo, 40).replace(/[\u0000-\u001f\u007f]/g, ' ') || null;
+      // Ekipmanın durumunu en yeni TARİHLİ kontrol belirler, en son girilen değil: eski bir kâğıdı sonradan girmek geçerli
+      // kontrolü ezmez, yalnız geçmişe yazılır. Aynı güne iki kayıt girilirse sonra girilen sayılır (onarım sonrası yeniden kontrol).
+      const enYeni = Math.max(e.son_kontrol ?? 0, e.son_uygunsuz ?? 0);
+      const yeniMi = gunFark(t, enYeni) >= 0;
+      const gecmis = yeniMi ? '' : ' ' + __('Daha yeni kontrol ({0}) geçerli kaldı.', [tarihYaz(enYeni)]);
       return store.islem(() => {
-        if (uygun) store.run('UPDATE ekipman SET son_kontrol = ?, son_rapor = ? WHERE kod = ?', t, JSON.stringify(rapor), e.kod);
-        else {
+        if (uygun && yeniMi) store.run('UPDATE ekipman SET son_kontrol = ?, son_rapor = ?, son_uygunsuz = NULL, uygunsuz_rapor = NULL WHERE kod = ?', t, JSON.stringify(rapor), e.kod);
+        else if (yeniMi) {
           if (acikZimmet(e.kod)) throw new KuralHatasi(__('{0} şu an birinin üzerinde; önce iade alın.', [e.kod]), { durum: 409 });
+          store.run('UPDATE ekipman SET son_uygunsuz = ?, uygunsuz_rapor = ? WHERE kod = ?', t, raporNo, e.kod);
           store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", __('Periyodik kontrol uygunsuz: {0}', [not]), e.kod);
         }
-        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun ? 'kontrol' : 'kullanim_disi', uygun ? __('Periyodik kontrol uygun ({0}{1}, {2}). {3}', [g.tarih, rapor.no ? __(', rapor {0}', [rapor.no]) : '', IMZA_TURLERI[rapor.imza].toLocaleLowerCase('tr'), not]).trim() : __('Periyodik kontrol uygunsuz: {0}', [not]), oturum.kisi);
-        store.denetim(oturum.kisi, 'kontrol_girildi', e.kod, { tarih: g.tarih, uygun, ...(rapor ? { rapor: rapor.no, imza: rapor.imza, katip: true } : {}) }, an);
-        return api.ekipman(e.kod, true);
+        const raporYazi = raporNo ? __(', rapor {0}', [raporNo]) : '';
+        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun || !yeniMi ? 'kontrol' : 'kullanim_disi',
+          (uygun ? __('Periyodik kontrol uygun ({0}{1}, {2}). {3}', [tarihYaz(t), raporYazi, IMZA_TURLERI[rapor.imza].toLocaleLowerCase('tr'), not]).trim()
+            : __('Periyodik kontrol uygunsuz: {0}', [`${not} (${tarihYaz(t)}${raporYazi})`])) + gecmis, oturum.kisi);
+        store.denetim(oturum.kisi, 'kontrol_girildi', e.kod, { tarih: g.tarih, uygun, ...(raporNo ? { rapor: raporNo } : {}), ...(rapor ? { imza: rapor.imza, katip: true } : {}) }, an);
+        return { ...api.ekipman(e.kod, true), yalnizGecmis: !yeniMi };
       });
     },
 
@@ -363,7 +388,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       if (z.kalici) throw new KuralHatasi(__('Kalıcı zimmet kayıp şüphesine düşmez.'), { durum: 409 });
       const karar = String(g.karar || ''), not = metin(g.not, 300), an = simdi();
       if (karar === 'bulundu') {
-        const r = api.iade(oturum.kisi, oturum.rol, { ekipman: z.ekipman, durum: g.durum || 'saglam', not: g.not, fotolar: g.fotolar });
+        if (!g.durum) throw new KuralHatasi(__('İade durumu sağlam, hasarlı ya da eksik parça olmalı.')); // sormadan "sağlam" yazılmaz
+        const r = api.iade(oturum.kisi, oturum.rol, { ekipman: z.ekipman, durum: g.durum, not: g.not, fotolar: g.fotolar });
         store.islem(() => store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim, zimmet) VALUES (?, ?, ?, ?, ?, ?)', an, z.ekipman, 'bulundu', not || __('Amir iade aldı.'), oturum.kisi, z.id));
         return r;
       }
@@ -415,7 +441,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       if (s.egitim != null) throw new KuralHatasi(__('Bu şart zaten kapanmış.'), { durum: 409 });
       const an = simdi();
       const t = Date.parse(`${String(g.tarih || '')}T12:00:00+03:00`);
-      if (!Number.isFinite(t) || t > an + GUN || t < s.baslangic - 30 * GUN) throw new KuralHatasi(__('Eğitim tarihi bugünden ileri ya da işe dönüşten çok önce olamaz.'));
+      if (!Number.isFinite(t) || gunFark(t, an) > 0 || t < s.baslangic - 30 * GUN) throw new KuralHatasi(__('Eğitim tarihi bugünden ileri ya da işe dönüşten çok önce olamaz.'));
       return store.islem(() => {
         store.run('UPDATE egitim_sarti SET egitim = ?, kapatan = ? WHERE id = ?', t, oturum.kisi, s.id);
         store.denetim(oturum.kisi, 'egitim_verildi', s.kisi, { sebep: s.sebep, tarih: g.tarih }, an);
@@ -427,7 +453,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const kisi = kisiAl(g.kisi), tur = belgeTuruBul(String(g.tur || '')), an = simdi();
       if (!tur) throw new KuralHatasi(__('Belge türü geçersiz.'));
       const bitis = Date.parse(`${String(g.bitis || '')}T23:59:00+03:00`);
-      if (!Number.isFinite(bitis) || bitis <= an) throw new KuralHatasi(__('Bitiş tarihi bugünden sonra olmalı.'));
+      if (!Number.isFinite(bitis) || bitis <= an) throw new KuralHatasi(__('Bitiş tarihi geçmişte olamaz.'));
       if (bitis > an + 10 * 365 * GUN) throw new KuralHatasi(__('Bitiş tarihi 10 yıldan uzun olamaz.'));
       const no = metin(g.belgeNo, 40) || null;
       return store.islem(() => {
@@ -456,7 +482,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
         store.meta('tutanak_sayac', sayac);
         const tutanak = `ZT-${new Date(an + 3 * SAAT).getUTCFullYear()}-${String(sayac).padStart(3, '0')}`;
         const id = store.sonrakiId('zimmet', 'Z-', 5);
-        store.run('INSERT INTO zimmet (id, ekipman, kisi, alis, kalici, tutanak, veren, iade_notu) VALUES (?, ?, ?, ?, 1, ?, ?, ?)', id, e.kod, kisi.kod, an, tutanak, oturum.kisi, not);
+        store.run('INSERT INTO zimmet (id, ekipman, kisi, alis, kalici, tutanak, veren, teslim_notu) VALUES (?, ?, ?, ?, 1, ?, ?, ?)', id, e.kod, kisi.kod, an, tutanak, oturum.kisi, not);
         store.denetim(oturum.kisi, 'kalici_zimmet', e.kod, { zimmet: id, kisi: kisi.kod, tutanak }, an);
         return { tamam: true, id, tutanak };
       });
@@ -468,7 +494,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const z = store.get('SELECT * FROM zimmet WHERE id = ? AND kalici = 1', zid);
       if (!z) throw new KuralHatasi(__('Tutanak bulunamadı.'), { durum: 404 });
       const e = store.get('SELECT * FROM ekipman WHERE kod = ?', z.ekipman), k = store.get('SELECT kod, ad, sicil, rol FROM kisi WHERE kod = ?', z.kisi);
-      return { id: z.id, tutanak: z.tutanak, ekipman: { kod: e.kod, ad: e.ad, tur: turBul(e.tur).ad }, kisi: { ...k, rolAd: ROLLER[k.rol]?.ad }, alis: z.alis, iade: z.iade, iadeDurumu: z.iade_durumu, veren: z.veren ? kisiAdi(z.veren) : null, iadeAlan: z.iade_eden ? kisiAdi(z.iade_eden) : null, not: z.iade_notu };
+      return { id: z.id, tutanak: z.tutanak, ekipman: { kod: e.kod, ad: e.ad, tur: turBul(e.tur).ad }, kisi: { ...k, rolAd: ROLLER[k.rol]?.ad }, alis: z.alis, iade: z.iade, iadeDurumu: z.iade_durumu, veren: z.veren ? kisiAdi(z.veren) : null, iadeAlan: z.iade_eden ? kisiAdi(z.iade_eden) : null, teslimNotu: z.teslim_notu, iadeNotu: z.iade_notu };
     },
 
     /** Depo yöneticisinin panosu: son 30 gün ve haftalık eğilim. Kişi sıralaması yok. */
@@ -479,14 +505,14 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const engelKapi = Object.fromEntries([1, 2, 3, 4].map((k) => [k, store.get('SELECT count(*) n FROM engel WHERE kapi = ? AND tarih > ?', k, bas).n]));
       const hasar = store.get("SELECT count(*) n FROM olay WHERE tur IN ('hasar', 'eksik') AND tarih > ?", bas).n;
       const kayip = store.get("SELECT count(*) n FROM olay WHERE tur = 'kayip' AND tarih > ?", bas).n;
-      const gecIade = store.all('SELECT alis, iade FROM zimmet WHERE kalici = 0 AND alis > ? AND iade IS NOT NULL', bas).filter((z) => z.iade - z.alis > AYARLAR.kayipSaat * SAAT).length;
+      const gecIade = store.all("SELECT alis, iade FROM zimmet WHERE kalici = 0 AND alis > ? AND iade IS NOT NULL AND iade_durumu IS NOT 'kayip'", bas).filter((z) => z.iade - z.alis > AYARLAR.kayipSaat * SAAT).length;
       // Kullanım oranı: türün ekipman-saatinin ne kadarında biri üzerindeydi (kullanım dışı ekipman da paydadadır).
       const kullanim = TURLER.filter((t) => !t.kalici).map((t) => {
         const adet = EKIPMANLAR.filter((e) => e.tur === t.kod).length;
         const zz = store.all('SELECT z.alis, z.iade FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE e.tur = ? AND z.kalici = 0 AND (z.iade IS NULL OR z.iade > ?)', t.kod, bas);
         const saat = zz.reduce((s, z) => s + (Math.min(z.iade ?? an, an) - Math.max(z.alis, bas)), 0) / SAAT;
-        const kd = store.get("SELECT count(*) n FROM ekipman WHERE tur = ? AND durum != 'uygun'", t.kod).n;
-        return { tur: t.kod, ad: t.ad, adet, kullanimDisi: kd, oran: Math.round((saat / (adet * 30 * 24)) * 100) };
+        const say = (d) => store.get('SELECT count(*) n FROM ekipman WHERE tur = ? AND durum = ?', t.kod, d).n;
+        return { tur: t.kod, ad: t.ad, adet, kullanimDisi: say('kullanim_disi'), kayip: say('kayip'), oran: Math.round((saat / (adet * 30 * 24)) * 100) };
       });
       const hafta = [];
       for (let i = 7; i >= 0; i--) {
@@ -497,7 +523,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       }
       const v = api.vardiya({ rol: 'yonetici', kisi: oturum.kisi });
       return { teslim, engelKapi, engel: Object.values(engelKapi).reduce((a, b) => a + b, 0), hasar, kayip, gecIade, kullanim, hafta,
-        simdi: { acik: v.ozet.bu + v.ozet.onceki + v.ozet.kayip, kayip: v.ozet.kayip, kullanimDisi: v.ozet.kullanimDisi, belgeDoldu: v.belgeUyari.filter((b) => b.durum === 'doldu').length, belgeYaklasiyor: v.belgeUyari.filter((b) => b.durum === 'yaklasiyor').length, kontrolGecti: v.kontrolUyari.filter((k) => k.durum !== 'yaklasiyor').length } };
+        simdi: { acik: v.ozet.bu + v.ozet.onceki + v.ozet.kayip, bu: v.ozet.bu, kayip: v.ozet.kayip, kullanimDisi: v.ozet.kullanimDisi, kayipEkipman: v.ozet.kayipEkipman, belgeDoldu: v.belgeUyari.filter((b) => b.durum === 'doldu').length, belgeYaklasiyor: v.belgeUyari.filter((b) => b.durum === 'yaklasiyor').length, kontrolGecti: v.kontrolUyari.filter((k) => ['gecti', 'yok'].includes(k.durum)).length } };
     },
 
     denetimKaydi(oturum, q = {}) {
