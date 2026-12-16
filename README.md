@@ -14,8 +14,9 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 - **"Hayır" ekipmanı durdurur:** Kontrol listesinde "fren tutmuyor" diyen çalışan teslim almaz; ekipman kullanım dışına geçer, kimse alamaz, amirin listesine düşer.
 - **Durumuyla iade:** Sağlam, hasarlı ya da eksik parça. Hasarlı ve eksik iade ekipmanı kullanım dışına alır; onarımdan sonra amir gerekçeyle geri açar.
 - **Kuruma hazır (0.3.0):** Amir ve yönetici için kurum hesabıyla giriş (OIDC), envanter ve hasar sicilini Excel'e aktarma, ekipman kullanım dışına düşünce kurumun sistemine web kancası, yedek aracı. 500 kullanıcılık yük testiyle ölçüldü (docs/SUNUCU_KURULUMU.md → Kuruma hazır paket).
-- **Dolap sayımı (0.2.0):** Amir yerinde olanı işaretler; kimsede görünmeyip yerinde olmayan "aranacak", birinde görünüp dolapta duran "iade alınmamış" çıkar.
-- **Kayıp şüphesi:** İade edilmeden 12 saat geçen vardiyalık zimmet. Amir "bulundu, iade al" ya da "kayıp" der.
+- **Dolap sayımı (0.2.0):** Amir yerinde olanı işaretler; kimsede görünmeyip yerinde olmayan "aranacak", birinde görünüp dolapta duran "iade alınmamış" çıkar. Kayıp işaretli ekipman da listededir; dolapta bulunursa amire düşer.
+- **Kayıp şüphesi:** İade edilmeden 12 saat geçen vardiyalık zimmet. Amir "bulundu, iade al" (durumunu söyleyerek) ya da "kayıp" der; kayıp, iade sayılmaz.
+- **Periyodik kontrol:** Uygunsuz çıkan ekipmanı yalnız yeni bir uygun kontrol açar, onarım notu yetmez. Geçerli olan en yeni tarihli kontroldür; eski bir kâğıdı sonradan girmek onu ezmez.
 - **Vardiya ekranı:** Sahada ne var, önceki vardiyadan ne kaldı, kim neden alamadı, ne kullanım dışı, kimin belgesi doluyor, hangi kontrol geçti.
 - **Hasar sicili ve ekipman geçmişi:** Son 60 günde hangi ekipman kaç teslimde kaç kez hasarlı döndü; her ekipmanın hareketleri ve olayları.
 - **Kalıcı zimmet:** Tablet gibi kişiye verilen cihazlar yazdırılabilir tutanakla.
