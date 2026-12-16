@@ -137,3 +137,47 @@ test('eski veritabanı: uygunsuz kontrol ve teslim notu yeni sütunlara taşın�
   assert.deepEqual({ ...s.get("SELECT teslim_notu, iade_notu FROM zimmet WHERE ekipman = 'TB-01'") }, { teslim_notu: 'Kılıfıyla', iade_notu: null });
   s.close();
 });
+
+herSaatte('N9 kayıp ekipmana uygunsuz kontrol girilince kayıp kalır; bulununca kullanım dışına geçer', ({ servis, simdi }) => {
+  const z = servis.vardiya(AMIR).acik.find((x) => x.ekipman === 'TS-03');
+  servis.kayipKarar(AMIR, z.id, { karar: 'kayip', not: 'Rampa ve dolaplar arandı' });
+  const kod = bostaForklift(servis);
+  const e = hepsiEvet('forklift');
+  const alis = servis.teslimAl('K-O04', { ekipman: kod, cevaplar: e });
+  assert.equal(alis.tamam, true);
+  servis.kayipKarar(AMIR, alis.id, { karar: 'kayip', not: 'Sahada bulunamadı' });
+  const r = servis.kontrolKaydet(AMIR, kod, { tarih: gun(simdi), uygun: false, not: 'Zincir uzamış' });
+  assert.deepEqual([r.durum, r.kontrol.durum, r.durumNotu], ['kayip', 'uygunsuz', 'Sahada bulunamadı']);
+  assert.equal(servis.pano(YON).simdi.kayipEkipman, 2);
+  const b = servis.durumDegistir(AMIR, kod, { durum: 'uygun', not: 'Otoparkta bulundu' });
+  assert.equal(b.durum, 'kullanim_disi', 'bulunur ama uygun kontrol girilene kadar kapalı');
+  assert.equal(servis.teslimKontrolu('K-O01', kod).kapi, 1);
+});
+
+// N2: göç, uygunsuz kontrolün girildiği günü değil denetim kaydındaki kontrol tarihini alır
+for (const [ad, sonra, beklenen] of [['gerçek tarih', [], '2026-12-05'], ['sonradan eski tarihli uygun girilmiş', ['2026-12-01'], '2026-12-05'], ['sonradan yeni tarihli uygun girilmiş', ['2026-12-10'], null]]) {
+  test(`N2 göç: uygunsuz kontrolün tarihi denetim kaydından (${ad})`, async () => {
+    const { copyFileSync, mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = join(mkdtempSync(join(tmpdir(), 'zimmet-goc-')), 'a.db');
+    copyFileSync(new URL('./veri/surum-0.2.0.db', import.meta.url).pathname, db);
+    const eski = new DatabaseSync(db);
+    const an = Date.parse('2026-12-12T15:00:00+03:00');
+    const kayit = (t, uygun, tarih) => {
+      eski.prepare("INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, 'FL-02', ?, ?, 'K-AKOC')").run(t, uygun ? 'kontrol' : 'kullanim_disi', uygun ? `Periyodik kontrol uygun (${tarih})` : 'Periyodik kontrol uygunsuz: Zincir');
+      eski.prepare("INSERT INTO denetim (tarih, kim, eylem, nesne, ayrinti) VALUES (?, 'K-AKOC', 'kontrol_girildi', 'FL-02', ?)").run(t, JSON.stringify({ tarih, uygun }));
+    };
+    kayit(an, false, '2026-12-05');
+    sonra.forEach((t, i) => kayit(an + (i + 1) * 60_000, true, t));
+    eski.exec("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = 'Periyodik kontrol uygunsuz: Zincir' WHERE kod = 'FL-02'");
+    eski.close();
+    const s = openStore(db);
+    const x = s.get("SELECT son_uygunsuz x FROM ekipman WHERE kod = 'FL-02'").x;
+    assert.equal(x && gun(x), beklenen);
+    const servis = servisOlustur({ store: s, simdi: () => an + 3600e3, demo: true });
+    if (!sonra.length) assert.equal(servis.kontrolKaydet(AMIR, 'FL-02', { tarih: '2026-12-10', ...uygunRapor }).yalnizGecmis, false, 'onarım sonrası kontrol geçerli');
+    s.close();
+  });
+}

@@ -307,7 +307,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const KONTROL = { gerekmez: __('Gerekmez'), uygunsuz: __('Uygunsuz'), yok: __('Kayıt yok'), gecti: __('Süresi geçti'), yaklasiyor: __('Yaklaşıyor'), zamaninda: __('Zamanında') };
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Bölge'), __('Durum'), __('Durum notu'), __('Kimde'), __('Alış'), __('Kalıcı zimmet'), __('Periyodik kontrol'), __('Son kontrol'), __('Sonraki kontrol'), __('Son 60 gün hasar/eksik')],
-        satirlar: this.envanter(oturum).ekipmanlar.map((e) => [e.kod, e.ad, e.turAd, e.bolge, e.gorunenAd, e.durumNotu, e.kimde?.ad ?? '', gunSaat(e.kimde?.alis), e.kimde?.kalici ?? false,
+        satirlar: this.envanter(oturum).ekipmanlar.map((e) => [e.kod, __d(e.ad), __d(e.turAd), __d(e.bolge), __d(e.gorunenAd), __d(e.durumNotu), e.kimde?.ad ?? '', gunSaat(e.kimde?.alis), e.kimde?.kalici ? __('evet') : __('hayır'),
           KONTROL[e.kontrol.durum] ?? e.kontrol.durum, gun(e.sonKontrol), gun(e.kontrol.sonraki), e.hasar60]),
       };
     },
@@ -316,7 +316,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const h = this.hasarSicili(oturum);
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Durum'), __('Hasar/eksik (son {0} gün)', [h.gun]), __('Teslim sayısı'), __('Hasar oranı (%)'), __('Son hasar'), __('Son not')],
-        satirlar: h.satirlar.map((r) => [r.kod, r.ad, r.turAd, r.durumAd, r.hasar, r.teslim, r.oran, gun(r.sonTarih), r.sonNot]),
+        satirlar: h.satirlar.map((r) => [r.kod, __d(r.ad), __d(r.turAd), __d(r.durumAd), r.hasar, r.teslim, r.oran, gun(r.sonTarih), r.sonNot]),
       };
     },
 
@@ -330,6 +330,14 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       if (yeni === 'kullanim_disi' && acikZimmet(e.kod)) throw new KuralHatasi(__('{0} şu an birinin üzerinde; önce iade alın.', [e.kod]), { durum: 409 });
       if (yeni === 'uygun') {
         const kd = kontrolu(e);
+        if (kd.durum === 'uygunsuz' && e.durum === 'kayip') { // bulundu, ama yeni uygun kontrole kadar verilmez
+          return store.islem(() => {
+            store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", __('Bulundu; son periyodik kontrol uygunsuz.'), e.kod);
+            store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, 'bulundu', not, oturum.kisi);
+            store.denetim(oturum.kisi, 'durum_degisti', e.kod, { onceki: 'kayip', yeni: 'kullanim_disi', not }, an);
+            return api.ekipman(e.kod, true);
+          });
+        }
         if (kd.durum === 'uygunsuz') throw new KuralHatasi(__('{0}: son periyodik kontrol uygunsuz ({1}). Onarımdan sonra yeni bir uygun kontrol gir, sonra geri aç.', [e.kod, tarihYaz(kd.tarih)]), { durum: 409, kod: 'kontrol' });
         if (kd.durum === 'gecti' || kd.durum === 'yok') throw new KuralHatasi(__('{0}: periyodik kontrolün süresi dolmuş; önce kontrol kaydını gir.', [e.kod]), { durum: 409, kod: 'kontrol' });
       }
@@ -368,10 +376,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
         else if (yeniMi) {
           if (acikZimmet(e.kod)) throw new KuralHatasi(__('{0} şu an birinin üzerinde; önce iade alın.', [e.kod]), { durum: 409 });
           store.run('UPDATE ekipman SET son_uygunsuz = ?, uygunsuz_rapor = ? WHERE kod = ?', t, raporNo, e.kod);
-          store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", __('Periyodik kontrol uygunsuz: {0}', [not]), e.kod);
+          // Kayıp ekipman kayıp kalır (uygunsuz sonuç yanında durur); bulununca kullanım dışına geçer (durumDegistir)
+          if (e.durum !== 'kayip') store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", __('Periyodik kontrol uygunsuz: {0}', [not]), e.kod);
         }
         const raporYazi = raporNo ? __(', rapor {0}', [raporNo]) : '';
-        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun || !yeniMi ? 'kontrol' : 'kullanim_disi',
+        store.run('INSERT INTO olay (tarih, ekipman, tur, not_metni, kim) VALUES (?, ?, ?, ?, ?)', an, e.kod, uygun || !yeniMi || e.durum === 'kayip' ? 'kontrol' : 'kullanim_disi',
           (uygun ? __('Periyodik kontrol uygun ({0}{1}, {2}). {3}', [tarihYaz(t), raporYazi, IMZA_TURLERI[rapor.imza].toLocaleLowerCase('tr'), not]).trim()
             : __('Periyodik kontrol uygunsuz: {0}', [`${not} (${tarihYaz(t)}${raporYazi})`])) + gecmis, oturum.kisi);
         store.denetim(oturum.kisi, 'kontrol_girildi', e.kod, { tarih: g.tarih, uygun, ...(raporNo ? { rapor: raporNo } : {}), ...(rapor ? { imza: rapor.imza, katip: true } : {}) }, an);

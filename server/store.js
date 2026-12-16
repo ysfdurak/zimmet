@@ -63,12 +63,26 @@ function gocler(db) {
   if (!ekipman.has('son_rapor')) db.exec('ALTER TABLE ekipman ADD COLUMN son_rapor TEXT');
   if (!ekipman.has('son_uygunsuz')) {
     db.exec('ALTER TABLE ekipman ADD COLUMN son_uygunsuz INTEGER; ALTER TABLE ekipman ADD COLUMN uygunsuz_rapor TEXT;');
-    // Eski sürüm uygunsuz sonucu yalnız olay metnine yazıyordu: hâlâ kullanım dışı olan ve sonradan uygun kontrol girilmemiş
-    // ekipmanda kayıttan geri kurulur (girildiği günün Türkiye öğlesi; formdan gelen tarih gibi).
-    db.exec(`UPDATE ekipman SET son_uygunsuz = (SELECT (max(o.tarih) + 10800000) / 86400000 * 86400000 + 32400000 FROM olay o
-        WHERE o.ekipman = ekipman.kod AND o.tur = 'kullanim_disi' AND o.not_metni LIKE 'Periyodik kontrol uygunsuz:%'
-          AND NOT EXISTS (SELECT 1 FROM olay s WHERE s.ekipman = o.ekipman AND s.tur IN ('kontrol', 'geri_acildi') AND s.tarih > o.tarih))
-      WHERE durum = 'kullanim_disi'`);
+    // Eski sürüm uygunsuz sonucu yalnız olay metnine, kontrolün gerçek tarihini denetim kaydına yazıyordu: hâlâ kullanım
+    // dışı olan ekipmanda ikisinden geri kurulur. Olayın tarihi kaydın GİRİLDİĞİ gündür; denetim satırı yoksa (örnek veri) o
+    // kullanılır. Sonradan girilen, tarihi daha eski olmayan uygun kontrol uygunsuzluğu kapatır. Uygunsuz çıkıp eski sürümde
+    // onarım notuyla geri açılmış ekipman burada kapatılmaz (kullanıcı kararı bekliyor; docs/PROJE_REHBERI.md §9b).
+    const ogle = (t) => Math.floor((t + 10_800_000) / 86_400_000) * 86_400_000 + 32_400_000; // o günün Türkiye öğlesi, formdaki gibi
+    const kontrolGunu = (o) => {
+      const d = db.prepare("SELECT ayrinti FROM denetim WHERE nesne = ? AND eylem = 'kontrol_girildi' AND tarih = ?").get(o.ekipman, o.tarih);
+      let t = NaN;
+      try { t = Date.parse(`${JSON.parse(d.ayrinti).tarih}T12:00:00+03:00`); } catch { /* denetim satırı yok ya da okunmuyor */ }
+      return Number.isFinite(t) ? t : ogle(o.tarih);
+    };
+    for (const { kod } of db.prepare("SELECT kod FROM ekipman WHERE durum = 'kullanim_disi'").all()) {
+      let uygunsuz = null;
+      for (const o of db.prepare("SELECT ekipman, tarih, tur, not_metni FROM olay WHERE ekipman = ? AND tur IN ('kontrol', 'geri_acildi', 'kullanim_disi') ORDER BY tarih, id").all(kod)) {
+        if (o.tur === 'geri_acildi') uygunsuz = null;
+        else if (o.tur === 'kontrol') { if (uygunsuz && kontrolGunu(o) >= uygunsuz) uygunsuz = null; }
+        else if (String(o.not_metni).startsWith('Periyodik kontrol uygunsuz:')) uygunsuz = Math.max(uygunsuz ?? 0, kontrolGunu(o));
+      }
+      if (uygunsuz) db.prepare('UPDATE ekipman SET son_uygunsuz = ? WHERE kod = ?').run(uygunsuz, kod);
+    }
   }
   if (!sutunlar('zimmet').has('teslim_notu')) {
     db.exec('ALTER TABLE zimmet ADD COLUMN teslim_notu TEXT');
