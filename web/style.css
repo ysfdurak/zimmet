@@ -265,7 +265,7 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
 .liste.sayim label.satir { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; flex-wrap: wrap; }
 /* Dar ekranda rozet ("Kullanım dışı · sayılmaz", "Ad Soyad üzerinde") alt satıra iner, satırı yana taşırmaz.
    (Kullanıcı gibi deneyen ajan, Aralık 2026: 360 px + %125 yazıda Sayım 12-69 px, Üzerimdekiler 53-91 px taşıyordu.) */
-.liste.sayim .rozet { white-space: normal; }
+.liste.sayim .rozet, td .rozet { white-space: normal; }
 /* Belgeler tablosu: tarih rozetin altında, iki sütun; dar ekranda da sığar */
 .belge-satir td { vertical-align: top; }
 .belge-satir .bitis { display: block; margin-top: 2px; }
