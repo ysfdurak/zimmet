@@ -403,3 +403,26 @@ test('İngilizce CSV: durum, tür ve bölge de İngilizce (N7)', async (t) => {
     assert.ok(tr.slice(1).some((r) => r.includes('Boşta')), 'Türkçesi değişmez');
   }
 });
+
+test('kurum: aynı anda gönderilen PIN denemeleri de tek tek sayılır (kilit yarışla aşılamaz)', async (t) => {
+  // PIN özeti arka planda hesaplanır; 17 Aralık 2026'ya kadar eşzamanlı 99 yanlış tek deneme sayılıyor, 100. istekteki
+  // doğru PIN kabul ediliyordu. Doğru PIN en sonda: beş yanlıştan sonra sonucu söylenmemeli.
+  const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK });
+  t.after(s.kapat);
+  s.app.kurumStore.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, pin) VALUES ('K-20417', '20417', 'Ali Yılmaz', 'calisan', 1, ?)", s.app.parolaOzeti('482913'));
+  const pinler = [...Array.from({ length: 60 }, (_, i) => String(100000 + i)), '482913'];
+  const durumlar = (await Promise.all(pinler.map((pin) => s.istek('/api/benim', { govde: { k: KIOSK, sicil: '20417', pin } })))).map((r) => r.durum);
+  assert.equal(durumlar.filter((d) => d === 401).length, 5, 'yalnız 5 yanlış değerlendirilir');
+  assert.equal(durumlar.filter((d) => d === 200).length, 0, 'doğru PIN kilitten geçmez');
+  assert.equal(durumlar.at(-1), 429);
+});
+
+test('kurum: aynı anda gönderilen parola denemeleri de tek tek sayılır; hesap başına sınır var', async (t) => {
+  const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK });
+  t.after(s.kapat);
+  s.app.kurumStore.run("INSERT INTO kisi (kod, sicil, ad, rol, eposta, parola) VALUES ('K-A1', '901', 'Amir', 'amir', 'amir@firma.test', ?)", s.app.parolaOzeti('cok-gizli-parola-1'));
+  const dene = (parola) => s.istek('/api/giris', { govde: { eposta: 'amir@firma.test', parola } });
+  const durumlar = (await Promise.all([...Array.from({ length: 40 }, (_, i) => `yanlis-${i}`), 'cok-gizli-parola-1'].map(dene))).map((r) => r.durum);
+  assert.equal(durumlar.filter((d) => d === 401).length, 10);
+  assert.equal(durumlar.filter((d) => d === 200).length, 0);
+});
