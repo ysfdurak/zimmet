@@ -18,7 +18,7 @@ import { csv, csvGonder } from './csv.js';
 import { OidcHatasi, oidcOlustur, rolBul } from './oidc.js';
 import { kancaOlustur } from './kanca.js';
 import { openStore } from './store.js';
-import { FOTO_SINIRI, fotoTemizle } from './foto.js';
+import { FOTO_SINIRI, fotoTemizle, eskiFotolariTemizle } from './foto.js';
 import { AYARLAR, KISILER, ROLLER } from '../src/cekirdek/katalog.js';
 import QRCode from 'qrcode';
 
@@ -41,7 +41,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   // Web kancası (KANCA_URL): ekipman kullanım dışına düşünce kurumun sistemine (bakım iş emri, Teams).
   const kanca = kancaOlustur({ ...config.kanca, proje: 'zimmet', surum: SURUM, depo: kurumStore?.db, fetchFn, gunluk: log }); // kalıcı kuyruk: kurum veritabanında
   const fotoDir = join(config.dataDir, 'foto');
-  if (!config.demo) mkdirSync(fotoDir, { recursive: true });
+  if (!config.demo) { mkdirSync(fotoDir, { recursive: true }); eskiFotolariTemizle(fotoDir, join(config.dataDir, '.foto-temizlik-2')); }
   const servisler = new WeakMap();
   const servisAl = (store) => {
     let s = servisler.get(store);
@@ -253,6 +253,9 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     return k.kod;
   }
 
+  /** Hasarlı ya da eksik iade ekipmanı kullanım dışına alır: iadenin hangi yoldan yapıldığı fark etmez, kanca gider. */
+  const iadeKancasi = (r) => { if (r.kullanimDisi) kanca.gonder('ekipman_kullanim_disi', { ekipman: r.ekipman, neden: r.durum, zimmet: r.zimmet }); };
+
   async function api(req, res, path, sorgu) {
     const yontem = req.method;
     if (yontem !== 'GET' && yontem !== 'HEAD') {
@@ -372,7 +375,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       }
       if (path === '/api/iade') {
         const r = servis.iade(kisi, kisi === oturum?.kisi ? oturum.rol : 'calisan', g);
-        if (r.kullanimDisi) kanca.gonder('ekipman_kullanim_disi', { ekipman: r.ekipman, neden: r.durum, zimmet: r.zimmet });
+        iadeKancasi(r);
         return json(res, 200, r);
       }
       return json(res, 200, servis.benim(kisi));
@@ -434,7 +437,11 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     const g = await readJson(req);
     if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/durum$/.exec(path))) return json(res, 200, servis.durumDegistir(oturum, m[1], g));
     if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/kontrol$/.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
-    if ((m = /^\/api\/zimmet\/(Z-\d{5})\/kayip$/.exec(path))) return json(res, 200, servis.kayipKarar(oturum, m[1], g));
+    if ((m = /^\/api\/zimmet\/(Z-\d{5})\/kayip$/.exec(path))) {
+      const r = servis.kayipKarar(oturum, m[1], g);
+      iadeKancasi(r); // "bulundu" da bir iadedir
+      return json(res, 200, r);
+    }
     if (path === '/api/belgeler') return json(res, 201, servis.belgeEkle(oturum, g));
     if (path === '/api/egitim-sarti') return json(res, 201, servis.egitimSartiEkle(oturum, g));
     if ((m = /^\/api\/egitim-sarti\/(\d{1,9})\/verildi$/.exec(path))) return json(res, 200, servis.egitimVerildi(oturum, m[1], g));

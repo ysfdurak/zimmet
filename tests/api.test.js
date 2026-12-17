@@ -128,7 +128,8 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   const sartEngel = (await s.istek("/api/teslim/on", { govde: { kisi: "K-O09", ekipman: "FL-04" } })).veri;
   assert.equal(sartEngel.kapi, 2);
   assert.match(sartEngel.neden, /İş kazası sonrası işe dönüş nedeniyle ilave eğitim bekleniyor/);
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'T-05' } })).veri.gecti, true, 'el terminali belge istemez');
+  const bosTerminal = (await s.istek('/api/kiosk')).veri.ekipmanlar.find((x) => x.tur === 'terminal' && x.gorunen === 'bosta').kod; // örnek veri değişince elle kod düzeltmek gerekmesin
+  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: bosTerminal } })).veri.gecti, true, 'el terminali belge istemez');
   assert.ok((await s.istek('/api/belgeler')).veri.egitimSartlari.some((x) => x.kisi === 'K-O09' && x.egitim === null));
   assert.equal((await s.istek(`/api/egitim-sarti/${sart.veri.id}/verildi`, { govde: { tarih: bugun } })).durum, 200);
   assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true, 'eğitim verilince kapı açılır');
@@ -249,6 +250,10 @@ test('MCP: anahtar ister, araçlar salt okuma, vitrin verisi döner', async (t) 
   const cagir = async (name, args = {}) => JSON.parse((await mcp({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } })).veri.result.content[0].text);
   assert.equal((await cagir('hasar_sicili')).satirlar[0].kod, 'T-07');
   assert.equal((await cagir('teslim_kontrolu', { kisi: 'K-O09', ekipman: 'FL-03' })).kapi, 2);
+  // Kayıp şüphesi ile kayıp kararı ayrı adlar (N6)
+  const vd = await cagir('vardiya_durumu');
+  assert.equal(vd.acik.find((z) => z.ekipman === 'TS-03').grup, 'kayip_suphesi');
+  assert.deepEqual([vd.ozet.kayipSuphesi, vd.ozet.kayipEkipman, 'kayip' in vd.ozet], [1, 0, false]);
   assert.ok((await cagir('belge_durumu', { sadeceSorunlu: true })).kisiler.some((k) => k.kod === 'K-O09'));
 });
 
@@ -363,8 +368,12 @@ test('web kancası: ekipman kullanım dışına düşünce imzalı olay gider (k
   assert.equal(hayir.veri.kapi, 4);
   assert.equal((await s.istek('/api/teslim', { govde: { kisi: 'K-O04', ekipman: 'FL-03', cevaplar: evet } })).durum, 201);
   assert.equal((await s.istek('/api/iade', { govde: { kisi: 'K-O04', ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık' } })).durum, 200);
-  const olaylar = await alici.bekle(2);
-  assert.deepEqual(olaylar.map((o) => [o.tur, o.veri.ekipman, o.veri.neden]), [['ekipman_kullanim_disi', 'FL-02', 'kontrol_listesi'], ['ekipman_kullanim_disi', 'FL-03', 'hasarli']]);
+  // Kayıp şüphesinden "bulundu" ile hasarlı alınan ekipman da aynı olayı gönderir (N1)
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  const ts03 = (await s.istek('/api/ekipman/TS-03')).veri.kimde.zimmet;
+  assert.equal((await s.istek(`/api/zimmet/${ts03}/kayip`, { govde: { karar: 'bulundu', durum: 'hasarli', not: 'Anteni kırık bulundu' } })).veri.kullanimDisi, true);
+  const olaylar = await alici.bekle(3);
+  assert.deepEqual(olaylar.map((o) => [o.tur, o.veri.ekipman, o.veri.neden]), [['ekipman_kullanim_disi', 'FL-02', 'kontrol_listesi'], ['ekipman_kullanim_disi', 'FL-03', 'hasarli'], ['ekipman_kullanim_disi', 'TS-03', 'hasarli']]);
   assert.ok(olaylar.every((o) => o.imzaDogru && o.proje === 'zimmet'));
 });
 
@@ -374,5 +383,23 @@ test('MCP varsayılan kapalı: demo ve kurum kipinde /mcp 404 (kurum kurulumu ya
     try {
       assert.equal((await istek('/mcp', { govde: {} })).durum, 404);
     } finally { kapat(); }
+  }
+});
+
+test('İngilizce CSV: durum, tür ve bölge de İngilizce (N7)', async (t) => {
+  const s = await sunucu({});
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  for (const yol of ['/api/disa/envanter.csv', '/api/disa/hasar.csv']) {
+    const oku = async (dil) => (await s.istek(yol, { basliklar: { 'x-dil': dil } })).veri.trim().split('\r\n').map((x) => x.split(';'));
+    const en = await oku('en'), tr = await oku('tr');
+    assert.equal(en.length, tr.length);
+    for (const ad of ['Type', 'Area', 'Status', 'Permanent assignment', 'Equipment']) {
+      const i = en[0].indexOf(ad);
+      if (i < 0) continue;
+      for (const r of en.slice(1)) assert.doesNotMatch(r[i], /[çğıöşüÇĞİÖŞÜ]|Zimmetli|Telsiz|hay|evet/, `${yol} ${ad}: ${r[i]}`);
+    }
+    assert.ok(tr.slice(1).some((r) => r.includes('Boşta')), 'Türkçesi değişmez');
   }
 });

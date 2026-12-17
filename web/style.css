@@ -67,7 +67,7 @@ p { margin: 0 0 .7em; }
 .rol-kutu button { background: none; border: 1px solid rgba(255, 255, 255, .35); color: #fff; border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
 .demo-serit { margin: 0; padding: 7px 16px; text-align: center; font-size: .86rem; background: var(--uyari-acik); color: var(--uyari); border-bottom: 1px solid var(--cizgi); }
 
-main { padding-top: 20px; padding-bottom: 40px; min-height: 60vh; outline: none; }
+main.sarmal { padding-top: 20px; padding-bottom: 40px; min-height: 60vh; outline: none; }
 .sayfa-bas { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .sayfa-bas p { margin: 0; color: var(--soluk); }
 
@@ -152,6 +152,7 @@ tr.tikla { cursor: pointer; }
 .grafik .eksen { stroke: var(--cizgi); }
 .grafik text { font: 12px system-ui, sans-serif; fill: var(--soluk); }
 .grafik .s1 { fill: var(--ana); }
+.grafik .s1.suren { fill-opacity: .45; stroke: var(--ana); stroke-dasharray: 4 3; }
 .grafik .s2 { fill: var(--vurgu); }
 
 .rol-kartlari { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
@@ -222,6 +223,18 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
 .cubuk { height: 14px; background: var(--zemin); border-radius: 4px; overflow: hidden; border: 1px solid var(--cizgi); }
 .cubuk i { display: block; height: 100%; background: var(--ana); border-radius: 0 4px 4px 0; }
 .belge-tablo td { white-space: nowrap; }
+.kart-tablo td:first-child a, .kart-tablo td:first-child b { white-space: nowrap; } /* "FL-03" tireden bölünmesin */
+/* Telefonda tablo yana kaymaz: her satır bir kart, değerin önünde sütun adı (amirin sorusu "kimde" ekran dışında kalıyordu) */
+@media (max-width: 640px) {
+  .kart-tablo, .kart-tablo tbody, .kart-tablo tr { display: block; }
+  .kart-tablo thead { display: none; } /* sütun adı her değerin önünde (td::before) */
+  .kart-tablo tr { border-bottom: 1px solid var(--cizgi); padding: 8px 0; }
+  .kart-tablo td, .kart-tablo td.sayi-h { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 0 8px; border: 0; padding: 3px 0; text-align: left; white-space: normal; }
+  .kart-tablo td::before { content: attr(data-baslik); grid-row: 1 / span 9; color: var(--soluk); font-size: .84rem; }
+  .kart-tablo td > * { grid-column: 2; justify-self: start; }
+  .kart-tablo td:empty, .kart-tablo td.degersiz { display: none; }
+  .grafik text { font-size: 19px; }
+}
 
 /* Yazdırma: tutanak ve QR etiketleri */
 .tutanak { max-width: 760px; margin: 0 auto; }

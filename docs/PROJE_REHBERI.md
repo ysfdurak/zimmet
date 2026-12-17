@@ -75,7 +75,7 @@ Kontrol listesi (hepsi evet/hayır) → POST /api/teslim (aynı kimlik, PIN bir 
 stateDiagram-v2
   [*] --> uygun
   uygun --> kullanim_disi: hasarlı/eksik iade · kontrolde "hayır" · amir · periyodik kontrol uygunsuz
-  kullanim_disi --> uygun: amir geri açar (gerekçe; periyodik kontrol geçerli olmalı)
+  kullanim_disi --> uygun: amir geri açar (gerekçe; periyodik kontrol geçerli olmalı, son kontrol uygunsuzsa yeni uygun kontrol girilmeli)
   uygun --> kayip: amir kayıp şüphesine "kayıp" der
   kayip --> uygun: bulundu (amir, gerekçe)
 ```
@@ -119,13 +119,16 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 
 ## 7. Testler
 
-`npm test` (15 test) + tarayıcı duman testi (CI'da Chrome ile).
+`npm test` + tarayıcı duman testi + ekran testleri (CI'da).
 
 | Test dosyası | Neyi korur |
 | --- | --- |
 | `kurallar.test.js` | Dört kapının sırası ve nedenleri (başkasında / zaten sende ayrımı, en yeni belge sayılır, başka türden zimmet engel değil), eksik cevap ile "hayır" ayrımı, iade sonucu, belge/kontrol/kayıp durumları |
 | `uretici.test.js` | Aynı an aynı veri; günün 12 farklı saatinde: üst üste zimmet yok, gelecekte kayıt yok, 3. kapıyı ihlal eden açık zimmet yok, kullanım dışı ekipman kimsenin üzerinde değil; hikâyeler yerinde |
 | `api.test.js` | Güvenlik başlıkları, dizin gezme yok, başka siteden istek reddi; demo akışı (belge kapısı, teslim, ikinci forklift reddi, başkasının iadesi reddi, notsuz hasar reddi, "hayır" ile kullanım dışı, kayıp kararı, kontrolü geçmiş ekipmanın geri açılmaması, belgeyi yalnız yönetici girer, kalıcı zimmet ve tutanak); kurum (kiosk kodu, yanlış PIN, 5 denemede kilit, kioskta ad görünmez, amir girişi ve adına iade, EXIF silme); MCP anahtarı ve salt okuma; bağlanmamış fotoğrafın silinmesi |
+| `kayit-dogrulugu.test.js` | Günün üç saatinde (01:30, 14:00, 23:50): uygunsuz kontrol onarım notuyla açılmaz, eski kontrol yeniyi ezmez, teslim notu iadede silinmez, kayıp iade sayılmaz, CSV ile ekran aynı durum adını yazar, gün sayıları takvimden; eski veritabanının göçü |
+| `veri-kurallari.test.js` | Örnek veri uygulamanın kapılarını çiğneyemez: belgesi olmayan, eğitim bekleyen ya da ayrılıktaki kişide hareket yok; deneme turunun üç adımı her saatte yazdığı kapıda durur (üç gün, yarım saat arayla) |
+| `tests/ekran/` (ekran testleri) | Aynı sayı her ekranda aynı mı, TR/EN eşit mi, geçersiz giriş, boş form, CSV, rastgele iş sırasında kurallar, 360 ve 1366 px'te düzen |
 | `tests/tarayici/duman_test.py` | 8 sayfa üç görünümde (masaüstü, koyu, telefon), kioskta bir teslim ve iade; konsol hatası, CSP ihlali, yatay taşma yok |
 
 **Örneklem (27.11.2026, yerel, Chromium 390 px):**
@@ -226,6 +229,7 @@ düzenli aralıkla görünür kılar.
 ## 9b. Bilinen sınırlar ve sonraki adımlar
 
 - **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
+- Eski sürümde uygunsuz çıkıp onarım notuyla geri açılmış ekipmanı göç kapatmaz; yükseltmeden sonra son kontrolü uygunsuz olan ekipman elle gözden geçirilmeli (karar bekliyor).
 - Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
 - Vardiya saatleri sabit (08-16-24); farklı vardiya düzeni `katalog.js → VARDIYALAR`.
 - Kalıcı zimmet tutanağı ıslak imza için yazdırılır; e-imza yok.
@@ -387,3 +391,4 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 04.12.2026 | Kayıt numarası sayacı (`sonrakiId` tarama yerine `meta` sayacı; 50.000 kayıtta 11 ms → 0,06 ms) |
 | 10 Aralık 2026 | Kurum kurulum belgesine biyometri sorusu ve cevabı (KVKK 2026/921, [doğrulanacak]); bkz. 8b |
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda istek dili, yazma Türkçe, notlar çevrilmez); bkz. 9d |
+| 17 Aralık 2026 | Çok gözlü tarama düzeltmeleri: uygunsuz ve eski tarihli periyodik kontrol, kalıcı zimmette teslim notu, kayıp ile iadenin ayrılması, tek durum sözlüğü (ekran = CSV = MCP), takvim günü hesabı, sayım, iade tutanağı, telefonda kart tablo; örnek veri sürüm 3; ekran testleri CI'da |

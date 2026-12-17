@@ -20,30 +20,65 @@ export class KuralHatasi extends Error {
   }
 }
 
-const gunFark = (a, b) => Math.floor((a - b) / GUN);
+/** Türkiye saatiyle günün 00:00'ı (UTC+3, yaz saati yok). */
+export const gunBasi = (t) => Math.floor((t + 3 * SAAT) / GUN) * GUN - 3 * SAAT;
+/**
+ * a ile b arasındaki TAKVİM günü farkı (Türkiye). Geçen saatten hesaplanmaz: gece 01:30'da 23 Aralık'a "5 gün",
+ * 12 gün önce biten belgeye "13 gün önce" yazıyordu (17 Aralık 2026 taraması).
+ */
+export const gunFark = (a, b) => Math.round((gunBasi(a) - gunBasi(b)) / GUN);
+/** Takvimde n ay sonrası, aynı günün aynı saati (31 Ocak + 1 ay = 28/29 Şubat). */
+export function ayEkle(t, n) {
+  const d = new Date(t + 3 * SAAT), gun = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  d.setUTCDate(Math.min(gun, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.getTime() - 3 * SAAT;
+}
+/** 17.12.2026 (kayda ve iletiye giren tarih; Türkiye günü). */
+export const tarihYaz = (t) => new Date(t + 3 * SAAT).toISOString().slice(0, 10).split('-').reverse().join('.');
 
-/** Belgenin durumu: yok, doldu, yaklasiyor, gecerli. */
+/** Belgenin durumu: yok, doldu, yaklasiyor, gecerli. Bitiş günü belge hâlâ geçerlidir. */
 export function belgeDurumu(belge, simdi, ayar = AYARLAR) {
   if (!belge) return { durum: 'yok', kalanGun: null };
   const kalanGun = gunFark(belge.bitis, simdi);
-  if (belge.bitis < simdi) return { durum: 'doldu', kalanGun };
+  if (kalanGun < 0) return { durum: 'doldu', kalanGun };
   if (kalanGun <= ayar.belgeUyariGun) return { durum: 'yaklasiyor', kalanGun };
   return { durum: 'gecerli', kalanGun };
 }
 
-/** Periyodik kontrol durumu (yalnız periyodu olan türler). */
-export function kontrolDurumu(sonKontrol, periyotAy, simdi, ayar = AYARLAR) {
+/**
+ * Periyodik kontrol durumu (yalnız periyodu olan türler). sonKontrol: son UYGUN kontrol; sonUygunsuz: ondan sonra gelen
+ * uygunsuz kontrol. Uygunsuz kontrolü yalnız yeni bir uygun kontrol kapatır; onarım notuyla geri açmak yetmez.
+ */
+export function kontrolDurumu(sonKontrol, periyotAy, simdi, ayar = AYARLAR, sonUygunsuz = null) {
   if (!periyotAy) return { durum: 'gerekmez', kalanGun: null, sonraki: null };
+  if (sonUygunsuz) return { durum: 'uygunsuz', kalanGun: null, sonraki: null, tarih: sonUygunsuz };
   if (!sonKontrol) return { durum: 'yok', kalanGun: null, sonraki: null };
-  const sonraki = Math.round(sonKontrol + periyotAy * 30.44 * GUN);
+  const sonraki = ayEkle(sonKontrol, periyotAy);
   const kalanGun = gunFark(sonraki, simdi);
-  return { durum: sonraki < simdi ? 'gecti' : kalanGun <= ayar.kontrolUyariGun ? 'yaklasiyor' : 'zamaninda', kalanGun, sonraki };
+  return { durum: kalanGun < 0 ? 'gecti' : kalanGun <= ayar.kontrolUyariGun ? 'yaklasiyor' : 'zamaninda', kalanGun, sonraki };
+}
+
+/**
+ * Ekranda, dışa aktarmada ve MCP'de görünen tek durum sözlüğü. Önce her ekran kendi adını veriyordu: CSV'de "Uygun" yazan
+ * telsiz ekranda "Kayıp şüphesi" idi. Sıra önemlidir: alınamayan ekipman, kimde olduğundan önce gelir.
+ * @param {{ durum: string, kontrol?: {durum:string}, kimde?: {kalici?:boolean, kayip?:boolean, onceki?:boolean}|null }} e
+ */
+export const GORUNEN_DURUMLAR = {
+  kullanim_disi: __n('Kullanım dışı'), kayip: __n('Kayıp'), kontrol_gecti: __n('Periyodik kontrol süresi geçti'), kayip_suphesi: __n('Kayıp şüphesi'),
+  onceki: __n('Önceki vardiyadan kaldı'), kalici: __n('Kalıcı zimmetli'), zimmetli: __n('Zimmetli'), bosta: __n('Boşta'),
+};
+export function gorunenDurum({ durum, kontrol, kimde }) {
+  if (durum !== 'uygun') return durum;
+  if (['gecti', 'yok', 'uygunsuz'].includes(kontrol?.durum)) return 'kontrol_gecti';
+  if (!kimde) return 'bosta';
+  return kimde.kalici ? 'kalici' : kimde.kayip ? 'kayip_suphesi' : kimde.onceki ? 'onceki' : 'zimmetli';
 }
 
 /**
  * Teslimden önceki dört kapı, sırayla. İlk geçmeyen kapıda durur.
  * @param {object} o
- * @param {{kod:string, ad:string, durum:string, durum_notu?:string, son_kontrol?:number}} o.ekipman
+ * @param {{kod:string, ad:string, durum:string, durum_notu?:string, son_kontrol?:number, son_uygunsuz?:number|null}} o.ekipman
  * @param {{ad:string, belge:string|null, enCok:number, periyotAy:number|null, liste:string[], kalici:boolean}} o.tur
  * @param {{kod:string, ad:string}} o.kisi
  * @param {{tur:string, bitis:number}[]} o.belgeler       kişinin belgeleri
@@ -54,11 +89,12 @@ export function kontrolDurumu(sonKontrol, periyotAy, simdi, ayar = AYARLAR) {
  */
 export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, cevaplar = null, simdi, egitimSartlari = [] }) {
   // 1. Ekipman uygun mu?
-  if (ekipman.durum === 'kullanim_disi') return { gecti: false, kapi: 1, neden: __('{0} kullanım dışı{1}.', [ekipman.kod, ekipman.durum_notu ? `: ${ekipman.durum_notu}` : '']) };
+  if (ekipman.durum === 'kullanim_disi') return { gecti: false, kapi: 1, neden: __('{0} kullanım dışı{1}.', [ekipman.kod, ekipman.durum_notu ? `: ${String(ekipman.durum_notu).trim().replace(/[.\s]+$/, '')}` : '']) };
   if (ekipman.durum === 'kayip') return { gecti: false, kapi: 1, neden: __('{0} kayıp olarak işaretli.', [ekipman.kod]) };
   const kimde = acikZimmetler.find((z) => z.ekipman === ekipman.kod);
   if (kimde) return { gecti: false, kapi: 1, neden: kimde.kisi === kisi.kod ? __('{0} zaten sende.', [ekipman.kod]) : __('{0} şu an başkasında; önce iade edilmeli.', [ekipman.kod]) };
-  const kd = kontrolDurumu(ekipman.son_kontrol, tur.periyotAy, simdi);
+  const kd = kontrolDurumu(ekipman.son_kontrol, tur.periyotAy, simdi, AYARLAR, ekipman.son_uygunsuz);
+  if (kd.durum === 'uygunsuz') return { gecti: false, kapi: 1, neden: __('{0}: son periyodik kontrol uygunsuz ({1}); yeni bir uygun kontrol girilmeden verilmez.', [ekipman.kod, tarihYaz(kd.tarih)]) };
   if (kd.durum === 'gecti' || kd.durum === 'yok') return { gecti: false, kapi: 1, neden: __('{0}: periyodik kontrolün süresi {1}.', [ekipman.kod, kd.durum === 'yok' ? __('bilinmiyor (kayıt yok)') : __('{0} gün önce doldu', [-kd.kalanGun])]) };
   // 2. Kişinin belgesi var mı?
   if (tur.belge) {
@@ -120,12 +156,16 @@ export function kontrolRaporu({ katip, imza, raporNo }) {
  *   beklenen : bölgede durması gereken ekipman (kayıp ya da kullanım dışı değil, kimsede açık zimmeti yok). Kullanım dışı
  *              ekipman onarımda ya da serviste olabilir; yerinde olmaması eksik sayılmaz.
  *   eksik    : beklenen ama sayımda yok → aranacak (kayıp kararı ayrı verilir; sayım kimseyi suçlamaz)
+ *              Kayıp ekipman da beklenmez, ama yerinde bulunursa ayrıca söylenir.
+ *   bulunan  : beklenenlerden yerinde olan (beklenen - eksik)
+ *   kayipBulunan : "kayıp" işaretli ama yerinde → amir bulundu kararı verir
  *   fazla    : sayımda var ama sistemde birinin üzerinde görünüyor → iade alınmadan bırakılmış; amir adına iade alır
  * @param {{ bolgedeki: {kod:string, durum?:string}[], acik: Set<string>, bulunan: Set<string> }} o
  */
 export function sayimKarsilastir({ bolgedeki, acik, bulunan }) {
-  const beklenen = bolgedeki.filter((e) => !acik.has(e.kod) && e.durum !== 'kullanim_disi');
+  const beklenen = bolgedeki.filter((e) => !acik.has(e.kod) && !['kullanim_disi', 'kayip'].includes(e.durum));
   const eksik = beklenen.filter((e) => !bulunan.has(e.kod)).map((e) => e.kod);
   const fazla = bolgedeki.filter((e) => acik.has(e.kod) && bulunan.has(e.kod)).map((e) => e.kod);
-  return { beklenen: beklenen.length, bulunan: bulunan.size, eksik, fazla, tamam: !eksik.length && !fazla.length };
+  const kayipBulunan = bolgedeki.filter((e) => e.durum === 'kayip' && bulunan.has(e.kod)).map((e) => e.kod);
+  return { beklenen: beklenen.length, bulunan: beklenen.length - eksik.length, eksik, fazla, kayipBulunan, tamam: !eksik.length && !fazla.length && !kayipBulunan.length };
 }

@@ -28,12 +28,13 @@ export function createMcpHandler({ servis, demo = true, log = () => {} }) {
   const s = () => servis();
   const ARACLAR = [
     ['vardiya_durumu', 'Şu anki vardiya: açık zimmetler (bu vardiya, önceki vardiyadan kalan, kayıp şüphesi), son 24 saatteki engeller (kim neden alamadı), kullanım dışı ekipman, belgesi dolan/yaklaşan çalışanlar, periyodik kontrolü geçen ekipman.', {},
-      () => { const v = s().vardiya(OKUYUCU); return { ...v, acik: v.acik.map(({ id, ekipman, ad, alis, grup, turAd }) => ({ id, ekipman, tur: turAd, kimde: ad, alis: new Date(alis).toISOString(), grup })) }; }],
+      () => { const v = s().vardiya(OKUYUCU); const { kayip, ...ozet } = v.ozet; // "kayip" burada şüphedir; kayıp kararı verilen ekipman kayipEkipman'dır
+        return { ...v, ozet: { ...ozet, kayipSuphesi: kayip }, acik: v.acik.map(({ id, ekipman, ad, alis, grup, turAd }) => ({ id, ekipman, tur: turAd, kimde: ad, alis: new Date(alis).toISOString(), grup: grup === 'kayip' ? 'kayip_suphesi' : grup })) }; }],
     ['envanter', 'Bütün ekipman: tür, durum, kimde, periyodik kontrol, son 60 günde hasar sayısı.', {
       tur: z.enum(['terminal', 'telsiz', 'forklift', 'reach', 'transpalet', 'kemer', 'tablet']).optional(),
-    }, (a) => ({ ekipmanlar: s().envanter(OKUYUCU).ekipmanlar.filter((e) => !a.tur || e.tur === a.tur).map((e) => ({ kod: e.kod, tur: e.turAd, durum: e.durumAd, not: e.durumNotu, kimde: e.kimde?.ad ?? null, kayipSuphesi: e.kimde?.kayip ?? false, kontrol: e.kontrol.durum, hasar60: e.hasar60 })) })],
+    }, (a) => ({ ekipmanlar: s().envanter(OKUYUCU).ekipmanlar.filter((e) => !a.tur || e.tur === a.tur).map((e) => ({ kod: e.kod, tur: e.turAd, durum: e.gorunenAd, not: e.durumNotu, kimde: e.kimde?.ad ?? null, kayipSuphesi: e.kimde?.kayip ?? false, kontrol: e.kontrol.durum, hasar60: e.hasar60 })) })],
     ['ekipman_gecmisi', 'Tek ekipmanın son 40 hareketi (kim aldı, ne zaman, nasıl iade etti), olayları (hasar, kullanım dışı, geri açıldı, kayıp, bulundu) ve son 30 gün kullanım oranı.', { kod: KOD },
-      (a) => { const d = s().ekipmanDetay(OKUYUCU, a.kod); return { ...d, hareketler: d.hareketler.map(({ fotolar, ...h }) => ({ ...h, foto: fotolar.length })) }; }],
+      (a) => { const d = s().ekipmanDetay(OKUYUCU, a.kod); return { ...d, hareketler: d.hareketler.map(({ fotolar, ...h }) => ({ ...h, ...(h.durum === 'kayip' ? { iade: null, kayipKarari: h.iade } : {}), foto: fotolar.length })) }; }],
     ['hasar_sicili', 'Son 60 günde hasarlı ya da eksik parçayla dönen ekipman, hasar sayısı ve oranı (ekipman bazında; kişi bazında değil).', {}, () => s().hasarSicili(OKUYUCU)],
     ['belge_durumu', 'Çalışanların yetki belgeleri (forklift operatör, akülü transpalet, yüksekte çalışma): geçerli, yaklaşıyor (30 gün), doldu.', {
       sadeceSorunlu: z.boolean().optional().describe('true: yalnız dolan ya da yaklaşanlar.'),
@@ -41,7 +42,7 @@ export function createMcpHandler({ servis, demo = true, log = () => {} }) {
     ['teslim_kontrolu', '"Bu kişi bu ekipmanı şu an alabilir mi?" İlk üç kapıya bakar, hiçbir şey yazmaz. Kontrol listesi teslim anında kioskta sorulur.', {
       kisi: z.string().regex(/^K-[A-Z0-9]{2,10}$/).describe('Kişi kodu, ör. K-O09.'), ekipman: KOD,
     }, (a) => s().teslimKontrolu(a.kisi, a.ekipman)],
-    ['pano_ozeti', 'Yönetici özeti, son 30 gün: teslim sayısı, kapıya göre engeller, hasar, kayıp, geç iade, türe göre kullanım oranı ve haftalık eğilim.', {}, () => s().pano(OKUYUCU)],
+    ['pano_ozeti', 'Yönetici özeti, son 30 gün: teslim sayısı, kapıya göre engeller, hasar, kayıp, geç iade, türe göre kullanım oranı ve haftalık eğilim.', {}, () => { const p = s().pano(OKUYUCU), { kayip, ...simdi } = p.simdi; return { ...p, simdi: { ...simdi, kayipSuphesi: kayip } }; }],
   ];
 
   function buildServer() {

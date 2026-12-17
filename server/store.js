@@ -1,7 +1,8 @@
 // SQLite deposu (Node'un yerleşik node:sqlite modülü; ek paket yok). Her SQL parametrelidir.
 // Bir dosya = bir çalışma alanı: kurum kurulumunda tek dosya (zimmet.db), demoda her ziyaretçiye ayrı dosya.
 //
-//   ekipman      paylaşımlı ekipman: durum (uygun / kullanim_disi / kayip), son periyodik kontrol ve raporu (son_rapor, JSON)
+//   ekipman      paylaşımlı ekipman: durum (uygun / kullanim_disi / kayip), son uygun periyodik kontrol ve raporu
+//                (son_rapor, JSON); son_uygunsuz: ondan sonraki uygunsuz kontrol (yeni uygun kontrol girilince boşalır)
 //   kisi         çalışan, amir, yönetici; kurumda PIN ya da parola özeti
 //   belge        yetki belgeleri (kişi × tür × bitiş)
 //   zimmet       teslim ve iade hareketi; kontrol_cevabi teslimdeki kontrol listesi cevapları
@@ -18,7 +19,8 @@ const SEMA = `
   CREATE TABLE IF NOT EXISTS meta (anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS ekipman (
     kod TEXT PRIMARY KEY, tur TEXT NOT NULL, ad TEXT NOT NULL, bolge TEXT,
-    durum TEXT NOT NULL CHECK (durum IN ('uygun', 'kullanim_disi', 'kayip')), durum_notu TEXT, son_kontrol INTEGER);
+    durum TEXT NOT NULL CHECK (durum IN ('uygun', 'kullanim_disi', 'kayip')), durum_notu TEXT, son_kontrol INTEGER,
+    son_rapor TEXT, son_uygunsuz INTEGER, uygunsuz_rapor TEXT);
   CREATE TABLE IF NOT EXISTS kisi (
     kod TEXT PRIMARY KEY, sicil TEXT NOT NULL UNIQUE, ad TEXT NOT NULL, rol TEXT NOT NULL, vardiya INTEGER,
     eposta TEXT UNIQUE, pin TEXT, parola TEXT, aktif INTEGER NOT NULL DEFAULT 1);
@@ -28,7 +30,7 @@ const SEMA = `
   CREATE INDEX IF NOT EXISTS belge_kisi ON belge (kisi, tur);
   CREATE TABLE IF NOT EXISTS zimmet (
     id TEXT PRIMARY KEY, ekipman TEXT NOT NULL REFERENCES ekipman(kod), kisi TEXT NOT NULL REFERENCES kisi(kod),
-    alis INTEGER NOT NULL, iade INTEGER, iade_durumu TEXT, iade_notu TEXT, iade_eden TEXT, kalici INTEGER NOT NULL DEFAULT 0, tutanak TEXT, veren TEXT);
+    alis INTEGER NOT NULL, iade INTEGER, iade_durumu TEXT, iade_notu TEXT, iade_eden TEXT, kalici INTEGER NOT NULL DEFAULT 0, tutanak TEXT, veren TEXT, teslim_notu TEXT);
   CREATE INDEX IF NOT EXISTS zimmet_acik ON zimmet (iade, ekipman);
   CREATE INDEX IF NOT EXISTS zimmet_kisi ON zimmet (kisi, alis);
   CREATE TABLE IF NOT EXISTS kontrol_cevabi (zimmet TEXT NOT NULL REFERENCES zimmet(id), madde TEXT NOT NULL, cevap INTEGER NOT NULL);
@@ -56,8 +58,37 @@ const SEMA = `
 
 /** Eski dosyalara sonradan eklenen sütunlar (CREATE TABLE IF NOT EXISTS var olan tabloya sütun eklemez). */
 function gocler(db) {
-  const sutunlar = new Set(db.prepare('PRAGMA table_info(ekipman)').all().map((s) => s.name));
-  if (!sutunlar.has('son_rapor')) db.exec('ALTER TABLE ekipman ADD COLUMN son_rapor TEXT');
+  const sutunlar = (t) => new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((s) => s.name));
+  const ekipman = sutunlar('ekipman');
+  if (!ekipman.has('son_rapor')) db.exec('ALTER TABLE ekipman ADD COLUMN son_rapor TEXT');
+  if (!ekipman.has('son_uygunsuz')) {
+    db.exec('ALTER TABLE ekipman ADD COLUMN son_uygunsuz INTEGER; ALTER TABLE ekipman ADD COLUMN uygunsuz_rapor TEXT;');
+    // Eski sürüm uygunsuz sonucu yalnız olay metnine, kontrolün gerçek tarihini denetim kaydına yazıyordu: hâlâ kullanım
+    // dışı olan ekipmanda ikisinden geri kurulur. Olayın tarihi kaydın GİRİLDİĞİ gündür; denetim satırı yoksa (örnek veri) o
+    // kullanılır. Sonradan girilen, tarihi daha eski olmayan uygun kontrol uygunsuzluğu kapatır. Uygunsuz çıkıp eski sürümde
+    // onarım notuyla geri açılmış ekipman burada kapatılmaz (kullanıcı kararı bekliyor; docs/PROJE_REHBERI.md §9b).
+    const ogle = (t) => Math.floor((t + 10_800_000) / 86_400_000) * 86_400_000 + 32_400_000; // o günün Türkiye öğlesi, formdaki gibi
+    const kontrolGunu = (o) => {
+      const d = db.prepare("SELECT ayrinti FROM denetim WHERE nesne = ? AND eylem = 'kontrol_girildi' AND tarih = ?").get(o.ekipman, o.tarih);
+      let t = NaN;
+      try { t = Date.parse(`${JSON.parse(d.ayrinti).tarih}T12:00:00+03:00`); } catch { /* denetim satırı yok ya da okunmuyor */ }
+      return Number.isFinite(t) ? t : ogle(o.tarih);
+    };
+    for (const { kod } of db.prepare("SELECT kod FROM ekipman WHERE durum = 'kullanim_disi'").all()) {
+      let uygunsuz = null;
+      for (const o of db.prepare("SELECT ekipman, tarih, tur, not_metni FROM olay WHERE ekipman = ? AND tur IN ('kontrol', 'geri_acildi', 'kullanim_disi') ORDER BY tarih, id").all(kod)) {
+        if (o.tur === 'geri_acildi') uygunsuz = null;
+        else if (o.tur === 'kontrol') { if (uygunsuz && kontrolGunu(o) >= uygunsuz) uygunsuz = null; }
+        else if (String(o.not_metni).startsWith('Periyodik kontrol uygunsuz:')) uygunsuz = Math.max(uygunsuz ?? 0, kontrolGunu(o));
+      }
+      if (uygunsuz) db.prepare('UPDATE ekipman SET son_uygunsuz = ? WHERE kod = ?').run(uygunsuz, kod);
+    }
+  }
+  if (!sutunlar('zimmet').has('teslim_notu')) {
+    db.exec('ALTER TABLE zimmet ADD COLUMN teslim_notu TEXT');
+    // Kalıcı zimmetin teslim notu eskiden iade_notu sütunundaydı (iadede üstüne yazılıyordu); açık olanlarınki taşınır.
+    db.exec('UPDATE zimmet SET teslim_notu = iade_notu, iade_notu = NULL WHERE kalici = 1 AND iade IS NULL');
+  }
 }
 
 // Bağlantı ayarları her açılışta verilir (dosyada kalıcı olan yalnız WAL). Demo alanları geçicidir (saatler içinde silinir):
