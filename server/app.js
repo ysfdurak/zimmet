@@ -15,7 +15,7 @@ import { KuralHatasi, servisOlustur } from './servis.js';
 import { createMcpHandler } from './mcp.js';
 import { alanYoneticisi } from './alanlar.js';
 import { csv, csvGonder } from './csv.js';
-import { OidcHatasi, oidcOlustur, rolBul } from './oidc.js';
+import { OidcHatasi, STATE_CEREZI, adrestenState, oidcOlustur, rolBul } from './oidc.js';
 import { kancaOlustur } from './kanca.js';
 import { openStore } from './store.js';
 import { FOTO_SINIRI, fotoTemizle, eskiFotolariTemizle } from './foto.js';
@@ -236,12 +236,18 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     const sicil = String(g.sicil || '').trim(), pin = String(g.pin || '');
     if (!/^\d{3,10}$/.test(sicil) || !/^\d{6}$/.test(pin)) throw new KuralHatasi(__('Sicil numarası ve 6 haneli PIN gerekli.'), { durum: 400, kod: 'pin' });
     const an = simdi();
-    const d = store.get('SELECT sayi, son FROM pin_deneme WHERE sicil = ?', sicil);
-    if (d && d.sayi >= AYARLAR.pinDeneme && an - d.son < AYARLAR.pinKilitDk * 60_000) {
-      throw new KuralHatasi(__('Bu sicil çok sayıda yanlış PIN nedeniyle {0} dakika kilitli. Amirine haber ver.', [Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - d.son)) / 60_000)]), { durum: 429, kod: 'kilit' });
-    }
+    const kilitDenetle = () => {
+      const d = store.get('SELECT sayi, son FROM pin_deneme WHERE sicil = ?', sicil);
+      if (d && d.sayi >= AYARLAR.pinDeneme && an - d.son < AYARLAR.pinKilitDk * 60_000) throw new KuralHatasi(__('Bu sicil çok sayıda yanlış PIN nedeniyle {0} dakika kilitli. Amirine haber ver.', [Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - d.son)) / 60_000)]), { durum: 429, kod: 'kilit' });
+      return d;
+    };
+    kilitDenetle();
     const k = store.get('SELECT kod, pin FROM kisi WHERE sicil = ? AND aktif = 1', sicil);
     const dogru = k?.pin ? await pinDogru(sicil, pin, k.pin) : (await parolaDogru(pin, SAHTE_OZET), false);
+    // Kilit doğrulamadan sonra BİR DAHA sorulur ve sayaç güncel değerinden artar. PIN özeti arka planda hesaplanır (scrypt);
+    // önceden aynı anda gönderilen 99 yanlış PIN sayacı boş görüp tek deneme sayılıyor, 100. istekteki doğru PIN kabul
+    // ediliyordu (güvenlik turu, 17 Aralık 2026). Beşinci yanlıştan sonra doğru PIN de sonucunu söylemez.
+    const d = kilitDenetle();
     if (!dogru) {
       hataSay(`pin:${kim}`, 15 * 60_000);
       const sayi = d && an - d.son < AYARLAR.pinKilitDk * 60_000 ? d.sayi + 1 : 1;
@@ -281,12 +287,18 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     }
     if (path === '/api/giris' && yontem === 'POST') {
       if (config.demo) return json(res, 404, { hata: __('Bulunamadı.') });
-      if (hataDolu(`giris:${kim}`, 10, 15 * 60_000)) return json(res, 429, { hata: __('Çok fazla yanlış deneme. 15 dakika sonra tekrar deneyin.') });
+      // Ağ (IP) başına 10, hesap başına 10 yanlış. Parola özeti arka planda hesaplandığı için sınır doğrulamadan SONRA bir
+      // daha sorulur: aynı anda gönderilen onlarca denemenin hepsi ilk soruda sayacı boş görüyordu (güvenlik turu, 17 Aralık 2026).
       const g = await readJson(req);
+      const hesap = `giris-hesap:${String(g.eposta || '').trim().toLowerCase().slice(0, 254)}`;
+      const dolu = () => hataDolu(`giris:${kim}`, 10, 15 * 60_000) || hataDolu(hesap, 10, 15 * 60_000);
+      const cokDeneme = () => json(res, 429, { hata: __('Çok fazla yanlış deneme. 15 dakika sonra tekrar deneyin.') });
+      if (dolu()) return cokDeneme();
       const k = kurumStore.get("SELECT * FROM kisi WHERE eposta = ? AND aktif = 1 AND rol != 'calisan'", String(g.eposta || '').trim().toLowerCase());
       // Kullanıcı yoksa da aynı süreyi harca (var olan e-postaları zamanlamayla ayırt etmek zorlaşsın).
       const dogru = k?.parola ? await parolaDogru(g.parola, k.parola) : (await parolaDogru(String(g.parola), SAHTE_OZET), false);
-      if (!dogru) { hataSay(`giris:${kim}`, 15 * 60_000); return json(res, 401, { hata: __('E-posta ya da parola hatalı.') }); }
+      if (dolu()) return cokDeneme();
+      if (!dogru) { hataSay(`giris:${kim}`, 15 * 60_000); hataSay(hesap, 15 * 60_000); return json(res, 401, { hata: __('E-posta ya da parola hatalı.') }); }
       oturumAc(res, k, 'parola');
       return json(res, 200, { tamam: true });
     }
@@ -297,6 +309,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       let hedef;
       try {
         hedef = await oidc.baslat();
+        cerezYaz(res, STATE_CEREZI, adrestenState(hedef), 600); // dönüş yalnız bu tarayıcıdan kabul edilir
       } catch (err) {
         if (!(err instanceof OidcHatasi) && err?.name !== 'TimeoutError' && !(err instanceof TypeError)) throw err;
         log(`OIDC: kimlik sağlayıcıya ulaşılamadı: ${err.message}`);
@@ -309,8 +322,9 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (!oidc) return json(res, 404, { hata: __('Bulunamadı.') });
       const geri = (kod) => { res.writeHead(302, { location: `${config.appUrl}#/giris?oidc=${kod}`, 'cache-control': 'no-store' }); res.end(); };
       let kimlik;
+      cerezYaz(res, STATE_CEREZI, '', 0); // tek kullanımlık
       try {
-        kimlik = await oidc.tamamla(Object.fromEntries(new URL(req.url, 'http://x').searchParams));
+        kimlik = await oidc.tamamla(Object.fromEntries(new URL(req.url, 'http://x').searchParams), cerezler(req)[STATE_CEREZI]);
       } catch (err) {
         if (!(err instanceof OidcHatasi)) throw err;
         log(`OIDC girişi tamamlanamadı: ${err.message}`);
