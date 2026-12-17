@@ -6,11 +6,14 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '../server/config.js';
+import { demoPin } from '../src/cekirdek/katalog.js';
 import { createApp } from '../server/app.js';
 import { MCP_ARAC_ADLARI } from '../server/mcp.js';
 
 const MCP_ANAHTAR = 'k'.repeat(40);
 const KIOSK = 'depokiosk2026qr';
+/** Demo kimliği: kişi kodu değil, sicil + PIN. */
+const kimlik = (sicil) => ({ sicil, pin: demoPin(sicil) });
 
 async function sunucu(env, simdi) {
   const dataDir = mkdtempSync(join(tmpdir(), 'zimmet-api-'));
@@ -64,24 +67,24 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.equal((await s.istek('/api/demo', { govde: {} })).durum, 201);
   await s.istek('/api/rol', { govde: { rol: 'calisan' } });
   assert.equal((await s.istek('/api/vardiya')).durum, 403, 'çalışan amir ekranını görmez');
-  assert.equal((await s.istek('/api/teslim/on', { govde: { ekipman: 'FL-03' } })).veri.kod, 'kisi_sec');
+  assert.equal((await s.istek('/api/teslim/on', { govde: { ekipman: 'FL-03' } })).veri.kod, 'pin');
 
-  const engel = await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-03' } });
+  const engel = await s.istek('/api/teslim/on', { govde: { ...kimlik('10209'), ekipman: 'FL-03' } });
   assert.equal(engel.veri.kapi, 2, 'belgesi dolan alamaz');
   const e = (await s.istek('/api/ekipman/FL-03')).veri;
   const evet = Object.fromEntries(e.liste.map((m) => [m, true]));
-  const t1 = await s.istek('/api/teslim', { govde: { kisi: 'K-O04', ekipman: 'FL-03', cevaplar: evet } });
+  const t1 = await s.istek('/api/teslim', { govde: { ...kimlik('10204'), ekipman: 'FL-03', cevaplar: evet } });
   assert.equal(t1.durum, 201);
   assert.match(t1.veri.id, /^Z-\d{5}$/);
-  assert.equal((await s.istek('/api/teslim', { govde: { kisi: 'K-O04', ekipman: 'FL-02', cevaplar: evet } })).veri.kapi, 3, 'ikinci forklift olmaz');
-  assert.equal((await s.istek('/api/iade', { govde: { kisi: 'K-O01', ekipman: 'FL-03' } })).durum, 403, 'başkası iade edemez');
-  assert.equal((await s.istek('/api/iade', { govde: { kisi: 'K-O04', ekipman: 'FL-03', durum: 'hasarli' } })).durum, 400, 'hasar notsuz olmaz');
-  const iade = await s.istek('/api/iade', { govde: { kisi: 'K-O04', ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık', fotolar: ['ekran-catlak', '../../etc/passwd'] } });
+  assert.equal((await s.istek('/api/teslim', { govde: { ...kimlik('10204'), ekipman: 'FL-02', cevaplar: evet } })).veri.kapi, 3, 'ikinci forklift olmaz');
+  assert.equal((await s.istek('/api/iade', { govde: { ...kimlik('10201'), ekipman: 'FL-03' } })).durum, 403, 'başkası iade edemez');
+  assert.equal((await s.istek('/api/iade', { govde: { ...kimlik('10204'), ekipman: 'FL-03', durum: 'hasarli' } })).durum, 400, 'hasar notsuz olmaz');
+  const iade = await s.istek('/api/iade', { govde: { ...kimlik('10204'), ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık', fotolar: ['ekran-catlak', '../../etc/passwd'] } });
   assert.equal(iade.veri.kullanimDisi, true);
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O01', ekipman: 'FL-03' } })).veri.kapi, 1, 'hasarlı dönen kullanım dışı');
+  assert.equal((await s.istek('/api/teslim/on', { govde: { ...kimlik('10201'), ekipman: 'FL-03' } })).veri.kapi, 1, 'hasarlı dönen kullanım dışı');
 
   // Kontrol listesinde "hayır": teslim yok, ekipman kullanım dışı, engel yazıldı
-  const hayir = await s.istek('/api/teslim', { govde: { kisi: 'K-O01', ekipman: 'FL-02', cevaplar: { ...evet, 'Lastiklerde hasar yok': false } } });
+  const hayir = await s.istek('/api/teslim', { govde: { ...kimlik('10201'), ekipman: 'FL-02', cevaplar: { ...evet, 'Lastiklerde hasar yok': false } } });
   assert.equal(hayir.durum, 200);
   assert.equal(hayir.veri.tamam, false);
   assert.equal(hayir.veri.kapi, 4);
@@ -119,20 +122,20 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
 
   await s.istek('/api/rol', { govde: { rol: 'yonetici' } });
   assert.equal((await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2031-01-01' } })).durum, 201);
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-03' } })).veri.kapi, 1, 'belge yenilendi; FL-03 hâlâ kullanım dışı');
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true);
+  assert.equal((await s.istek('/api/teslim/on', { govde: { ...kimlik('10209'), ekipman: 'FL-03' } })).veri.kapi, 1, 'belge yenilendi; FL-03 hâlâ kullanım dışı');
+  assert.equal((await s.istek('/api/teslim/on', { govde: { ...kimlik('10209'), ekipman: 'FL-04' } })).veri.gecti, true);
   // İşe dönüş eğitimi şartı: açıkken belge isteyen ekipman verilmez (2. kapı), belge istemeyen verilir
   const sart = await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'is_kazasi', baslangic: bugun } });
   assert.equal(sart.durum, 201);
   assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'is_kazasi', baslangic: bugun } })).durum, 409, 'aynı sebeple ikinci açık şart olmaz');
-  const sartEngel = (await s.istek("/api/teslim/on", { govde: { kisi: "K-O09", ekipman: "FL-04" } })).veri;
+  const sartEngel = (await s.istek("/api/teslim/on", { govde: { ...kimlik('10209'), ekipman: "FL-04" } })).veri;
   assert.equal(sartEngel.kapi, 2);
   assert.match(sartEngel.neden, /İş kazası sonrası işe dönüş nedeniyle ilave eğitim bekleniyor/);
   const bosTerminal = (await s.istek('/api/kiosk')).veri.ekipmanlar.find((x) => x.tur === 'terminal' && x.gorunen === 'bosta').kod; // örnek veri değişince elle kod düzeltmek gerekmesin
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: bosTerminal } })).veri.gecti, true, 'el terminali belge istemez');
+  assert.equal((await s.istek('/api/teslim/on', { govde: { ...kimlik('10209'), ekipman: bosTerminal } })).veri.gecti, true, 'el terminali belge istemez');
   assert.ok((await s.istek('/api/belgeler')).veri.egitimSartlari.some((x) => x.kisi === 'K-O09' && x.egitim === null));
   assert.equal((await s.istek(`/api/egitim-sarti/${sart.veri.id}/verildi`, { govde: { tarih: bugun } })).durum, 200);
-  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true, 'eğitim verilince kapı açılır');
+  assert.equal((await s.istek('/api/teslim/on', { govde: { ...kimlik('10209'), ekipman: 'FL-04' } })).veri.gecti, true, 'eğitim verilince kapı açılır');
   assert.ok((await s.istek('/api/denetim')).veri.kayitlar.some((x) => x.eylem === 'egitim_verildi'));
   const k = await s.istek('/api/kalici', { govde: { ekipman: 'TB-03', kisi: 'K-SARSLAN', not: 'Kılıf ve şarj aleti' } });
   assert.equal(k.durum, 201);
@@ -193,7 +196,7 @@ test('kurum: kiosk kodu, sicil + PIN, kilit, amir girişi, fotoğraf temizliği'
   db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, pin) VALUES ('K-20417', '20417', 'Ali Yılmaz', 'calisan', 1, ?)", pin);
   db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, eposta, parola) VALUES ('K-Y10101', '10101', 'Ayşe Koç', 'amir', 1, 'ayse@firma.test', ?)", s.app.parolaOzeti('cok-gizli-parola-2'));
   db.run("INSERT INTO ekipman (kod, tur, ad, bolge, durum) VALUES ('T-01', 'terminal', 'El terminali 1', 'Dolap', 'uygun')");
-  assert.equal((await s.istek('/api/katalog')).veri.kisiler.length, 0, 'kurumda kişi listesi dışarı verilmez');
+  assert.equal((await s.istek('/api/katalog')).veri.demoKimlikler.length, 0, 'kurumda örnek kimlik verilmez');
   assert.equal((await s.istek('/api/ekipman/T-01')).durum, 403, 'kiosk kodu yoksa kapalı');
   const kart = await s.istek(`/api/ekipman/T-01?k=${KIOSK}`);
   assert.equal(kart.durum, 200);
@@ -364,10 +367,10 @@ test('web kancası: ekipman kullanım dışına düşünce imzalı olay gider (k
   await s.istek('/api/rol', { govde: { rol: 'calisan' } });
   const e = (await s.istek('/api/ekipman/FL-03')).veri;
   const evet = Object.fromEntries(e.liste.map((m) => [m, true]));
-  const hayir = await s.istek('/api/teslim', { govde: { kisi: 'K-O01', ekipman: 'FL-02', cevaplar: { ...evet, 'Lastiklerde hasar yok': false } } });
+  const hayir = await s.istek('/api/teslim', { govde: { ...kimlik('10201'), ekipman: 'FL-02', cevaplar: { ...evet, 'Lastiklerde hasar yok': false } } });
   assert.equal(hayir.veri.kapi, 4);
-  assert.equal((await s.istek('/api/teslim', { govde: { kisi: 'K-O04', ekipman: 'FL-03', cevaplar: evet } })).durum, 201);
-  assert.equal((await s.istek('/api/iade', { govde: { kisi: 'K-O04', ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık' } })).durum, 200);
+  assert.equal((await s.istek('/api/teslim', { govde: { ...kimlik('10204'), ekipman: 'FL-03', cevaplar: evet } })).durum, 201);
+  assert.equal((await s.istek('/api/iade', { govde: { ...kimlik('10204'), ekipman: 'FL-03', durum: 'hasarli', not: 'Sağ ayna kırık' } })).durum, 200);
   // Kayıp şüphesinden "bulundu" ile hasarlı alınan ekipman da aynı olayı gönderir (N1)
   await s.istek('/api/rol', { govde: { rol: 'amir' } });
   const ts03 = (await s.istek('/api/ekipman/TS-03')).veri.kimde.zimmet;
@@ -402,4 +405,42 @@ test('İngilizce CSV: durum, tür ve bölge de İngilizce (N7)', async (t) => {
     }
     assert.ok(tr.slice(1).some((r) => r.includes('Boşta')), 'Türkçesi değişmez');
   }
+});
+
+// Kullanıcının kör testi (17 Aralık 2026): forklift üzerindeyken reach truck alınabiliyordu; kioskta kalabalık listeden
+// herhangi biri seçilip onun adına işlem yapılabiliyordu.
+test('kör test: bir kişi aynı anda tek araç alır; kimse başkasının adına işlem yapamaz', async (t) => {
+  const s = await sunucu({}, () => Date.parse('2026-12-17T09:00:00Z'));
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  const bos = (await s.istek('/api/kiosk')).veri.ekipmanlar.filter((e) => !e.kimde && e.durum === 'uygun' && !['gecti', 'yok', 'uygunsuz'].includes(e.kontrol.durum));
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  const al = async (kisi, tur) => {
+    const e = (await s.istek(`/api/ekipman/${bos.find((x) => x.tur === tur && !x.alindi).kod}`)).veri;
+    const r = await s.istek('/api/teslim', { govde: { ...kisi, ekipman: e.kod, cevaplar: Object.fromEntries(e.liste.map((m) => [m, true])) } });
+    if (r.veri.tamam) bos.find((x) => x.kod === e.kod).alindi = true;
+    return { ...r.veri, http: r.durum, kod: e.kod };
+  };
+  const kemal = kimlik('10204');
+  const f = await al(kemal, 'forklift');
+  assert.equal(f.tamam, true);
+  const ikinci = await al(kemal, 'reach');
+  assert.equal(ikinci.kapi, 3);
+  assert.equal(ikinci.neden, `Üzerinde ${f.kod} var. Aynı anda tek araç kullanılır; önce onu iade et.`);
+  // Aynı anda gelen iki istekten yalnız biri geçer
+  assert.equal((await s.istek('/api/iade', { govde: { ...kemal, ekipman: f.kod, durum: 'saglam' } })).durum, 200);
+  const [a, b] = await Promise.all([al(kemal, 'forklift'), al(kemal, 'reach')]);
+  assert.equal([a, b].filter((x) => x.tamam).length, 1, 'aynı anda iki araç');
+
+  const katalog = (await s.istek('/api/katalog')).veri;
+  assert.equal(katalog.kisiler, undefined, 'kişi listesi dışarı verilmez');
+  // Kişi kodu kimlik sayılmaz; sicil PIN'siz ya da yanlış PIN'le geçmez; oturumdaki çalışan adına sessizce işlem yapılmaz
+  assert.equal((await al({ kisi: 'K-O01' }, 'telsiz')).http, 400);
+  assert.equal((await al({ sicil: '10201' }, 'telsiz')).http, 400);
+  assert.equal((await al({ sicil: '10201', pin: kemal.pin }, 'telsiz')).http, 401);
+  assert.equal((await s.istek('/api/benim', { govde: { sicil: '10201', pin: kemal.pin } })).durum, 401, 'başkasının listesi açılmaz');
+  // Amir sicilsiz işlemde yalnız kendi adına alır; gönderilen kişi kodu dikkate alınmaz
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
+  assert.equal((await al({ kisi: 'K-O01' }, 'telsiz')).ad, 'Ayşe Koç');
 });

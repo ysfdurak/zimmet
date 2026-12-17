@@ -23,7 +23,10 @@ SICIL = {}
 
 def kimlik_gir(sayfa):
     """Kurumda her teslim ve iadede: sicil + PIN (ortak tablette önceki kişinin oturumu açık kalmasın)."""
-    if not KURUM_PAROLA:
+    if not KURUM_PAROLA:  # demo: örnek çalışanın kimliği tek dokunuşla dolar (amir kendi adına boş bırakır)
+        ornek = sayfa.locator(".ornek-kimlik button")
+        if ornek.count():
+            ornek.first.click()
         return
     satir = sayfa.locator(".pin-satir").first
     if satir.count():

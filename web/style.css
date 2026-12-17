@@ -183,8 +183,6 @@ details > summary { cursor: pointer; color: var(--ana); font-weight: 600; }
 }
 
 /* Kiosk */
-.kim-serit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--ana-acik); border-radius: var(--r); padding: 10px 12px; margin-bottom: 14px; }
-.kim-serit select { width: auto; min-width: 210px; }
 .tur-baslik { margin: 18px 0 8px; font-size: 1rem; color: var(--soluk); }
 .ekipman-izgara { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .ekipman-kutu { display: block; text-decoration: none; color: inherit; background: var(--kart); border: 1px solid var(--cizgi); border-left: 5px solid var(--iyi); border-radius: var(--r); padding: 10px 12px; min-height: 76px; }

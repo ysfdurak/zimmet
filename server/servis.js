@@ -6,7 +6,7 @@
 //   kisi   : teslim alan ya da iade eden çalışan. Kioskta her işlemde ayrıca doğrulanır (demoda listeden seçilir,
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
-import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul } from '../src/cekirdek/katalog.js';
+import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
 import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, gorunenDurum, gunFark, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, sayimKarsilastir, tarihYaz, teslimKapilari } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 
@@ -86,8 +86,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
         turler: TURLER, belgeTurleri: BELGE_TURLERI, ayarlar: AYARLAR, vardiyalar: VARDIYALAR,
         kapilar: KAPI_ADLARI, iadeDurumlari: IADE_DURUMLARI, ekipmanDurumlari: EKIPMAN_DURUMLARI, sahneler: SAHNELER, egitimSebepleri: EGITIM_SEBEPLERI, imzaTurleri: IMZA_TURLERI,
         roller: Object.fromEntries(Object.entries(ROLLER).map(([k, v]) => [k, v.ad])),
-        // Kişi listesi yalnız demoda (kioskta "kimsin?" seçimi). Kurumda kiosk sicil + PIN ister, adlar dışarı verilmez.
-        kisiler: demo ? KISILER.map(({ kod, sicil, ad, rol, vardiya }) => ({ kod, sicil, ad, rol, vardiya })) : [],
+        // Kişi listesi dışarı verilmez: kiosk sicil + PIN ister. Demoda üç örnek çalışanın sicil ve PIN'i yazılır.
+        demoKimlikler: demo ? DEMO_KIMLIKLER.map((d) => { const k = KISILER.find((x) => x.kod === d.kisi); return { ad: k.ad, sicil: k.sicil, pin: demoPin(k.sicil), not: d.not }; }) : [],
       };
     },
 

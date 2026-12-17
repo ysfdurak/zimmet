@@ -15,7 +15,8 @@ export const BELGE_TURLERI = [
 /**
  * Ekipman türleri.
  * belge: teslim için gereken belge · enCok: bir kişide aynı anda en çok kaç tane · liste: vardiya başı kontrol maddeleri
- * (hepsi "evet" olmalı) · periyotAy: periyodik kontrol (yoksa null) · kalici: vardiyalık değil, tutanakla uzun süreli zimmet
+ * (hepsi "evet" olmalı) · arac: sürülen araç; bir kişi aynı anda tek araç kullanır (forklift üzerindeyken reach truck verilmez),
+ * el terminali, telsiz ve kemer araçla birlikte taşınır · periyotAy: periyodik kontrol (yoksa null) · kalici: vardiyalık değil, tutanakla uzun süreli zimmet
  *
  * Kıyas (Aralık 2026, docs/KIYAS.md): forklift listesine ÇSGB "Forkliftlerle Güvenli Çalışma Rehberi"nin günlük kontrol
  * maddelerinden hidrolik kaçağı ve operatör emniyet kemeri, kemere düşüş göstergesi eklendi. Düşüşü tutan ya da kullanım
@@ -27,11 +28,11 @@ export const TURLER = [
     liste: [__n('Ekran sağlam, dokunmatik çalışıyor'), __n('Pil en az %50'), __n('Barkod okuyucu okuyor')] },
   { kod: 'telsiz', ad: __n('Telsiz'), belge: null, enCok: 1, periyotAy: null, kalici: false,
     liste: [__n('Pil dolu'), __n('Anten ve kasa sağlam'), __n('Kanal 3\'te ses denemesi yapıldı')] },
-  { kod: 'forklift', ad: __n('Forklift'), belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
+  { kod: 'forklift', ad: __n('Forklift'), belge: 'forklift', enCok: 1, arac: true, periyotAy: 12, kalici: false,
     liste: [__n('Fren ve el freni tutuyor'), __n('Korna ve geri vites ikazı çalışıyor'), __n('Çatal ve zincirde çatlak ya da gevşeklik yok'), __n('Hidrolik hortum ve silindirlerde yağ kaçağı yok'), __n('Operatör emniyet kemeri takılıyor'), __n('Akü seviyesi yeterli'), __n('Lastiklerde hasar yok')] },
-  { kod: 'reach', ad: __n('Reach truck'), belge: 'forklift', enCok: 1, periyotAy: 12, kalici: false,
+  { kod: 'reach', ad: __n('Reach truck'), belge: 'forklift', enCok: 1, arac: true, periyotAy: 12, kalici: false,
     liste: [__n('Fren tutuyor'), __n('Korna ve ikaz ışığı çalışıyor'), __n('Direk ve çatalda hasar yok'), __n('Hidrolik yağ kaçağı yok'), __n('Akü seviyesi yeterli')] },
-  { kod: 'transpalet', ad: __n('Akülü transpalet'), belge: 'transpalet', enCok: 1, periyotAy: null, kalici: false,
+  { kod: 'transpalet', ad: __n('Akülü transpalet'), belge: 'transpalet', enCok: 1, arac: true, periyotAy: null, kalici: false,
     liste: [__n('Fren çalışıyor'), __n('Kol ve tekerlekler sağlam'), __n('Akü yeterli')] },
   { kod: 'kemer', ad: __n('Yüksekte çalışma emniyet kemeri'), belge: 'yuksekte', enCok: 1, periyotAy: 12, kalici: false,
     liste: [__n('Dikiş ve kayışlarda yırtık yok'), __n('Tokalar kilitleniyor'), __n('Lanyard ve kanca sağlam'), __n('Düşüş göstergesi açılmamış (kemer bir düşüşü tutmadı)')] },
@@ -60,6 +61,18 @@ export const KISILER = [
   { kod: 'K-TOZTURK', sicil: '10102', ad: 'Tolga Öztürk', rol: 'amir', vardiya: 2 },
   { kod: 'K-SARSLAN', sicil: '10103', ad: 'Selin Arslan', rol: 'amir', vardiya: 3 },
   { kod: 'K-NBOZKURT', sicil: '10001', ad: 'Nihat Bozkurt', rol: 'yonetici', vardiya: null },
+];
+
+/**
+ * Demo kimlikleri. Demoda da kişi listeden seçilmez: sicil ve PIN girilir, sahada olduğu gibi. Listeden seçtirmek
+ * "kalabalık listede kendini ara" ve "başkası adına işlem yap" izlenimi veriyordu (17 Aralık 2026, kullanıcı denemesi).
+ * Demo PIN'i gizli değildir; ekranda üç örnek çalışan için yazılır.
+ */
+export const demoPin = (sicil) => `1${sicil}`;
+export const DEMO_KIMLIKLER = [
+  { kisi: 'K-O04', not: __n('belgeleri tamam') },
+  { kisi: 'K-O09', not: __n('forklift belgesi dolmuş') },
+  { kisi: 'K-O14', not: __n('dönüş eğitimi bekliyor') },
 ];
 
 /** Roller ve yetkileri. Sunucu her istekte buna bakar. */
