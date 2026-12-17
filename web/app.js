@@ -765,7 +765,7 @@ function egitimSartlariBolumu(b, yonetici) {
     s.egitim == null ? el('span', { class: 'rozet kotu' }, __('{0} bekleniyor', [s.egitimAd])) : el('span', { class: 'rozet iyi' }, __('{0} verildi {1}', [s.egitimAd, tarih(s.egitim)])),
     yonetici && s.egitim == null ? egitimVerildiFormu(s) : null);
   const kart = el('section', { class: 'kart' }, el('h2', {}, __('İşe dönüş eğitimi')),
-    el('p', { class: 'soluk kucuk' }, __('6 aydan uzun ayrılıktan dönen çalışana bilgi yenileme, iş kazasından dönen çalışana ilave eğitim verilir (2 Nisan 2026 eğitim yönetmeliği). Şart açıkken belge isteyen ekipman (forklift, reach truck, transpalet, emniyet kemeri) verilmez. Hangi ekipman için şart sayılacağını kurumunuzun İSG uzmanıyla belirleyin.')),
+    el('p', { class: 'soluk kucuk' }, __('6 aydan uzun ayrılıktan dönen çalışana bilgi yenileme, iş kazası ya da meslek hastalığı sonrası işe dönen çalışana ilave eğitim verilir (2 Nisan 2026 eğitim yönetmeliği). Şart açıkken belge isteyen ekipman (forklift, reach truck, transpalet, emniyet kemeri) verilmez. Hangi ekipman için şart sayılacağını kurumunuzun İSG uzmanıyla belirleyin.')),
     acik.length || kapali.length ? el('ul', { class: 'liste' }, [...acik, ...kapali].map(satir)) : el('p', { class: 'soluk' }, __('Açık şart yok.')));
   if (yonetici) {
     const kisi = kisiSecimi(b.kisiler.map((k) => [k.kod, k.ad]));

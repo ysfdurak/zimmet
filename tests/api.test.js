@@ -133,6 +133,22 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.ok((await s.istek('/api/belgeler')).veri.egitimSartlari.some((x) => x.kisi === 'K-O09' && x.egitim === null));
   assert.equal((await s.istek(`/api/egitim-sarti/${sart.veri.id}/verildi`, { govde: { tarih: bugun } })).durum, 200);
   assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true, 'eğitim verilince kapı açılır');
+  // Meslek hastalığı sonrası işe dönüş (yönetmelik m. 19, ikincil kaynaklara göre): ayrı sebep; aynı kişide iş kazası şartıyla birlikte açılabilir
+  const mh = await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'meslek_hastaligi', baslangic: bugun } });
+  assert.equal(mh.durum, 201, 'meslek hastalığı şartı kaydedilir');
+  assert.match((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.neden, /Meslek hastalığı sonrası işe dönüş nedeniyle ilave eğitim bekleniyor/);
+  assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'meslek_hastaligi', baslangic: bugun } })).durum, 409, 'aynı sebeple ikinci açık şart olmaz');
+  const ik = await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'is_kazasi', baslangic: bugun } });
+  assert.equal(ik.durum, 201, 'iş kazası ve meslek hastalığı ayrı olaylar: ikisi birden açık olabilir');
+  const gecersiz = await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O09', sebep: 'grip', baslangic: bugun } });
+  assert.equal(gecersiz.durum, 400);
+  assert.match(gecersiz.veri.hata, /iş kazası ya da meslek hastalığı olmalı/);
+  assert.deepEqual((await s.istek('/api/belgeler')).veri.egitimSartlari.filter((x) => x.kisi === 'K-O09' && x.egitim === null).map((x) => x.sebepAd).sort(),
+    ['Meslek hastalığı sonrası işe dönüş', 'İş kazası sonrası işe dönüş']);
+  await s.istek(`/api/egitim-sarti/${mh.veri.id}/verildi`, { govde: { tarih: bugun } });
+  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.kapi, 2, 'bir şart kapanınca öteki hâlâ kapatır');
+  await s.istek(`/api/egitim-sarti/${ik.veri.id}/verildi`, { govde: { tarih: bugun } });
+  assert.equal((await s.istek('/api/teslim/on', { govde: { kisi: 'K-O09', ekipman: 'FL-04' } })).veri.gecti, true, 'iki eğitim de verilince kapı açılır');
   assert.ok((await s.istek('/api/denetim')).veri.kayitlar.some((x) => x.eylem === 'egitim_verildi'));
   const k = await s.istek('/api/kalici', { govde: { ekipman: 'TB-03', kisi: 'K-SARSLAN', not: 'Kılıf ve şarj aleti' } });
   assert.equal(k.durum, 201);
@@ -238,7 +254,10 @@ test('kurum: kiosk kodu olmadan başlamaz; MCP anahtarsız açılmaz', () => {
 });
 
 test('MCP: anahtar ister, araçlar salt okuma, vitrin verisi döner', async (t) => {
-  const s = await sunucu({ MCP_ENABLED: 'true', MCP_ANAHTARLARI: MCP_ANAHTAR });
+  // Sabit saat: kayıp şüphesi sayısı örnek verinin günün saatine göre yaşına bağlı (gerçek saatle bazı saatlerde 2 çıkıyordu)
+  const gunduz = new Date();
+  gunduz.setUTCHours(7, 0, 0, 0); // TR 10:00
+  const s = await sunucu({ MCP_ENABLED: 'true', MCP_ANAHTARLARI: MCP_ANAHTAR }, () => gunduz.getTime());
   t.after(s.kapat);
   const mcp = (govde, anahtar = MCP_ANAHTAR) => s.istek('/mcp', { govde, basliklar: { accept: 'application/json, text/event-stream', ...(anahtar ? { authorization: `Bearer ${anahtar}` } : {}) } });
   assert.equal((await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, null)).durum, 401);

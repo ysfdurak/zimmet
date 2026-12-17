@@ -11,9 +11,16 @@
 //   fotograf     hasar fotoğrafları: demoda hazır sahne kodu, kurumda diskteki dosya
 //   oturum       amir ve yönetici oturumları (yalnız kurum); pin_deneme yanlış PIN sayacı
 //   denetim      kim, ne zaman, neyi değiştirdi (yalnız eklenir)
-//   egitim_sarti işe dönüş eğitimi şartı (6 aydan uzun ayrılık, iş kazası); egitim NULL ise açık, 2. kapıyı kapatır
+//   egitim_sarti işe dönüş eğitimi şartı (6 aydan uzun ayrılık, iş kazası, meslek hastalığı); egitim NULL ise açık, 2. kapıyı kapatır
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+
+// egitim_sarti.sebep kısıtı src/cekirdek/katalog.js › EGITIM_SEBEPLERI ile aynı olmalı (tests/meslek-hastaligi.test.js).
+const EGITIM_SARTI = `
+  CREATE TABLE IF NOT EXISTS egitim_sarti (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kisi TEXT NOT NULL REFERENCES kisi(kod), sebep TEXT NOT NULL CHECK (sebep IN ('uzun_ayrilik', 'is_kazasi', 'meslek_hastaligi')),
+    baslangic INTEGER NOT NULL, egitim INTEGER, ekleyen TEXT NOT NULL, kapatan TEXT, tarih INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS egitim_sarti_kisi ON egitim_sarti (kisi, egitim);`;
 
 const SEMA = `
   CREATE TABLE IF NOT EXISTS meta (anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL);
@@ -50,10 +57,7 @@ const SEMA = `
   CREATE TABLE IF NOT EXISTS pin_deneme (sicil TEXT PRIMARY KEY, sayi INTEGER NOT NULL, son INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS denetim (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, kim TEXT NOT NULL, eylem TEXT NOT NULL, nesne TEXT, ayrinti TEXT);
-  CREATE TABLE IF NOT EXISTS egitim_sarti (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, kisi TEXT NOT NULL REFERENCES kisi(kod), sebep TEXT NOT NULL CHECK (sebep IN ('uzun_ayrilik', 'is_kazasi')),
-    baslangic INTEGER NOT NULL, egitim INTEGER, ekleyen TEXT NOT NULL, kapatan TEXT, tarih INTEGER NOT NULL);
-  CREATE INDEX IF NOT EXISTS egitim_sarti_kisi ON egitim_sarti (kisi, egitim);
+  ${EGITIM_SARTI}
 `;
 
 /** Eski dosyalara sonradan eklenen sütunlar (CREATE TABLE IF NOT EXISTS var olan tabloya sütun eklemez). */
@@ -88,6 +92,25 @@ function gocler(db) {
     db.exec('ALTER TABLE zimmet ADD COLUMN teslim_notu TEXT');
     // Kalıcı zimmetin teslim notu eskiden iade_notu sütunundaydı (iadede üstüne yazılıyordu); açık olanlarınki taşınır.
     db.exec('UPDATE zimmet SET teslim_notu = iade_notu, iade_notu = NULL WHERE kalici = 1 AND iade IS NULL');
+  }
+  // 0.3.3: meslek hastalığı sonrası işe dönüş (yönetmelik RG 02.04.2026; ikincil kaynaklara göre m. 19). SQLite CHECK
+  // kısıtını yerinde değiştiremez: tablo yeni kısıtla kurulur, satırlar id'leriyle aynen taşınır (sebepler değişmez),
+  // AUTOINCREMENT sayacı korunur (silinmiş numara yeniden verilmesin), dizin yeniden kurulur. Hepsi tek işlemde.
+  const egitimSql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'egitim_sarti'").get()?.sql || '';
+  if (!egitimSql.includes("'meslek_hastaligi'")) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const sayac = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'egitim_sarti'").get()?.seq;
+      db.exec(`ALTER TABLE egitim_sarti RENAME TO egitim_sarti_eski; DROP INDEX IF EXISTS egitim_sarti_kisi; ${EGITIM_SARTI}
+        INSERT INTO egitim_sarti (id, kisi, sebep, baslangic, egitim, ekleyen, kapatan, tarih)
+          SELECT id, kisi, sebep, baslangic, egitim, ekleyen, kapatan, tarih FROM egitim_sarti_eski;
+        DROP TABLE egitim_sarti_eski;`);
+      if (sayac != null) db.prepare("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'egitim_sarti'").run(sayac);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
   }
 }
 
