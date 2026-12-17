@@ -84,14 +84,23 @@ export const AYARLAR = {
 };
 
 /**
- * İşe dönüş eğitimi şartları (Güncellik Radarı, 30 Kasım 2026). Çalışanların İSG Eğitimlerinin Usul ve Esasları
- * Hakkında Yönetmelik (2 Nisan 2026): altı aydan uzun ayrılıkta işe dönüşte bilgi yenileme eğitimi, iş kazası ya da
- * meslek hastalığı sonrası işe dönüşte ilave eğitim. Şart açıkken belge isteyen ekipman verilmez (2. kapı).
- * [doğrulanacak: Resmî Gazete metni ve İSG uzmanı; eğitimin hangi ekipmanlar için şart sayılacağı kurum kararıdır]
+ * İşe dönüş eğitimi şartları (Güncellik Radarı, 30 Kasım 2026; meslek hastalığı 17 Aralık 2026). Çalışanların İş Sağlığı
+ * ve Güvenliği Eğitimlerinin Usul ve Esasları Hakkında Yönetmelik (RG 02.04.2026, sayı 33212):
+ *   - altı aydan fazla işten uzak kalana, tekrar işe başlatılmadan önce bilgi yenileme eğitimi (ikincil kaynaklara göre m. 18);
+ *   - iş kazası geçiren veya meslek hastalığına yakalanan çalışana, işe dönüşünde çalışmaya başlamadan önce ilave eğitim
+ *     (ikincil kaynaklara göre m. 19).
+ * Hükümler ÇSGB İSG Genel Müdürlüğü'nün "Çalışanların İş Sağlığı ve Güvenliği Eğitimleri Uygulama Rehberi" (Nisan 2026,
+ * s. 10-11, "Bilgi Yenileme Eğitimi" ve "İş Kazası Geçiren veya Meslek Hastalığına Yakalanan Çalışana Verilecek İlave Eğitim")
+ * ile doğrulandı. Madde numaraları Resmî Gazete metninden okunamadı (Hukuki Haber yayını); RG metniyle teyit bekleniyor.
+ * İş kazası ve meslek hastalığı ayrı sebeptir: ilave eğitim olayın kendi sebepleri ve korunma yolları üzerinedir (Rehber s. 11),
+ * bu yüzden ikisi aynı kişide birlikte açık olabilir ve her biri kendi eğitimiyle kapanır.
+ * Şart açıkken belge isteyen ekipman verilmez (2. kapı). Eğitimin hangi ekipmanlar için şart sayılacağı kurum kararıdır.
+ * Yeni sebep eklenirse server/store.js'teki CHECK kısıtı ve göçü de değişir (tests/meslek-hastaligi.test.js denetler).
  */
 export const EGITIM_SEBEPLERI = {
   uzun_ayrilik: { ad: __n('6 aydan uzun ayrılık'), egitim: __n('bilgi yenileme eğitimi') },
   is_kazasi: { ad: __n('İş kazası sonrası işe dönüş'), egitim: __n('ilave eğitim') },
+  meslek_hastaligi: { ad: __n('Meslek hastalığı sonrası işe dönüş'), egitim: __n('ilave eğitim') },
 };
 
 /**

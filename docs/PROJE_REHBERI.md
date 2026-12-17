@@ -127,6 +127,7 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 | `uretici.test.js` | Aynı an aynı veri; günün 12 farklı saatinde: üst üste zimmet yok, gelecekte kayıt yok, 3. kapıyı ihlal eden açık zimmet yok, kullanım dışı ekipman kimsenin üzerinde değil; hikâyeler yerinde |
 | `api.test.js` | Güvenlik başlıkları, dizin gezme yok, başka siteden istek reddi; demo akışı (belge kapısı, teslim, ikinci forklift reddi, başkasının iadesi reddi, notsuz hasar reddi, "hayır" ile kullanım dışı, kayıp kararı, kontrolü geçmiş ekipmanın geri açılmaması, belgeyi yalnız yönetici girer, kalıcı zimmet ve tutanak); kurum (kiosk kodu, yanlış PIN, 5 denemede kilit, kioskta ad görünmez, amir girişi ve adına iade, EXIF silme); MCP anahtarı ve salt okuma; bağlanmamış fotoğrafın silinmesi |
 | `kayit-dogrulugu.test.js` | Günün üç saatinde (01:30, 14:00, 23:50): uygunsuz kontrol onarım notuyla açılmaz, eski kontrol yeniyi ezmez, teslim notu iadede silinmez, kayıp iade sayılmaz, CSV ile ekran aynı durum adını yazar, gün sayıları takvimden; eski veritabanının göçü |
+| `meslek-hastaligi.test.js` | Meslek hastalığı sebebi 2. kapıyı kapatır; CHECK kısıtı katalogla aynı; eski dosyanın göçünde şartlar, id'ler, sayaç ve dizin korunur |
 | `veri-kurallari.test.js` | Örnek veri uygulamanın kapılarını çiğneyemez: belgesi olmayan, eğitim bekleyen ya da ayrılıktaki kişide hareket yok; deneme turunun üç adımı her saatte yazdığı kapıda durur (üç gün, yarım saat arayla) |
 | `tests/ekran/` (ekran testleri) | Aynı sayı her ekranda aynı mı, TR/EN eşit mi, geçersiz giriş, boş form, CSV, rastgele iş sırasında kurallar, 360 ve 1366 px'te düzen |
 | `tests/tarayici/duman_test.py` | 8 sayfa üç görünümde (masaüstü, koyu, telefon), kioskta bir teslim ve iade; konsol hatası, CSP ihlali, yatay taşma yok |
@@ -185,16 +186,35 @@ Ders: Testler işlemin sonucunu (sonuç kartı) doğruluyordu, ekrandaki *bütü
 
 ## 8b. Mevzuat güncellemesi (Güncellik Radarı, 30 Kasım 2026)
 
-İki yönetmelik değişikliği koda kural olarak girdi. İkisi de **[doğrulanacak]**: kaynaklar ikincil özetti; Resmî Gazete metni ve İSG uzmanıyla teyit edilmeli.
+İki yönetmelik değişikliği koda kural olarak girdi. Doğrulama durumu (17 Aralık 2026):
+
+- **Eğitim yönetmeliği:** hükümler Bakanlığın kendi rehberiyle doğrulandı: ÇSGB İSG Genel Müdürlüğü, *Çalışanların İş
+  Sağlığı ve Güvenliği Eğitimleri Uygulama Rehberi*, Nisan 2026, s. 10 ("Bilgi Yenileme Eğitimi") ve s. 11 ("İş Kazası
+  Geçiren veya Meslek Hastalığına Yakalanan Çalışana Verilecek İlave Eğitim"). Rehber madde numarası vermiyor. Madde
+  numaraları **ikincil kaynaklara göre m. 18 ve m. 19** (Hukuki Haber yayını, RG 02.04.2026, sayı 33212); Resmî Gazete
+  ve mevzuat.gov.tr bu oturumda açılamadığı için RG metniyle teyit bekliyor. Hangi ekipmanın kapsanacağı yine İSG uzmanıyla belirlenir.
+- **İş ekipmanları yönetmeliği:** hâlâ **[doğrulanacak]**: kaynak ikincil özet; Resmî Gazete metni ve İSG uzmanıyla teyit edilmeli.
 
 | Değişiklik | Kodda ne oldu | Nerede |
 | --- | --- | --- |
 | İş ekipmanları yönetmeliği (23.12.2025): İSG-KATİP'te sözleşmesi olmadan düzenlenen periyodik kontrol raporu geçersiz; güvenli e-imzalı rapor geçerli; işletme dışında kullanılan seyyar ekipmanla birlikte son rapor bulunmalı | "Uygun" kontrol kaydı İSG-KATİP onayı ve imza türü olmadan alınmaz (`kontrolRaporu`). Rapor no ve imza türü ekipmanda saklanır (`son_rapor`), kiosk/QR ve detay sayfasında "Son rapor" satırı görünür. Uygunsuz sonuç her durumda kullanım dışına alır | `src/cekirdek/kurallar.js`, `server/servis.js › kontrolKaydet` |
-| İSG eğitimleri yönetmeliği (2.4.2026): 6 aydan uzun ayrılıkta bilgi yenileme, iş kazası sonrası işe dönüşte ilave eğitim | Yönetici kişiye "işe dönüş eğitimi şartı" koyar (`egitim_sarti` tablosu). Şart açıkken belge isteyen ekipman verilmez (2. kapı); "Eğitim verildi" deyince kapı açılır. Demo: Okan Güler | `teslimKapilari`, Belgeler sayfası, `/api/egitim-sarti` |
+| İSG eğitimleri yönetmeliği (RG 2.4.2026, 33212): 6 aydan uzun ayrılıkta bilgi yenileme (ikincil kaynaklara göre m. 18), iş kazası **ya da meslek hastalığı** sonrası işe dönüşte ilave eğitim (ikincil kaynaklara göre m. 19) | Yönetici kişiye "işe dönüş eğitimi şartı" koyar (`egitim_sarti` tablosu); sebep üç: 6 aydan uzun ayrılık, iş kazası, meslek hastalığı. Şart açıkken belge isteyen ekipman verilmez (2. kapı); "Eğitim verildi" deyince kapı açılır. Demo: Okan Güler | `teslimKapilari`, Belgeler sayfası, `/api/egitim-sarti` |
 
 **Karar → sonuç:** Eğitim şartı yalnız belge isteyen ekipmanı (forklift, reach truck, transpalet, kemer) kapatır; el terminali ve telsiz verilmeye devam eder. Yönetmelik eğitimi işe dönüş için ister, ekipman için değil; Zimmet'in yapabildiği, riskli ekipmanın teslimini durdurmak. Hangi ekipmanların kapsanacağı kurum kararıdır.
 
 **Biyometri sorusu (Güncellik Radarı, 10 Aralık 2026):** Kurum "teslimi parmak izi ya da yüzle doğrulayalım" derse cevap kurulum belgesinin BT tablosunda: KVKK Kurulu'nun 2026/921 sayılı ilke kararı (29.04.2026, RG 02.06.2026) yalnız mesai takibi için biyometrik veriyi açık rızayla bile orantısız buluyor, kart ve QR'ı yeterli sayıyor. Zimmet'in QR + sicil + PIN tasarımı bu çizgide. Karar ekipman teslimi için değil mesai takibi için verildi; bu yüzden **[doğrulanacak]**, hukukçuya sorulacak. Kaynak: Alomaliye özeti (resmî metin Resmî Gazete 33268).
+
+**İş kazası ve meslek hastalığı neden ayrı sebep? (0.3.3, 17 Aralık 2026)** İlk sürüm yalnız iş kazasını tanıyordu;
+meslek hastalığından dönen operatöre şart açılamıyor, forklift veriliyordu. Yönetmelik ikisini aynı maddede sayar ve
+eğitimin adı aynıdır (ilave eğitim). Yine de ayrı sebep seçildi: (1) şart tablosu her sebebe bir açık şart izin verir;
+tek sebep olsaydı kaza şartı açıkken gelen meslek hastalığı 409 ile reddedilirdi. Oysa ilave eğitim olayın kendi
+sebepleri ve korunma yolları üzerinedir (Rehber s. 11), iki olay iki eğitimdir. (2) Engel metni hangi eğitimin
+beklendiğini adıyla söyler, amir doğru eğitimi planlar. (3) Kalkan'dan gelecek bağ (V2) kaza kaydını `is_kazasi`'na
+bağlar; eski kayıtların anlamı değişmez.
+
+**Göç:** SQLite CHECK kısıtını yerinde değiştiremez. `server/store.js › gocler` eski tabloyu yeni kısıtla yeniden kurar,
+satırları id'leriyle aynen taşır (hiçbir şartın sebebi değişmez), AUTOINCREMENT sayacını ve dizini korur; tek işlemde.
+`tests/meslek-hastaligi.test.js` 0.2.0 dosyasıyla bunu, ayrıca CHECK listesinin `EGITIM_SEBEPLERI` ile aynı kaldığını denetler.
 
 **Kalkan bağı (V2):** Kalkan'da kaza kaydı kapandığında buraya "iş kazası" sebebiyle şart açılacak. Kural iki uygulamada da hazır, bağlayan MCP çağrısı V2'de.
 
@@ -382,6 +402,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-17 | 0.3.3 | Yöntem uygunluğu denetimi: meslek hastalığı sonrası işe dönüş ayrı eğitim şartı sebebi (yönetmelik m. 19, ikincil kaynaklara göre); `egitim_sarti` CHECK göçü (eski şartlar aynen); eğitim yönetmeliği hükümleri ÇSGB Uygulama Rehberi'yle doğrulandı (§8b) |
 | 2026-12-02 | 0.3.0 | Kuruma hazır paket: OIDC (amir/yönetici), Excel'e aktarma, web kancası, yedek, sürüm geçişi testi, /healthz sürüm; yük testi ve alan kapatma hatası (§9c) |
 | 2026-12-02 | 0.1.2 | Pilot çıkışı denetimi (§8): işlemden sonra ekipman kartı güncellenir; türe uygun hasar görselleri; rozet kontrastı AA; telefonda menü satır kırar; odaklanabilir tablolar; pilot bitiş ölçütleri (§9) |
 | 2026-11-30 | 0.1.1 | Güncellik Radarı (§8b): periyodik kontrol raporu (İSG-KATİP, imza türü, rapor no; QR'da son rapor), işe dönüş eğitimi şartı (2. kapı), demo verisi sürüm 2; Node 26. 17 test + duman testi. |

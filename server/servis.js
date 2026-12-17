@@ -431,7 +431,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     egitimSartiEkle(oturum, g) {
       yetki(oturum, 'belge');
       const kisi = kisiAl(g.kisi), an = simdi();
-      if (!EGITIM_SEBEPLERI[g.sebep]) throw new KuralHatasi(__('Sebep 6 aydan uzun ayrılık ya da iş kazası olmalı.'));
+      if (!EGITIM_SEBEPLERI[g.sebep]) throw new KuralHatasi(__('Sebep 6 aydan uzun ayrılık, iş kazası ya da meslek hastalığı olmalı.'));
       const bas = Date.parse(`${String(g.baslangic || '')}T08:00:00+03:00`);
       if (!Number.isFinite(bas) || bas > an + 60 * GUN || bas < an - 365 * GUN) throw new KuralHatasi(__('İşe dönüş tarihi en çok bir yıl önce ya da iki ay sonra olabilir.'));
       if (store.get('SELECT 1 FROM egitim_sarti WHERE kisi = ? AND sebep = ? AND egitim IS NULL', kisi.kod, g.sebep)) throw new KuralHatasi(__('{0} için bu sebeple açık bir şart zaten var.', [kisi.ad]), { durum: 409 });
