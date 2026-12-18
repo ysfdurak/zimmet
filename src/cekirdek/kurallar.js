@@ -34,6 +34,21 @@ export function ayEkle(t, n) {
   d.setUTCDate(Math.min(gun, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
   return d.getTime() - 3 * SAAT;
 }
+/**
+ * Sözlükte gerçekten tanımlı anahtar mı? `SOZLUK[girdi]` doğrudan bakılınca "__proto__", "constructor", "toString" gibi
+ * girdiler de "var" sayılıyordu: "__proto__" iade durumu kayda girdi, imza türü 500 verdi (ön test 18 Aralık 2026).
+ */
+export const anahtarVar = (sozluk, k) => typeof k === 'string' && Object.hasOwn(sozluk, k);
+/**
+ * "YYYY-AA-GG" → o günün verilen saati (Türkiye). Takvimde olmayan gün NaN döner: Date.parse 30 Şubat'ı sessizce 2 Mart'a
+ * çeviriyordu, belge bitişi kullanıcının yazmadığı bir güne kaydoluyordu (ön test 18 Aralık 2026).
+ */
+export function gunOku(v, saat = '12:00:00') {
+  const s = String(v ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+  const t = Date.parse(`${s}T${saat}+03:00`);
+  return Number.isFinite(t) && new Date(t + 3 * SAAT).toISOString().slice(0, 10) === s ? t : NaN;
+}
 /** 17.12.2026 (kayda ve iletiye giren tarih; Türkiye günü). */
 export const tarihYaz = (t) => new Date(t + 3 * SAAT).toISOString().slice(0, 10).split('-').reverse().join('.');
 
@@ -128,7 +143,7 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
 export const IADE_DURUMLARI = { saglam: __n('Sağlam'), hasarli: __n('Hasarlı'), eksik: __n('Eksik parça') };
 /** İade durumu → ekipmanın yeni hali. Hasarlı ve eksik parça ekipmanı kullanım dışı yapar; geri açmak amirin. */
 export function iadeSonucu(durum, not) {
-  if (!IADE_DURUMLARI[durum]) throw new KuralHatasi(__('İade durumu sağlam, hasarlı ya da eksik parça olmalı.'));
+  if (!anahtarVar(IADE_DURUMLARI, durum)) throw new KuralHatasi(__('İade durumu sağlam, hasarlı ya da eksik parça olmalı.'));
   if (durum !== 'saglam' && String(not || '').trim().length < 5) throw new KuralHatasi(__('Hasar ya da eksik parçayı kısaca yaz (amir neyi onaracağını bilmeli).'));
   return durum === 'saglam' ? { ekipmanDurumu: 'uygun', olay: null } : { ekipmanDurumu: 'kullanim_disi', olay: durum === 'hasarli' ? 'hasar' : 'eksik' };
 }
@@ -148,7 +163,7 @@ export const EKIPMAN_DURUMLARI = { uygun: __n('Uygun'), kullanim_disi: __n('Kull
  */
 export function kontrolRaporu({ katip, imza, raporNo }) {
   if (katip !== true) throw new KuralHatasi(__('Raporu düzenleyen kişinin İSG-KATİP\'te bu iş yeriyle sözleşmesi olmalı; sözleşmesiz düzenlenen periyodik kontrol raporu geçersizdir.'), { kod: 'katip' });
-  if (!IMZA_TURLERI[imza]) throw new KuralHatasi(__('Raporun imza türünü seç (güvenli e-imza ya da ıslak imza).'), { kod: 'imza' });
+  if (!anahtarVar(IMZA_TURLERI, imza)) throw new KuralHatasi(__('Raporun imza türünü seç (güvenli e-imza ya da ıslak imza).'), { kod: 'imza' });
   const no = String(raporNo ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
   return { katip: true, imza, no: no || null };
 }

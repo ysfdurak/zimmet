@@ -207,7 +207,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (config.demo) {
       const store = alanlar.ac(c.zimmet_alan, res); // yanıt bitene kadar alan kapanmaz
       if (!store) return { store: null, oturum: null };
-      const rol = ROLLER[c.zimmet_rol] ? c.zimmet_rol : 'amir';
+      const rol = Object.hasOwn(ROLLER, String(c.zimmet_rol)) ? c.zimmet_rol : 'amir';
       const kisi = KISILER.find((k) => k.kod === DEMO_KISI[rol]);
       return { store, oturum: { rol, kisi: kisi.kod, ad: kisi.ad, demo: true } };
     }
@@ -357,7 +357,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (path === '/api/rol' && yontem === 'POST') {
       if (!config.demo) return json(res, 404, { hata: __('Bulunamadı.') });
       const { rol } = await readJson(req);
-      if (!ROLLER[rol]) throw new KuralHatasi(__('Bilinmeyen rol.'));
+      if (typeof rol !== 'string' || !Object.hasOwn(ROLLER, rol)) throw new KuralHatasi(__('Bilinmeyen rol.'));
       cerezYaz(res, 'zimmet_rol', rol, config.demoSaat * 3600);
       return json(res, 200, { rol, ad: ROLLER[rol].ad });
     }

@@ -66,6 +66,7 @@ window.I18N_EN = {
  "Bir sorun oldu": "Something went wrong",
  "Bitiş": "Expiry",
  "Bitiş tarihi 10 yıldan uzun olamaz.": "Expiry date cannot be more than 10 years away.",
+ "Bitiş tarihi geçersiz; takvimde olan bir gün yaz (YYYY-AA-GG).": "End date is not valid; enter a real calendar day (YYYY-MM-DD).",
  "Bitiş tarihi geçmişte olamaz.": "Expiry date cannot be in the past.",
  "Bitiş tarihi türün kurum kuralına göre önerilir; belgedeki tarihi gir. Eski kayıt silinmez, en yeni geçerlidir.": "The expiry date is suggested from the type's company rule; enter the date on the certificate. Old records are not deleted; the newest is valid.",
  "Bitiş: {0}": "Expires: {0}",

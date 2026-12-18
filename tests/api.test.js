@@ -517,3 +517,31 @@ test('ön test: demoda çalışan kioskta, kurumdaki gibi, ekipmanın kimde oldu
   const dolu = (await s.istek('/api/kiosk')).veri.ekipmanlar.find((e) => e.kimde);
   assert.equal((await s.istek(`/api/ekipman/${dolu.kod}`)).veri.kimde.ad, undefined);
 });
+
+// Ön test (18 Aralık 2026, hoyrat): sözlüğe doğrudan bakılınca "__proto__" gibi girdiler "tanımlı" sayılıyordu; takvimde
+// olmayan gün (30 Şubat) Date.parse ile sessizce 2 Mart'a dönüyordu.
+test('ön test: "__proto__" gibi girdiler ve takvimde olmayan gün reddedilir; kayıt bozulmaz, 500 olmaz', async (t) => {
+  const s = await sunucu({}, () => Date.parse('2026-12-17T09:00:00Z'));
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  assert.equal((await s.istek('/api/rol', { govde: { rol: 'constructor' } })).durum, 400, 'bilinmeyen rol');
+  assert.equal((await s.istek('/api/kiosk')).durum, 200);
+  const bos = (await s.istek('/api/kiosk')).veri.ekipmanlar.find((e) => e.tur === 'terminal' && e.gorunen === 'bosta');
+  const evet = Object.fromEntries(bos.liste.map((m) => [m, true]));
+  const al = await s.istek('/api/teslim', { govde: { ...kimlik('10209'), ekipman: bos.kod, cevaplar: evet } });
+  assert.equal(al.durum, 201, JSON.stringify(al.veri));
+  for (const durum of ['__proto__', 'constructor', 'toString']) {
+    assert.equal((await s.istek('/api/iade', { govde: { ...kimlik('10209'), ekipman: bos.kod, durum, not: 'Kasa çatlak görünüyor' } })).durum, 400, `iade durumu ${durum}`);
+  }
+  assert.ok((await s.istek(`/api/ekipman/${bos.kod}`)).veri.kimde, 'zimmet açık kaldı');
+  const kontrol = (imza, tarih = '2026-12-01') => s.istek('/api/ekipman/FL-01/kontrol', { govde: { tarih, uygun: true, katip: true, imza } });
+  assert.equal((await kontrol('__proto__')).durum, 400, 'imza türü');
+  assert.equal((await kontrol('e_imza', '2026-02-30')).durum, 400, '30 Şubat kontrol tarihi');
+  await s.istek('/api/rol', { govde: { rol: 'yonetici' } });
+  assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O01', sebep: '__proto__', baslangic: '2026-12-01' } })).durum, 400, 'eğitim sebebi');
+  assert.equal((await s.istek('/api/egitim-sarti', { govde: { kisi: 'K-O01', sebep: 'is_kazasi', baslangic: '2026-11-31' } })).durum, 400, '31 Kasım');
+  const belge = await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2027-02-30' } });
+  assert.equal(belge.durum, 400, '30 Şubat bitiş');
+  assert.match(belge.veri.hata, /geçersiz/);
+  assert.equal((await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2028-02-29' } })).durum, 201, 'artık yıl 29 Şubat geçerli');
+});
