@@ -517,12 +517,15 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const gecIade = store.all("SELECT alis, iade FROM zimmet WHERE kalici = 0 AND alis > ? AND iade IS NOT NULL AND iade_durumu IS NOT 'kayip'", bas).filter((z) => z.iade - z.alis > AYARLAR.kayipSaat * SAAT).length;
       // Kullanım oranı: türün ekipman-saatinin ne kadarında biri üzerindeydi (kullanım dışı ekipman da paydadadır).
       const kullanim = TURLER.filter((t) => !t.kalici).map((t) => {
-        const adet = EKIPMANLAR.filter((e) => e.tur === t.kod).length;
+        // Adet kurumun kendi ekipman listesinden (tools/ekipman.js) sayılır; katalogdaki örnek liste kurumda yoktur
+        // (ön test 18 Aralık 2026: tek forklifti olan kurumda pano "8 adet" yazıp kullanımı sekizde bire bölüyordu).
+        const adet = store.get('SELECT count(*) n FROM ekipman WHERE tur = ?', t.kod).n;
+        if (!adet) return null;
         const zz = store.all('SELECT z.alis, z.iade FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE e.tur = ? AND z.kalici = 0 AND (z.iade IS NULL OR z.iade > ?)', t.kod, bas);
         const saat = zz.reduce((s, z) => s + (Math.min(z.iade ?? an, an) - Math.max(z.alis, bas)), 0) / SAAT;
         const say = (d) => store.get('SELECT count(*) n FROM ekipman WHERE tur = ? AND durum = ?', t.kod, d).n;
         return { tur: t.kod, ad: t.ad, adet, kullanimDisi: say('kullanim_disi'), kayip: say('kayip'), oran: Math.round((saat / (adet * 30 * 24)) * 100) };
-      });
+      }).filter(Boolean);
       const hafta = [];
       for (let i = 7; i >= 0; i--) {
         const h0 = gunBasi(an) - (i * 7 + 6) * GUN, h1 = gunBasi(an) - i * 7 * GUN + GUN;

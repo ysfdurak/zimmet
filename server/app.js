@@ -349,8 +349,9 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     }
     if (!store) return json(res, 401, { hata: __('Deneme alanın yok ya da süresi doldu. Ana sayfadan yeni bir alan aç.'), kod: 'alan_yok' });
     const servis = servisAl(store);
-    // Kim tam bilgi görür (ekipmanın kimde olduğu, adıyla): demo, giriş yapmış amir/yönetici.
-    const tam = config.demo || !!oturum;
+    // Kim tam bilgi görür (ekipmanın kimde olduğu, adıyla): giriş yapmış amir/yönetici. Demoda "Çalışan" rolü kurumdaki
+    // girişsiz kiosk gibi adları görmez (demo, kimlik ve yetkide kurumun aynısıdır; ön test 18 Aralık 2026).
+    const tam = !!oturum && oturum.rol !== 'calisan';
     const kioskAcik = config.demo || !!oturum || String(q.k || '') === config.kioskKodu;
 
     if (path === '/api/rol' && yontem === 'POST') {

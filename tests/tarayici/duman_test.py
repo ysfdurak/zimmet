@@ -87,6 +87,8 @@ with sync_playwright() as p:
         sahneler = sayfa.eval_on_selector_all(".sahne-sec button span", "els => els.map(e => e.innerText)")
         assert sahneler and not any("terminal" in s.lower() or "telsiz" in s.lower() for s in sahneler), f"{ad}: forklift için ilgisiz görsel: {sahneler}"
         assert any("çatal" in s.lower() for s in sahneler), f"{ad}: forklift hasar görseli yok: {sahneler}"
+        # Hasar seçicisinde "Sağlam ekipman" görseli (onay işaretli) seçili gibi görünüyordu (ön test 18 Aralık 2026)
+        assert not any("sağlam" in s.lower() for s in sahneler), f"{ad}: hasar fotoğrafında sağlam görseli: {sahneler}"
         sayfa.fill("form textarea", "Sol çatal ucunda çatlak")
         sayfa.click(".sahne-sec button:has-text('Çatalda çatlak')")
         sayfa.click("button.cip:has-text('Kemal Aksoy')")

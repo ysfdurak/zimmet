@@ -200,7 +200,9 @@ function fotoSecici({ etiket = __('Fotoğraf (isteğe bağlı)'), enCok = 3, tur
   if (D.demo) {
     const secili = new Set();
     const izgara = el('div', { class: 'sahne-sec', role: 'group', 'aria-label': etiket });
-    for (const s of D.katalog.sahneler.filter((x) => !tur || !x.turler || x.turler.includes(tur))) {
+    // Seçici yalnız hasarlı ya da eksik iadede açılır: "Sağlam ekipman" görseli (köşesinde yeşil onay işareti) seçili gibi
+    // görünüp hasar kaydına çelişkili fotoğraf olarak girebiliyordu (ön test 18 Aralık 2026).
+    for (const s of D.katalog.sahneler.filter((x) => x.kod !== 'saglam' && (!tur || !x.turler || x.turler.includes(tur)))) {
       const b = el('button', { type: 'button', 'aria-pressed': 'false', onclick: () => {
         if (secili.has(s.kod)) secili.delete(s.kod); else if (secili.size < enCok) secili.add(s.kod);
         b.setAttribute('aria-pressed', String(secili.has(s.kod)));

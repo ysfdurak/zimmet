@@ -486,3 +486,34 @@ test('kör test: bir kişi aynı anda tek araç alır; kimse başkasının adın
   await s.istek('/api/rol', { govde: { rol: 'amir' } });
   assert.equal((await al({ kisi: 'K-O01' }, 'telsiz')).ad, 'Ayşe Koç');
 });
+
+// Ön test (18 Aralık 2026): pano, kullanım oranını katalogdaki örnek ekipman sayısına bölüyordu; kurumda tek forklift
+// varken "8 adet" yazıp tam gün kullanılan aracı %12 gösteriyordu. Kurumda olmayan tür (telsiz) panoda %0 diye çıkıyordu.
+test('ön test: pano kullanım oranı kurumun kendi ekipman sayısıyla hesaplanır', async (t) => {
+  const an = Date.parse('2026-12-18T09:00:00Z');
+  const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK }, () => an);
+  t.after(s.kapat);
+  const db = s.app.kurumStore;
+  db.run("INSERT INTO kisi (kod, sicil, ad, rol, eposta, parola) VALUES ('K-Y1', '10001', 'Yönetici', 'yonetici', 'yon@firma.test', ?)", s.app.parolaOzeti('cok-gizli-parola-3'));
+  db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya) VALUES ('K-20417', '20417', 'Ali Yılmaz', 'calisan', 1)");
+  db.run("INSERT INTO ekipman (kod, tur, ad, bolge, durum, son_kontrol) VALUES ('FL-01', 'forklift', 'Forklift 1', 'Şarj', 'uygun', ?)", an - 30 * 86_400_000);
+  // 30 gün boyunca hep birinin üzerinde: kullanım %100 olmalı
+  db.run("INSERT INTO zimmet (id, ekipman, kisi, alis, kalici) VALUES ('Z-00001', 'FL-01', 'K-20417', ?, 0)", an - 31 * 86_400_000);
+  assert.equal((await s.istek('/api/giris', { govde: { eposta: 'yon@firma.test', parola: 'cok-gizli-parola-3' } })).durum, 200);
+  const k = (await s.istek('/api/pano')).veri.kullanim;
+  assert.deepEqual(k.map((x) => [x.tur, x.adet, x.oran]), [['forklift', 1, 100]], 'yalnız kurumdaki tür, kendi adediyle');
+});
+
+// Ön test (18 Aralık 2026): demoda "Çalışan" rolü kiosk ızgarasında her ekipmanın kimde olduğunu adıyla görüyordu; kurumdaki
+// girişsiz kiosk adı göstermez. Demo, kimlik ve yetkide kurumun aynısıdır (hata defteri: "Demoda kimlik listeden seçiliyordu").
+test('ön test: demoda çalışan kioskta, kurumdaki gibi, ekipmanın kimde olduğunu adıyla görmez', async (t) => {
+  const s = await sunucu({}, () => Date.parse('2026-12-17T09:00:00Z'));
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  const adli = async () => (await s.istek('/api/kiosk')).veri.ekipmanlar.filter((e) => e.kimde?.ad || e.kimde?.kisi);
+  assert.ok((await adli()).length > 0, 'amir adları görür');
+  await s.istek('/api/rol', { govde: { rol: 'calisan' } });
+  assert.deepEqual(await adli(), [], 'çalışan rolü kioskta ad görmez');
+  const dolu = (await s.istek('/api/kiosk')).veri.ekipmanlar.find((e) => e.kimde);
+  assert.equal((await s.istek(`/api/ekipman/${dolu.kod}`)).veri.kimde.ad, undefined);
+});
