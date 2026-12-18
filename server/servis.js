@@ -6,8 +6,8 @@
 //   kisi   : teslim alan ya da iade eden çalışan. Kioskta her işlemde ayrıca doğrulanır (demoda listeden seçilir,
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
-import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul } from '../src/cekirdek/katalog.js';
-import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, belgeDurumu, gorunenDurum, gunFark, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, sayimKarsilastir, tarihYaz, teslimKapilari } from '../src/cekirdek/kurallar.js';
+import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
+import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, sayimKarsilastir, tarihYaz, teslimKapilari } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 
 export { KuralHatasi };
@@ -86,8 +86,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
         turler: TURLER, belgeTurleri: BELGE_TURLERI, ayarlar: AYARLAR, vardiyalar: VARDIYALAR,
         kapilar: KAPI_ADLARI, iadeDurumlari: IADE_DURUMLARI, ekipmanDurumlari: EKIPMAN_DURUMLARI, sahneler: SAHNELER, egitimSebepleri: EGITIM_SEBEPLERI, imzaTurleri: IMZA_TURLERI,
         roller: Object.fromEntries(Object.entries(ROLLER).map(([k, v]) => [k, v.ad])),
-        // Kişi listesi yalnız demoda (kioskta "kimsin?" seçimi). Kurumda kiosk sicil + PIN ister, adlar dışarı verilmez.
-        kisiler: demo ? KISILER.map(({ kod, sicil, ad, rol, vardiya }) => ({ kod, sicil, ad, rol, vardiya })) : [],
+        // Kişi listesi dışarı verilmez: kiosk sicil + PIN ister. Demoda üç örnek çalışanın sicil ve PIN'i yazılır.
+        demoKimlikler: demo ? DEMO_KIMLIKLER.map((d) => { const k = KISILER.find((x) => x.kod === d.kisi); return { ad: k.ad, sicil: k.sicil, pin: demoPin(k.sicil), not: d.not }; }) : [],
       };
     },
 
@@ -359,7 +359,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       yetki(oturum, 'durum_degistir');
       const e = ekipmanAl(kod), tur = turBul(e.tur), an = simdi();
       if (!tur.periyotAy) throw new KuralHatasi(__('{0} için periyodik kontrol tutulmuyor.', [tur.ad]));
-      const t = Date.parse(`${String(g.tarih || '')}T12:00:00+03:00`);
+      const t = gunOku(g.tarih);
       if (!Number.isFinite(t) || gunFark(t, an) > 0 || gunFark(t, an) < -365) throw new KuralHatasi(__('Kontrol tarihi bugünden ileri ya da bir yıldan eski olamaz.'));
       const uygun = g.uygun === true, not = metin(g.not, 300);
       if (!uygun && not.length < 5) throw new KuralHatasi(__('Uygunsuzluğu kısaca yaz.'));
@@ -431,8 +431,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
     egitimSartiEkle(oturum, g) {
       yetki(oturum, 'belge');
       const kisi = kisiAl(g.kisi), an = simdi();
-      if (!EGITIM_SEBEPLERI[g.sebep]) throw new KuralHatasi(__('Sebep 6 aydan uzun ayrılık, iş kazası ya da meslek hastalığı olmalı.'));
-      const bas = Date.parse(`${String(g.baslangic || '')}T08:00:00+03:00`);
+      if (!anahtarVar(EGITIM_SEBEPLERI, g.sebep)) throw new KuralHatasi(__('Sebep 6 aydan uzun ayrılık, iş kazası ya da meslek hastalığı olmalı.'));
+      const bas = gunOku(g.baslangic, '08:00:00');
       if (!Number.isFinite(bas) || bas > an + 60 * GUN || bas < an - 365 * GUN) throw new KuralHatasi(__('İşe dönüş tarihi en çok bir yıl önce ya da iki ay sonra olabilir.'));
       if (store.get('SELECT 1 FROM egitim_sarti WHERE kisi = ? AND sebep = ? AND egitim IS NULL', kisi.kod, g.sebep)) throw new KuralHatasi(__('{0} için bu sebeple açık bir şart zaten var.', [kisi.ad]), { durum: 409 });
       return store.islem(() => {
@@ -449,7 +449,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       if (!s) throw new KuralHatasi(__('Şart bulunamadı.'), { durum: 404, kod: 'yok' });
       if (s.egitim != null) throw new KuralHatasi(__('Bu şart zaten kapanmış.'), { durum: 409 });
       const an = simdi();
-      const t = Date.parse(`${String(g.tarih || '')}T12:00:00+03:00`);
+      const t = gunOku(g.tarih);
       if (!Number.isFinite(t) || gunFark(t, an) > 0 || t < s.baslangic - 30 * GUN) throw new KuralHatasi(__('Eğitim tarihi bugünden ileri ya da işe dönüşten çok önce olamaz.'));
       return store.islem(() => {
         store.run('UPDATE egitim_sarti SET egitim = ?, kapatan = ? WHERE id = ?', t, oturum.kisi, s.id);
@@ -461,8 +461,9 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       yetki(oturum, 'belge');
       const kisi = kisiAl(g.kisi), tur = belgeTuruBul(String(g.tur || '')), an = simdi();
       if (!tur) throw new KuralHatasi(__('Belge türü geçersiz.'));
-      const bitis = Date.parse(`${String(g.bitis || '')}T23:59:00+03:00`);
-      if (!Number.isFinite(bitis) || bitis <= an) throw new KuralHatasi(__('Bitiş tarihi geçmişte olamaz.'));
+      const bitis = gunOku(g.bitis, '23:59:00');
+      if (!Number.isFinite(bitis)) throw new KuralHatasi(__('Bitiş tarihi geçersiz; takvimde olan bir gün yaz (YYYY-AA-GG).'));
+      if (bitis <= an) throw new KuralHatasi(__('Bitiş tarihi geçmişte olamaz.'));
       if (bitis > an + 10 * 365 * GUN) throw new KuralHatasi(__('Bitiş tarihi 10 yıldan uzun olamaz.'));
       const no = metin(g.belgeNo, 40) || null;
       return store.islem(() => {
@@ -517,12 +518,15 @@ export function servisOlustur({ store, simdi = Date.now, demo = true }) {
       const gecIade = store.all("SELECT alis, iade FROM zimmet WHERE kalici = 0 AND alis > ? AND iade IS NOT NULL AND iade_durumu IS NOT 'kayip'", bas).filter((z) => z.iade - z.alis > AYARLAR.kayipSaat * SAAT).length;
       // Kullanım oranı: türün ekipman-saatinin ne kadarında biri üzerindeydi (kullanım dışı ekipman da paydadadır).
       const kullanim = TURLER.filter((t) => !t.kalici).map((t) => {
-        const adet = EKIPMANLAR.filter((e) => e.tur === t.kod).length;
+        // Adet kurumun kendi ekipman listesinden (tools/ekipman.js) sayılır; katalogdaki örnek liste kurumda yoktur
+        // (ön test 18 Aralık 2026: tek forklifti olan kurumda pano "8 adet" yazıp kullanımı sekizde bire bölüyordu).
+        const adet = store.get('SELECT count(*) n FROM ekipman WHERE tur = ?', t.kod).n;
+        if (!adet) return null;
         const zz = store.all('SELECT z.alis, z.iade FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE e.tur = ? AND z.kalici = 0 AND (z.iade IS NULL OR z.iade > ?)', t.kod, bas);
         const saat = zz.reduce((s, z) => s + (Math.min(z.iade ?? an, an) - Math.max(z.alis, bas)), 0) / SAAT;
         const say = (d) => store.get('SELECT count(*) n FROM ekipman WHERE tur = ? AND durum = ?', t.kod, d).n;
         return { tur: t.kod, ad: t.ad, adet, kullanimDisi: say('kullanim_disi'), kayip: say('kayip'), oran: Math.round((saat / (adet * 30 * 24)) * 100) };
-      });
+      }).filter(Boolean);
       const hafta = [];
       for (let i = 7; i >= 0; i--) {
         const h0 = gunBasi(an) - (i * 7 + 6) * GUN, h1 = gunBasi(an) - i * 7 * GUN + GUN;

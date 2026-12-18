@@ -165,7 +165,7 @@
      "ad": "ekran",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const k = await g('kalici', {ekipman: 'TB-03', kisi: 'K-AKOC', not: 'Kılıf ve şarj aletiyle'}); await g('iade', {kisi: 'K-NBOZKURT', ekipman: 'TB-03', durum: 'eksik', not: 'Şarj aleti yok'}); sessionStorage.setItem('tutanak', k.id); location.hash = '#/kalici'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const k = await g('kalici', {ekipman: 'TB-03', kisi: 'K-AKOC', not: 'Kılıf ve şarj aletiyle'}); await g('iade', {ekipman: 'TB-03', durum: 'eksik', not: 'Şarj aleti yok'}); sessionStorage.setItem('tutanak', k.id); location.hash = '#/kalici'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -285,7 +285,7 @@
        "bekle": 700
       },
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const e = await g('ekipman/' + window.__k[0]); for (const x of (await g('katalog')).kisiler) { const r = await g('teslim', {kisi: x.kod, ekipman: e.kod, cevaplar: Object.fromEntries(e.liste.map(m => [m, true]))}); if (r.tamam) return; } throw new Error('teslim edilemedi'); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const e = await g('ekipman/' + window.__k[0]); for (let n = 10201; n < 10215; n++) { const r = await g('teslim', {sicil: String(n), pin: `1${n}`, ekipman: e.kod, cevaplar: Object.fromEntries(e.liste.map(m => [m, true]))}); if (r.tamam) return; } throw new Error('teslim edilemedi'); }"
       },
       {
        "git": "#/sayim"
@@ -315,7 +315,7 @@
        "bekle": 1200
       },
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const t = (await g('kiosk')).ekipmanlar.find(x => x.tur === 'terminal' && !x.kimde && x.durum === 'uygun'); for (const x of (await g('katalog')).kisiler) { const r = await g('teslim', {kisi: x.kod, ekipman: t.kod, cevaplar: Object.fromEntries(t.liste.map(m => [m, true]))}); if (r.tamam) { window.__t = t.kod; location.hash = '#/hasar'; return; } } throw new Error('teslim edilemedi'); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const t = (await g('kiosk')).ekipmanlar.find(x => x.tur === 'terminal' && !x.kimde && x.durum === 'uygun'); for (let n = 10201; n < 10215; n++) { const r = await g('teslim', {sicil: String(n), pin: `1${n}`, ekipman: t.kod, cevaplar: Object.fromEntries(t.liste.map(m => [m, true]))}); if (r.tamam) { window.__t = t.kod; location.hash = '#/hasar'; return; } } throw new Error('teslim edilemedi'); }"
       },
       {
        "bekle": 600
@@ -484,12 +484,12 @@
     {
      "ad": "teslim",
      "agirlik": 6,
-     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const kat = await g('katalog'); const x = sec(env.filter(y => !y.kalici)), k = sec(kat.kisiler.filter(y => y.rol === 'calisan')); const r = await g('teslim', {kisi: k.kod, ekipman: x.kod, cevaplar: Object.fromEntries(x.liste.map(m => [m, window.__r(12) > 0]))}); return `${k.ad} ${x.kod} ${r.tamam ? 'aldı' : r.kapi + '. kapı'}`; }"
+     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const kisiler = (await g('belgeler')).kisiler; const x = sec(env.filter(y => !y.kalici)), k = sec(kisiler); const r = await g('teslim', {sicil: k.sicil, pin: '1' + k.sicil, ekipman: x.kod, cevaplar: Object.fromEntries(x.liste.map(m => [m, window.__r(12) > 0]))}); return `${k.ad} ${x.kod} ${r.tamam ? 'aldı' : r.kapi + '. kapı'}`; }"
     },
     {
      "ad": "iade",
      "agirlik": 4,
-     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const x = sec(env.filter(y => y.kimde && !y.kalici)); const d = sec(['saglam', 'saglam', 'hasarli', 'eksik']); await g('iade', {kisi: 'K-NBOZKURT', ekipman: x.kod, durum: d, not: 'Ekran testi notu'}); return x.kod + ' ' + d; }"
+     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const x = sec(env.filter(y => y.kimde && !y.kalici)); const d = sec(['saglam', 'saglam', 'hasarli', 'eksik']); await g('iade', {ekipman: x.kod, durum: d, not: 'Ekran testi notu'}); return x.kod + ' ' + d; }"
     },
     {
      "ad": "periyodik kontrol",
@@ -524,6 +524,10 @@
     {
      "ad": "Bir kişide aynı türden tek açık zimmet",
      "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const a = (await g('vardiya')).acik.map(x => x.kisi + ' ' + x.tur); const c = a.filter((x, i) => a.indexOf(x) !== i); return !c.length || c.join(', '); }"
+    },
+    {
+     "ad": "Bir kişide aynı anda tek sürülen araç (kör test, 17.12.2026)",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const a = (await g('vardiya')).acik.filter(x => ['forklift', 'reach', 'transpalet'].includes(x.tur)).map(x => x.kisi); const c = a.filter((x, i) => a.indexOf(x) !== i); return !c.length || c.join(', '); }"
     },
     {
      "ad": "Eğitim şartı açık kişinin üzerinde belgeli ekipman yok (P04)",

@@ -38,7 +38,9 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--zemin); color: var(--yazi); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; background: var(--zemin); color: var(--yazi); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word; }
+/* Kullanıcının yazdığı boşluksuz uzun metin (not, gerekçe) tablo hücresinde de satıra bölünür (hoyrat, 18 Aralık 2026). */
+td [translate="no"] { overflow-wrap: anywhere; }
 a { color: var(--ana); }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 .4em; }
 h1 { font-size: 1.5rem; }
@@ -183,8 +185,6 @@ details > summary { cursor: pointer; color: var(--ana); font-weight: 600; }
 }
 
 /* Kiosk */
-.kim-serit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--ana-acik); border-radius: var(--r); padding: 10px 12px; margin-bottom: 14px; }
-.kim-serit select { width: auto; min-width: 210px; }
 .tur-baslik { margin: 18px 0 8px; font-size: 1rem; color: var(--soluk); }
 .ekipman-izgara { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .ekipman-kutu { display: block; text-decoration: none; color: inherit; background: var(--kart); border: 1px solid var(--cizgi); border-left: 5px solid var(--iyi); border-radius: var(--r); padding: 10px 12px; min-height: 76px; }
@@ -267,7 +267,7 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
 .liste.sayim label.satir { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; flex-wrap: wrap; }
 /* Dar ekranda rozet ("Kullanım dışı · sayılmaz", "Ad Soyad üzerinde") alt satıra iner, satırı yana taşırmaz.
    (Kullanıcı gibi deneyen ajan, Aralık 2026: 360 px + %125 yazıda Sayım 12-69 px, Üzerimdekiler 53-91 px taşıyordu.) */
-.liste.sayim .rozet { white-space: normal; }
+.liste.sayim .rozet, td .rozet { white-space: normal; }
 /* Belgeler tablosu: tarih rozetin altında, iki sütun; dar ekranda da sığar */
 .belge-satir td { vertical-align: top; }
 .belge-satir .bitis { display: block; margin-top: 2px; }

@@ -67,6 +67,10 @@ with sync_playwright() as p:
         sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'calisan'})})")
         sayfa.goto(adres + "#/e/FL-03")
         sayfa.reload()
+        # Kör test 2026-12-17: kişi listesi yok, kimlik boş gelir (kimliksiz isteğin reddi tests/api.test.js'te)
+        assert sayfa.locator("main select").count() == 0, f"{ad}: kioskta kişi listesi"
+        assert sayfa.input_value(".pin-satir input.pin") == "", f"{ad}: kimlik dolu geldi"
+        sayfa.click("button.cip:has-text('Kemal Aksoy')")
         sayfa.click("text=FL-03 teslim al")
         sayfa.wait_for_selector(".evet-hayir")
         for b in sayfa.query_selector_all(".evet-hayir .evet"):
@@ -83,8 +87,11 @@ with sync_playwright() as p:
         sahneler = sayfa.eval_on_selector_all(".sahne-sec button span", "els => els.map(e => e.innerText)")
         assert sahneler and not any("terminal" in s.lower() or "telsiz" in s.lower() for s in sahneler), f"{ad}: forklift için ilgisiz görsel: {sahneler}"
         assert any("çatal" in s.lower() for s in sahneler), f"{ad}: forklift hasar görseli yok: {sahneler}"
+        # Hasar seçicisinde "Sağlam ekipman" görseli (onay işaretli) seçili gibi görünüyordu (ön test 18 Aralık 2026)
+        assert not any("sağlam" in s.lower() for s in sahneler), f"{ad}: hasar fotoğrafında sağlam görseli: {sahneler}"
         sayfa.fill("form textarea", "Sol çatal ucunda çatlak")
         sayfa.click(".sahne-sec button:has-text('Çatalda çatlak')")
+        sayfa.click("button.cip:has-text('Kemal Aksoy')")
         sayfa.click("button:has-text('FL-03 iade et')")
         sayfa.wait_for_selector(".buyuk-sonuc.kotu")
         sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Kullanım dışı')", timeout=5000)
@@ -108,8 +115,7 @@ with sync_playwright() as p:
             sayfa.screenshot(path=str(cikti / "pano-en.png"))
         eksik |= set(sayfa.evaluate("i18nEksik()")) | set(sayfa.evaluate(GORUNEN_JS, IZINLI))
     # Belgesi dolmuş kişiyle forklift: sunucudan gelen engel iletisi de İngilizce olmalı
-    secenek = [o for o in sayfa.locator("main select option").all_inner_texts() if "Volkan" in o][0]
-    sayfa.locator("main select").first.select_option(label=secenek)
+    sayfa.click("button.cip:has-text('Volkan')")
     sayfa.locator("main button", has_text="Check out").first.click()
     sayfa.wait_for_selector("text=not checked out")
     sayfa.wait_for_timeout(300)
@@ -118,6 +124,32 @@ with sync_playwright() as p:
     assert not eksik, f"İngilizce ekranda çevrilmemiş metin: {sorted(eksik)[:20]}"
     assert sayfa.locator("#dil").inner_text() == "Türkçe"
     sayfa.close()
+    # Hoyrat (ön test, 18 Aralık 2026): boşluksuz uzun gerekçe telefonda ekranı yana taşırıyordu; bağlantı yokken rol
+    # seçimi yakalanmayan hata verip sessiz kalıyordu.
+    bag = tarayici.new_context(viewport={"width": 390, "height": 844})
+    sayfa = bag.new_page()
+    hoyrat_hata = []
+    sayfa.on("pageerror", lambda e: hoyrat_hata.append(str(e)))
+    sayfa.goto(adres)
+    sayfa.click("text=Deneme alanını aç")
+    sayfa.wait_for_selector("button.rol-karti")
+    uzun = sayfa.evaluate("""async () => { await fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'amir'})});
+      const k = (await (await fetch('api/kiosk')).json()).ekipmanlar.find((e) => e.durum === 'uygun' && !e.kimde && e.tur === 'forklift');
+      const r = await fetch(`api/ekipman/${k.kod}/durum`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({durum: 'kullanim_disi', not: 'W'.repeat(290)})});
+      if (!r.ok) throw new Error('uzun gerekçe kaydedilmedi: ' + r.status); return k.kod; }""")
+    for yol in [f"#/ekipman/{uzun}", "#/vardiya", "#/envanter", "#/e/" + uzun]:
+        sayfa.goto(adres + yol)
+        sayfa.reload()
+        sayfa.wait_for_selector("main h1, main .kod")
+        sayfa.wait_for_timeout(300)
+        assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"uzun gerekçe {yol}: yatay taşma"
+    bag.set_offline(True)
+    sayfa.select_option("#rol-kutu select", "yonetici")
+    sayfa.wait_for_timeout(500)
+    bag.set_offline(False)
+    assert not hoyrat_hata, f"bağlantısız rol seçimi: {hoyrat_hata}"
+    assert sayfa.input_value("#rol-kutu select") == "amir", "bağlantısız rol seçimi geri alınmadı"
+    bag.close()
     tarayici.close()
     if hatalar:
         print("\n".join(hatalar))

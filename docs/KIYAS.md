@@ -10,7 +10,7 @@ Kaynaklar: Snipe-IT özellik sayfası ve belgeleri (açık kaynak varlık takibi
 | Özellik | Rakiplerde | Zimmet | Karar |
 |---|---|---|---|
 | QR etiket, okutunca ekipman sayfası | Hepsinde | Var | — |
-| Teslim / iade, kim ne zaman | Hepsinde | Var, dört kapıyla (uygunluk, belge, aynı türden açık zimmet, kontrol listesi) | Rakiplerde kapı yok: Zimmet'in farkı |
+| Teslim / iade, kim ne zaman | Hepsinde | Var, dört kapıyla (uygunluk, belge, aynı türden açık zimmet ya da ikinci araç, kontrol listesi) | Rakiplerde kapı yok: Zimmet'in farkı |
 | Kabul ve imza (EULA) | Snipe-IT: teslimde kabul ve imza | Kalıcı zimmette yazdırılabilir tutanak | Var (kalıcı zimmet için) |
 | Beklenen iade tarihi ve hatırlatma | Snipe-IT | 12 saat kuralıyla "kayıp şüphesi" | Var (vardiyalık ekipman için daha uygun) |
 | **Sayım (audit)** | Snipe-IT: sonraki sayım tarihi, geciken sayım uyarısı; Asset Panda: sayım | Yoktu | **Eklendi (0.2.0): dolap sayımı** |

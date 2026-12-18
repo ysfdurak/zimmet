@@ -27,6 +27,9 @@ function ihlaller(simdi) {
       if (belge && z.iade == null) bulunan.push(`${z.kisi} eğitim beklerken üzerinde ${z.ekipman} var`);
     }
   }
+  // Bir kişi aynı anda tek sürülen araç kullanır (geçmişte de)
+  const aracli = store.all("SELECT z.kisi, z.ekipman, z.alis, z.iade FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE e.tur IN ('forklift', 'reach', 'transpalet') ORDER BY z.kisi, z.alis");
+  aracli.forEach((z, i) => { const o = aracli[i - 1]; if (o?.kisi === z.kisi && (o.iade ?? Infinity) > z.alis) bulunan.push(`${z.kisi} aynı anda ${o.ekipman} ve ${z.ekipman}`); });
   const servis = servisOlustur({ store, simdi: () => simdi, demo: true });
   // 3 dakikalık denemenin adımları günün her saatinde yazdığı kapıda durmalı
   for (const [kisi, ekipman, kapi] of [['K-O09', 'FL-03', 2], ['K-O14', 'FL-03', 2], ['K-O04', 'FL-03', null]]) {

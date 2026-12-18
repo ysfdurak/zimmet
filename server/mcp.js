@@ -18,7 +18,7 @@ const KOD = z.string().regex(/^[A-Z]{1,2}-\d{2}$/).describe('Ekipman kodu, ör. 
 export const MCP_ARAC_ADLARI = ['vardiya_durumu', 'envanter', 'ekipman_gecmisi', 'hasar_sicili', 'belge_durumu', 'teslim_kontrolu', 'pano_ozeti'];
 
 const talimat = (demo) => `Zimmet, Yıldız Ev & Yaşam deposunun paylaşımlı ekipman takibidir: el terminali, telsiz, forklift ve reach truck anahtarı, akülü transpalet, emniyet kemeri, tablet.
-${demo ? 'Veri SENTETİKTİR (hikâyeli desenlerle üretilmiş demo). Cevaplarda bunu belirt.\n' : ''}Teslimden önce dört kapı vardır: 1 ekipman uygun (kullanım dışı/kayıp değil, periyodik kontrolü geçerli, başkasında değil), 2 kişinin yetki belgesi geçerli, 3 üzerinde aynı türden açık zimmet yok, 4 vardiya başı kontrol listesi hepsi evet.
+${demo ? 'Veri SENTETİKTİR (hikâyeli desenlerle üretilmiş demo). Cevaplarda bunu belirt.\n' : ''}Teslimden önce dört kapı vardır: 1 ekipman uygun (kullanım dışı/kayıp değil, periyodik kontrolü geçerli, başkasında değil), 2 kişinin yetki belgesi geçerli, 3 üzerinde aynı türden açık zimmet ya da başka sürülen araç yok (forklift, reach truck, akülü transpalet: kişide tek araç), 4 vardiya başı kontrol listesi hepsi evet.
 İade edilmeden 12 saat geçen vardiyalık zimmet "kayıp şüphesi"dir. Hasarlı ya da eksik parça iadesi ekipmanı kullanım dışına alır; geri açmak amirin işidir.
 Hasar sicili ekipmana bağlıdır; kişi sıralaması bilinçli olarak yoktur, sen de kişileri hasara göre sıralama.
 Kişi kodları K-O01…K-O14 (operatör), K-AKOC/K-TOZTURK/K-SARSLAN (amir), K-NBOZKURT (yönetici).

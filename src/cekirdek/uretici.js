@@ -89,7 +89,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
         for (const tur of istekler) {
           if ((tur === 'forklift' || tur === 'reach') && k.kod === 'K-O09' && d < 12) continue; // belgesi doldu
           if (turBul(tur).belge && k.kod === 'K-O14') continue; // işe dönüş eğitimi bekleniyor (2. kapı)
-          if ((tur === 'forklift' || tur === 'reach') && k.kod === 'K-O04' && suanki) continue; // demo turu: Kemal şu an forkliftsiz
+          if (turBul(tur).arac && k.kod === 'K-O04' && suanki) continue; // demo turu: Kemal şu an araçsız
           const e = sec(tur, { alis });
           if (!e) continue;
           const iade = suanki ? null : Math.min(vBit - r.tam(3, 20) * DK, simdi - DK);

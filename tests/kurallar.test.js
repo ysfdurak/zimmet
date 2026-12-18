@@ -96,3 +96,14 @@ test('sayım karşılaştırması: kimsede olmayan ama yerinde olmayan eksik, bi
   const onarimda = sayimKarsilastir({ bolgedeki: [{ kod: 'FL-07', durum: 'kullanim_disi' }, { kod: 'FL-01', durum: 'uygun' }], acik: new Set(), bulunan: new Set(['FL-01']) });
   assert.deepEqual([onarimda.beklenen, onarimda.eksik], [1, []]);
 });
+
+test('3. kapı: sürülen araçlardan (forklift, reach truck, akülü transpalet) bir kişide tek tane; terminal ve telsiz engel değil', () => {
+  const uzerinde = (...z) => z.map(([ekipman, tur, kisi = 'K-O04']) => ({ ekipman, tur, kisi }));
+  for (const tur of ['reach', 'transpalet']) {
+    const r = kapi({ acikZimmetler: uzerinde(['X-01', tur]) });
+    assert.equal(r.kapi, 3, tur);
+    assert.match(r.neden, /Üzerinde X-01 var\. Aynı anda tek araç/);
+  }
+  assert.equal(kapi({ acikZimmetler: uzerinde(['T-01', 'terminal'], ['TS-01', 'telsiz'], ['YK-01', 'kemer']) }).gecti, true, 'araçla birlikte taşınır');
+  assert.equal(kapi({ acikZimmetler: uzerinde(['RT-01', 'reach', 'K-O01']) }).gecti, true, 'başkasının aracı engel değil');
+});
