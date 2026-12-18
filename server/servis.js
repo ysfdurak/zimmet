@@ -7,7 +7,7 @@
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
 import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBelgeleri, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
-import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, tarihYaz, teslimKapilari, yaklasanBelge } from '../src/cekirdek/kurallar.js';
+import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 
 export { KuralHatasi };
@@ -16,9 +16,16 @@ const metin = (v, en = 400) => String(v ?? '').trim().slice(0, en);
 const KOD = /^[A-Z]{1,2}-\d{2}$/;
 const ZID = /^Z-\d{5}$/;
 
-export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy = 12 }) {
+export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy = 12, saglikGecisGun = 0 }) {
   // Periyodik sağlık raporunun önerilen yenileme süresini kurum belirler (SAGLIK_RAPORU_AY); belge girilirken önerilir.
   const belgeTurleri = BELGE_TURLERI.map((b) => (b.kod === 'saglik' ? { ...b, gecerlilikAy: saglikAy } : b));
+  // Sağlık raporu geçiş süresi (SAGLIK_GECIS_GUN, 18 Aralık 2026 kararı). Başlangıç, kuralın bu veritabanında ilk devreye
+  // girdiği andır (yükseltme ya da yeni kurulum günü) ve bir kez yazılır; ayar sonradan değişirse bitiş bu başlangıçtan
+  // yeniden hesaplanır. Demoda geçiş yok (config 0 verir) ve demo alanına bir şey yazılmaz.
+  const GECIS_ANAHTAR = 'saglik_gecis_baslangic';
+  if ((!demo || saglikGecisGun > 0) && store.meta(GECIS_ANAHTAR) == null) store.meta(GECIS_ANAHTAR, simdi());
+  const saglikGecisi = () => ({ ...gecisDurumu(Number(store.meta(GECIS_ANAHTAR) ?? NaN), saglikGecisGun, simdi()), belge: 'saglik', ayar: 'SAGLIK_GECIS_GUN' });
+  const gecisKapisi = () => { const g = saglikGecisi(); return g.aktif ? { kod: g.belge, kalanGun: g.kalanGun } : null; };
   const yetki = (oturum, y) => {
     if (!oturum || !ROLLER[oturum.rol]?.yetki.includes(y)) throw new KuralHatasi(__('Bu işlem için yetkin yok.'), { durum: 403, kod: 'yetki' });
   };
@@ -105,7 +112,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
   };
 
   function kapilar(kisi, e, cevaplar) {
-    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: acikZimmetler(), cevaplar, simdi: simdi(), egitimSartlari: acikEgitimSartlari(kisi.kod) });
+    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: acikZimmetler(), cevaplar, simdi: simdi(), egitimSartlari: acikEgitimSartlari(kisi.kod), gecis: gecisKapisi() });
   }
 
   const api = {
@@ -161,8 +168,12 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
         const v = vardiyaOf(an);
         // Belgesi yakında dolacak operatöre tek satır uyarı (teslimi durdurmaz; 18 Aralık 2026 kararı)
         const yb = yaklasanBelge(tur, belgeleri(kisi.kod), an);
-        const uyari = yb ? (yb.kalanGun === 0 ? __('{0} bugün doluyor; amirine söyle.', [yb.ad]) : __('{0} {1} gün sonra doluyor; amirine söyle.', [yb.ad, yb.kalanGun])) : null;
-        return { tamam: true, id, ekipman: e.kod, ad: kisi.ad, alis: an, vardiyaBitis: v.bit, uyari };
+        const yUyari = yb ? (yb.kalanGun === 0 ? __('{0} bugün doluyor; amirine söyle.', [yb.ad]) : __('{0} {1} gün sonra doluyor; amirine söyle.', [yb.ad, yb.kalanGun])) : null;
+        // Geçiş süresinde sağlık raporu eksik ya da dolmuş: teslim oldu, uyarı çıkar ve denetim kaydına yazılır
+        if (s.gecisEksik) store.denetim(kisi.kod, 'gecis_teslim', e.kod, { zimmet: id, belge: s.gecisEksik.tur, durum: s.gecisEksik.durum, kalanGun: s.gecisEksik.kalanGun }, an);
+        // uyarilar: her biri ayrı satır (arayüz her cümleyi katalogdan çevirir); uyari: hepsi tek metinde (eski istemciler)
+        const uyarilar = [s.gecisEksik ? gecisUyarisi(s.gecisEksik) : null, yUyari].filter(Boolean);
+        return { tamam: true, id, ekipman: e.kod, ad: kisi.ad, alis: an, vardiyaBitis: v.bit, uyari: uyarilar.join(' ') || null, uyarilar, gecis: s.gecisEksik || null };
       });
     },
 
@@ -249,12 +260,19 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     /** Vardiya amirinin ekranı: şu an sahada ne var, ne eksik, kim neden alamadı. */
     vardiya(oturum) {
       yetki(oturum, 'vardiya');
-      const an = simdi(), v = vardiyaOf(an), kapsam = kisiKapsami(oturum);
+      const an = simdi(), v = vardiyaOf(an), kapsam = kisiKapsami(oturum), gecis = saglikGecisi();
+      // Geçiş süresinde sağlık raporu eksik ya da dolmuş kişi (kişi satırıdır: amir yalnız kendi vardiyası için görür)
+      const gecisEksigi = (kisi) => {
+        if (!gecis.aktif) return null;
+        const d = belgeDurumu(sonBelge(kisi, gecis.belge), an);
+        return d.durum === 'yok' || d.durum === 'doldu' ? { durum: d.durum, kalanGun: gecis.kalanGun } : null;
+      };
       // Açık zimmetler ekipman listesidir (herkese açık). vardiyaDisi: kişi kendi vardiyası dışında almış (fazla mesai olabilir;
       // engellenmez, amire işaretlenir). listeBekliyor: araç vardiya değişiminde yeniden kontrol listesi bekliyor.
       const acik = store.all(`SELECT z.id, z.ekipman, z.kisi, z.alis, z.kalici, z.liste_tarihi, e.tur, e.ad AS ekipmanAd, k.ad, k.rol AS kisiRol, k.vardiya AS kisiVardiya FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman JOIN kisi k ON k.kod = z.kisi
         WHERE z.iade IS NULL AND z.kalici = 0 ORDER BY z.alis`).map(({ liste_tarihi, kisiRol, kisiVardiya, ...z }) => ({ ...z, turAd: turBul(z.tur).ad, kayip: kayipSuphesi(z, an), grup: kayipSuphesi(z, an) ? 'kayip' : z.alis >= v.bas ? 'bu' : 'onceki',
-          listeBekliyor: bekliyor({ ...z, liste_tarihi }, turBul(z.tur)), vardiyaDisi: kisiRol === 'calisan' && Number.isInteger(kisiVardiya) && vardiyaOf(z.alis).no !== kisiVardiya }));
+          listeBekliyor: bekliyor({ ...z, liste_tarihi }, turBul(z.tur)), vardiyaDisi: kisiRol === 'calisan' && Number.isInteger(kisiVardiya) && vardiyaOf(z.alis).no !== kisiVardiya,
+          saglikGecis: turBelgeleri(turBul(z.tur)).includes(gecis.belge) && kapsamda(kapsam, kisiVardiya) ? gecisEksigi(z.kisi) : null }));
       const engeller = store.all('SELECT g.*, k.ad, k.vardiya AS kisiVardiya FROM engel g JOIN kisi k ON k.kod = g.kisi WHERE g.tarih > ? ORDER BY g.tarih DESC', an - GUN)
         .filter((g) => kapsamda(kapsam, g.kisiVardiya)).map(({ kisiVardiya, ...g }) => g);
       const kullanimDisi = store.all("SELECT * FROM ekipman WHERE durum != 'uygun' ORDER BY kod").map((e) => {
@@ -266,17 +284,22 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       for (const k of store.all("SELECT kod, ad, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY ad").filter((k) => kapsamda(kapsam, k.vardiya))) {
         for (const b of belgeTurleri) {
           const s = sonBelge(k.kod, b.kod);
-          if (!s) continue;
+          // Geçiş süresinde: forklift operatör belgesi olup sağlık raporu hiç girilmemiş kişi de listelenir ("eksik, geçiş: X gün")
+          const gecisli = gecis.aktif && b.kod === gecis.belge;
+          if (!s) {
+            if (gecisli && sonBelge(k.kod, 'forklift')) belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: null, durum: 'yok', kalanGun: null, gecisKalanGun: gecis.kalanGun });
+            continue;
+          }
           const d = belgeDurumu(s, an);
-          if (d.durum === 'doldu' && d.kalanGun < -90) continue; // çok eski dolmuşlar listeyi kalabalıklaştırmasın (belgeler sayfasında var)
-          if (d.durum === 'doldu' || d.durum === 'yaklasiyor') belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: s.bitis, ...d });
+          if (d.durum === 'doldu' && d.kalanGun < -90 && !gecisli) continue; // çok eski dolmuşlar listeyi kalabalıklaştırmasın (belgeler sayfasında var)
+          if (d.durum === 'doldu' || d.durum === 'yaklasiyor') belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: s.bitis, ...d, ...(gecisli && d.durum === 'doldu' ? { gecisKalanGun: gecis.kalanGun } : {}) });
         }
       }
       const kontrolUyari = store.all('SELECT * FROM ekipman ORDER BY kod').map((e) => ({ kod: e.kod, ad: e.ad, ...kontrolu(e) }))
         .filter((k) => ['gecti', 'yok', 'uygunsuz', 'yaklasiyor'].includes(k.durum));
       const say = (g) => acik.filter((z) => z.grup === g).length;
-      return { vardiya: v, kapsam: kapsamBilgisi(kapsam), acik, engeller, kullanimDisi, belgeUyari: belgeUyari.sort((a, b) => a.kalanGun - b.kalanGun), kontrolUyari,
-        ozet: { bu: say('bu'), onceki: say('onceki'), kayip: say('kayip'), engel: engeller.length, listeBekliyor: acik.filter((z) => z.listeBekliyor).length, vardiyaDisi: acik.filter((z) => z.vardiyaDisi).length, kullanimDisi: kullanimDisi.filter((e) => e.durum !== 'kayip').length, kayipEkipman: kullanimDisi.filter((e) => e.durum === 'kayip').length } };
+      return { vardiya: v, kapsam: kapsamBilgisi(kapsam), acik, engeller, kullanimDisi, belgeUyari: belgeUyari.sort((a, b) => (a.kalanGun ?? -1e9) - (b.kalanGun ?? -1e9)), kontrolUyari, saglikGecisi: gecis,
+        ozet: { bu: say('bu'), onceki: say('onceki'), kayip: say('kayip'), engel: engeller.length, listeBekliyor: acik.filter((z) => z.listeBekliyor).length, saglikGecis: belgeUyari.filter((b) => b.gecisKalanGun != null).length, vardiyaDisi: acik.filter((z) => z.vardiyaDisi).length, kullanimDisi: kullanimDisi.filter((e) => e.durum !== 'kayip').length, kayipEkipman: kullanimDisi.filter((e) => e.durum === 'kayip').length } };
     },
 
     /** Sayım listesi: bölge bölge, orada durması gereken vardiyalık ekipman ve şu an kimde olduğu; son sayım. */
@@ -486,11 +509,17 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     /** Belge tablosu: kişi × belge türü. */
     belgeler(oturum) {
       yetki(oturum, 'oku');
-      const an = simdi(), kapsam = kisiKapsami(oturum);
+      const an = simdi(), kapsam = kisiKapsami(oturum), gecis = saglikGecisi();
       return {
-        turler: belgeTurleri, kapsam: kapsamBilgisi(kapsam),
+        turler: belgeTurleri, kapsam: kapsamBilgisi(kapsam), saglikGecisi: gecis,
         kisiler: store.all("SELECT kod, ad, sicil, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY vardiya, ad").filter((k) => kapsamda(kapsam, k.vardiya)).map((k) => ({
-          ...k, belgeler: Object.fromEntries(belgeTurleri.map((b) => { const s = sonBelge(k.kod, b.kod); return [b.kod, { bitis: s?.bitis ?? null, no: s?.belge_no ?? null, ...belgeDurumu(s, an) }]; })),
+          ...k, belgeler: Object.fromEntries(belgeTurleri.map((b) => {
+            const s = sonBelge(k.kod, b.kod), d = belgeDurumu(s, an);
+            // gecisKalanGun: geçiş süresinde eksik ya da dolmuş sağlık raporu teslimi durdurmuyor (kaç gün kaldı)
+            // (yalnız forklift operatör belgesi olan kişide; Vardiya ekranındaki liste ile aynı ölçüt)
+            const gk = gecis.aktif && b.kod === gecis.belge && (d.durum === 'yok' || d.durum === 'doldu') && sonBelge(k.kod, 'forklift') ? gecis.kalanGun : null;
+            return [b.kod, { bitis: s?.bitis ?? null, no: s?.belge_no ?? null, ...d, ...(gk != null ? { gecisKalanGun: gk } : {}) }];
+          })),
         })),
         egitimSartlari: store.all('SELECT s.id, s.kisi, k.ad, k.vardiya AS kisiVardiya, s.sebep, s.baslangic, s.egitim FROM egitim_sarti s JOIN kisi k ON k.kod = s.kisi WHERE s.egitim IS NULL OR s.egitim > ? ORDER BY s.egitim IS NOT NULL, s.baslangic', an - 90 * GUN)
           .filter((s) => kapsamda(kapsam, s.kisiVardiya)).map(({ kisiVardiya, ...s }) => ({ ...s, sebepAd: EGITIM_SEBEPLERI[s.sebep]?.ad, egitimAd: EGITIM_SEBEPLERI[s.sebep]?.egitim })),
@@ -619,7 +648,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     teslimKontrolu(kisiKod, ekipKod) {
       const kisi = kisiAl(kisiKod), e = ekipmanAl(ekipKod);
       const s = kapilar(kisi, e, null);
-      return { kisi: kisi.ad, ekipman: e.kod, alabilir: s.gecti, kapi: s.kapi, kapiAd: s.kapi ? KAPI_ADLARI[s.kapi] : null, neden: s.neden, sonraki: s.gecti ? (s.listeBekliyor ? __('Vardiya başı kontrol listesi sorulacak.') : __('Doğrudan teslim edilebilir.')) : null };
+      return { kisi: kisi.ad, ekipman: e.kod, alabilir: s.gecti, kapi: s.kapi, kapiAd: s.kapi ? KAPI_ADLARI[s.kapi] : null, neden: s.neden, sonraki: s.gecti ? (s.listeBekliyor ? __('Vardiya başı kontrol listesi sorulacak.') : __('Doğrudan teslim edilebilir.')) : null, uyari: s.gecti && s.gecisEksik ? gecisUyarisi(s.gecisEksik) : null };
     },
     kisiBul: (kod) => kisiBul(kod),
   };
