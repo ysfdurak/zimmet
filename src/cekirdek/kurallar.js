@@ -7,7 +7,7 @@
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
 //   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
 import '../../server/i18n.js';
-import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul, turBul } from './katalog.js';
+import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul, turBelgeleri, turBul } from './katalog.js';
 
 export const GUN = 86_400_000;
 export const SAAT = 3_600_000;
@@ -77,17 +77,17 @@ export function kontrolDurumu(sonKontrol, periyotAy, simdi, ayar = AYARLAR, sonU
 /**
  * Ekranda, dışa aktarmada ve MCP'de görünen tek durum sözlüğü. Önce her ekran kendi adını veriyordu: CSV'de "Uygun" yazan
  * telsiz ekranda "Kayıp şüphesi" idi. Sıra önemlidir: alınamayan ekipman, kimde olduğundan önce gelir.
- * @param {{ durum: string, kontrol?: {durum:string}, kimde?: {kalici?:boolean, kayip?:boolean, onceki?:boolean}|null }} e
+ * @param {{ durum: string, kontrol?: {durum:string}, kimde?: {kalici?:boolean, kayip?:boolean, listeBekliyor?:boolean, onceki?:boolean}|null }} e
  */
 export const GORUNEN_DURUMLAR = {
   kullanim_disi: __n('Kullanım dışı'), kayip: __n('Kayıp'), kontrol_gecti: __n('Periyodik kontrol süresi geçti'), kayip_suphesi: __n('Kayıp şüphesi'),
-  onceki: __n('Önceki vardiyadan kaldı'), kalici: __n('Kalıcı zimmetli'), zimmetli: __n('Zimmetli'), bosta: __n('Boşta'),
+  kontrol_bekliyor: __n('Vardiya başı kontrol bekliyor'), onceki: __n('Önceki vardiyadan kaldı'), kalici: __n('Kalıcı zimmetli'), zimmetli: __n('Zimmetli'), bosta: __n('Boşta'),
 };
 export function gorunenDurum({ durum, kontrol, kimde }) {
   if (durum !== 'uygun') return durum;
   if (['gecti', 'yok', 'uygunsuz'].includes(kontrol?.durum)) return 'kontrol_gecti';
   if (!kimde) return 'bosta';
-  return kimde.kalici ? 'kalici' : kimde.kayip ? 'kayip_suphesi' : kimde.onceki ? 'onceki' : 'zimmetli';
+  return kimde.kalici ? 'kalici' : kimde.kayip ? 'kayip_suphesi' : kimde.listeBekliyor ? 'kontrol_bekliyor' : kimde.onceki ? 'onceki' : 'zimmetli';
 }
 
 /**
@@ -112,12 +112,16 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
   if (kd.durum === 'uygunsuz') return { gecti: false, kapi: 1, neden: __('{0}: son periyodik kontrol uygunsuz ({1}); yeni bir uygun kontrol girilmeden verilmez.', [ekipman.kod, tarihYaz(kd.tarih)]) };
   if (kd.durum === 'gecti' || kd.durum === 'yok') return { gecti: false, kapi: 1, neden: __('{0}: periyodik kontrolün süresi {1}.', [ekipman.kod, kd.durum === 'yok' ? __('bilinmiyor (kayıt yok)') : __('{0} gün önce doldu', [-kd.kalanGun])]) };
   // 2. Kişinin belgesi var mı?
-  if (tur.belge) {
-    const en = belgeler.filter((b) => b.tur === tur.belge).sort((a, b) => b.bitis - a.bitis)[0];
+  // Türün istediği her belge (forklift ve reach truck: operatör belgesi + periyodik sağlık raporu) aynı mantıkla bakılır.
+  const istenen = turBelgeleri(tur);
+  for (const kod of istenen) {
+    const en = belgeler.filter((b) => b.tur === kod).sort((a, b) => b.bitis - a.bitis)[0];
     const bd = belgeDurumu(en, simdi);
-    const ad = belgeTuruBul(tur.belge)?.ad || tur.belge;
+    const ad = belgeTuruBul(kod)?.ad || kod;
     if (bd.durum === 'yok') return { gecti: false, kapi: 2, neden: __('{0} için {1} gerekli; kayıtlı belgen yok.', [tur.ad, ad]) };
     if (bd.durum === 'doldu') return { gecti: false, kapi: 2, neden: __('{0} süren {1} gün önce doldu.', [ad, -bd.kalanGun]) };
+  }
+  if (istenen.length) {
     // Belge geçerli olsa da işe dönüş eğitimi bekleniyorsa ekipman verilmez
     const sart = egitimSartlari[0];
     if (sart) {
@@ -140,12 +144,35 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
   return { gecti: true, kapi: null, neden: null };
 }
 
+/**
+ * Teslim sonucundaki tek satırlık uyarı: türün istediği belgelerden bitişine `gun` gün ya da daha az kalan (en yakını).
+ * Teslimi durdurmaz; operatör amirine söylesin diye (18 Aralık 2026 kararı).
+ */
+export function yaklasanBelge(tur, belgeler, simdi, gun = AYARLAR.teslimBelgeUyariGun) {
+  let en = null;
+  for (const kod of turBelgeleri(tur)) {
+    const son = belgeler.filter((b) => b.tur === kod).sort((a, b) => b.bitis - a.bitis)[0];
+    const bd = belgeDurumu(son, simdi);
+    if (bd.durum !== 'yok' && bd.kalanGun >= 0 && bd.kalanGun <= gun && (!en || bd.kalanGun < en.kalanGun)) en = { tur: kod, ad: belgeTuruBul(kod)?.ad || kod, kalanGun: bd.kalanGun, bitis: son.bitis };
+  }
+  return en;
+}
+
 export const IADE_DURUMLARI = { saglam: __n('Sağlam'), hasarli: __n('Hasarlı'), eksik: __n('Eksik parça') };
 /** İade durumu → ekipmanın yeni hali. Hasarlı ve eksik parça ekipmanı kullanım dışı yapar; geri açmak amirin. */
 export function iadeSonucu(durum, not) {
   if (!anahtarVar(IADE_DURUMLARI, durum)) throw new KuralHatasi(__('İade durumu sağlam, hasarlı ya da eksik parça olmalı.'));
   if (durum !== 'saglam' && String(not || '').trim().length < 5) throw new KuralHatasi(__('Hasar ya da eksik parçayı kısaca yaz (amir neyi onaracağını bilmeli).'));
   return durum === 'saglam' ? { ekipmanDurumu: 'uygun', olay: null } : { ekipmanDurumu: 'kullanim_disi', olay: durum === 'hasarli' ? 'hasar' : 'eksik' };
+}
+
+/**
+ * Vardiya sınırını aşan araç zimmeti (18 Aralık 2026 kararı): forklift, reach truck ya da akülü transpaleti bırakmadan yeni
+ * vardiyaya geçen operatör, vardiya başı kontrol listesini yeniden doldurmadan aracı kullanmaya devam etmez.
+ * listeTarihi: son doldurulan kontrol listesinin anı (teslimde alış anı). vardiyaBasi: şu anki vardiyanın başlangıcı.
+ */
+export function listeBekliyor(zimmet, tur, vardiyaBasi) {
+  return !!tur?.arac && !zimmet.kalici && zimmet.iade == null && (zimmet.liste_tarihi ?? zimmet.alis) < vardiyaBasi;
 }
 
 /** Açık vardiyalık zimmet eşik saati aştıysa kayıp şüphesidir (kalıcı zimmet hariç). */

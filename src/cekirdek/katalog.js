@@ -10,11 +10,15 @@ export const BELGE_TURLERI = [
   { kod: 'forklift', ad: __n('Forklift operatör belgesi'), gecerlilikAy: 60, not: __n('Forklift ve reach truck için.') },
   { kod: 'transpalet', ad: __n('Akülü transpalet eğitimi'), gecerlilikAy: 24, not: __n('Kurum içi eğitim.') },
   { kod: 'yuksekte', ad: __n('Yüksekte çalışma eğitimi'), gecerlilikAy: 12, not: __n('Emniyet kemeri için.') },
+  // Periyodik sağlık raporu (18 Aralık 2026 kararı): forklift ve reach truck için ikinci belge; süresi dolunca teslim durur
+  // (öteki belgelerle aynı 2. kapı). Yenileme sıklığının mevzuat maddesi doğrulanamadı: süreyi kurum (işyeri hekimi) belirler,
+  // öneri SAGLIK_RAPORU_AY ortam değişkeniyle değişir (server/config.js; varsayılan 12 ay).
+  { kod: 'saglik', ad: __n('Periyodik sağlık raporu'), gecerlilikAy: 12, kurumBelirler: true, not: __n('Forklift ve reach truck için. Yenileme süresini kurum (işyeri hekimi) belirler.') },
 ];
 
 /**
  * Ekipman türleri.
- * belge: teslim için gereken belge · enCok: bir kişide aynı anda en çok kaç tane · liste: vardiya başı kontrol maddeleri
+ * belge: teslim için gereken belge · ekBelgeler: ayrıca istenen belgeler (forklift ve reach truck: periyodik sağlık raporu) · enCok: bir kişide aynı anda en çok kaç tane · liste: vardiya başı kontrol maddeleri
  * (hepsi "evet" olmalı) · arac: sürülen araç; bir kişi aynı anda tek araç kullanır (forklift üzerindeyken reach truck verilmez),
  * el terminali, telsiz ve kemer araçla birlikte taşınır · periyotAy: periyodik kontrol (yoksa null) · kalici: vardiyalık değil, tutanakla uzun süreli zimmet
  *
@@ -28,9 +32,9 @@ export const TURLER = [
     liste: [__n('Ekran sağlam, dokunmatik çalışıyor'), __n('Pil en az %50'), __n('Barkod okuyucu okuyor')] },
   { kod: 'telsiz', ad: __n('Telsiz'), belge: null, enCok: 1, periyotAy: null, kalici: false,
     liste: [__n('Pil dolu'), __n('Anten ve kasa sağlam'), __n('Kanal 3\'te ses denemesi yapıldı')] },
-  { kod: 'forklift', ad: __n('Forklift'), belge: 'forklift', enCok: 1, arac: true, periyotAy: 12, kalici: false,
+  { kod: 'forklift', ad: __n('Forklift'), belge: 'forklift', ekBelgeler: ['saglik'], enCok: 1, arac: true, periyotAy: 12, kalici: false,
     liste: [__n('Fren ve el freni tutuyor'), __n('Korna ve geri vites ikazı çalışıyor'), __n('Çatal ve zincirde çatlak ya da gevşeklik yok'), __n('Hidrolik hortum ve silindirlerde yağ kaçağı yok'), __n('Operatör emniyet kemeri takılıyor'), __n('Akü seviyesi yeterli'), __n('Lastiklerde hasar yok')] },
-  { kod: 'reach', ad: __n('Reach truck'), belge: 'forklift', enCok: 1, arac: true, periyotAy: 12, kalici: false,
+  { kod: 'reach', ad: __n('Reach truck'), belge: 'forklift', ekBelgeler: ['saglik'], enCok: 1, arac: true, periyotAy: 12, kalici: false,
     liste: [__n('Fren tutuyor'), __n('Korna ve ikaz ışığı çalışıyor'), __n('Direk ve çatalda hasar yok'), __n('Hidrolik yağ kaçağı yok'), __n('Akü seviyesi yeterli')] },
   { kod: 'transpalet', ad: __n('Akülü transpalet'), belge: 'transpalet', enCok: 1, arac: true, periyotAy: null, kalici: false,
     liste: [__n('Fren çalışıyor'), __n('Kol ve tekerlekler sağlam'), __n('Akü yeterli')] },
@@ -91,6 +95,7 @@ export const VARDIYALAR = [
 export const AYARLAR = {
   kayipSaat: 12, // iade edilmeden bu kadar saat geçen vardiyalık zimmet "kayıp şüphesi" olur
   belgeUyariGun: 30, // belgenin bitişine bu kadar gün kala uyarı
+  teslimBelgeUyariGun: 7, // teslim sonucunda "belgen N gün sonra doluyor" satırı (operatöre)
   kontrolUyariGun: 30, // periyodik kontrolün bitişine bu kadar gün kala uyarı
   pinDeneme: 5, // bu kadar yanlış PIN'den sonra ...
   pinKilitDk: 15, // ... bu kadar dakika kilit
@@ -137,3 +142,5 @@ export const turBul = (kod) => TURLER.find((t) => t.kod === kod);
 export const ekipmanBul = (kod) => EKIPMANLAR.find((e) => e.kod === kod);
 export const kisiBul = (kod) => KISILER.find((k) => k.kod === kod);
 export const belgeTuruBul = (kod) => BELGE_TURLERI.find((b) => b.kod === kod);
+/** Türün teslimde istediği bütün belgeler (ana belge + ek belgeler), sırayla. */
+export const turBelgeleri = (tur) => [...(tur?.belge ? [tur.belge] : []), ...(tur?.ekBelgeler || [])];

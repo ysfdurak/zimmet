@@ -38,7 +38,9 @@ test('hikâyeler: T-07 hasar sicili, TS-03 kayıp şüphesi, Volkan ve Kemal bel
   assert.equal(h.satirlar[0].hasar, 3);
   const v = servis.vardiya(AMIR);
   assert.ok(v.acik.some((z) => z.ekipman === 'TS-03' && z.grup === 'kayip'));
-  assert.ok(v.belgeUyari.some((b) => b.kisi === 'K-O09' && b.durum === 'doldu'));
+  // Volkan 2. vardiyada: 1. vardiyanın amiri onun belge satırını görmez, yönetici görür (18 Aralık 2026 kararı)
+  assert.ok(!v.belgeUyari.some((b) => b.kisi === 'K-O09'));
+  assert.ok(servis.vardiya({ rol: 'yonetici', kisi: 'K-NBOZKURT' }).belgeUyari.some((b) => b.kisi === 'K-O09' && b.durum === 'doldu'));
   assert.ok(v.belgeUyari.some((b) => b.kisi === 'K-O04' && b.durum === 'yaklasiyor'));
   assert.deepEqual(v.kullanimDisi.map((e) => e.kod).sort(), ['FL-07', 'T-07']);
   assert.ok(v.kontrolUyari.some((k) => k.kod === 'YK-02' && k.durum === 'gecti'));

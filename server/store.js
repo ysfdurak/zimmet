@@ -5,7 +5,8 @@
 //                (son_rapor, JSON); son_uygunsuz: ondan sonraki uygunsuz kontrol (yeni uygun kontrol girilince boşalır)
 //   kisi         çalışan, amir, yönetici; kurumda PIN ya da parola özeti
 //   belge        yetki belgeleri (kişi × tür × bitiş)
-//   zimmet       teslim ve iade hareketi; kontrol_cevabi teslimdeki kontrol listesi cevapları
+//   zimmet       teslim ve iade hareketi; liste_tarihi: son vardiya başı kontrol listesinin anı (NULL: teslimdeki, alış anı);
+//                kontrol_cevabi teslimdeki ve vardiya değişince yeniden doldurulan kontrol listesi cevapları (tarih: yeniden dolduruluş)
 //   engel        geçmeyen teslim denemeleri (hangi kapı, neden)
 //   olay         ekipmanın başına gelenler: hasar, eksik, kayıp, bulundu, kullanım dışı, geri açıldı
 //   fotograf     hasar fotoğrafları: demoda hazır sahne kodu, kurumda diskteki dosya
@@ -37,10 +38,10 @@ const SEMA = `
   CREATE INDEX IF NOT EXISTS belge_kisi ON belge (kisi, tur);
   CREATE TABLE IF NOT EXISTS zimmet (
     id TEXT PRIMARY KEY, ekipman TEXT NOT NULL REFERENCES ekipman(kod), kisi TEXT NOT NULL REFERENCES kisi(kod),
-    alis INTEGER NOT NULL, iade INTEGER, iade_durumu TEXT, iade_notu TEXT, iade_eden TEXT, kalici INTEGER NOT NULL DEFAULT 0, tutanak TEXT, veren TEXT, teslim_notu TEXT);
+    alis INTEGER NOT NULL, iade INTEGER, iade_durumu TEXT, iade_notu TEXT, iade_eden TEXT, kalici INTEGER NOT NULL DEFAULT 0, tutanak TEXT, veren TEXT, teslim_notu TEXT, liste_tarihi INTEGER);
   CREATE INDEX IF NOT EXISTS zimmet_acik ON zimmet (iade, ekipman);
   CREATE INDEX IF NOT EXISTS zimmet_kisi ON zimmet (kisi, alis);
-  CREATE TABLE IF NOT EXISTS kontrol_cevabi (zimmet TEXT NOT NULL REFERENCES zimmet(id), madde TEXT NOT NULL, cevap INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS kontrol_cevabi (zimmet TEXT NOT NULL REFERENCES zimmet(id), madde TEXT NOT NULL, cevap INTEGER NOT NULL, tarih INTEGER);
   CREATE TABLE IF NOT EXISTS engel (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, ekipman TEXT NOT NULL, kisi TEXT NOT NULL, kapi INTEGER NOT NULL, neden TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS engel_tarih ON engel (tarih);
@@ -93,6 +94,9 @@ function gocler(db) {
     // Kalıcı zimmetin teslim notu eskiden iade_notu sütunundaydı (iadede üstüne yazılıyordu); açık olanlarınki taşınır.
     db.exec('UPDATE zimmet SET teslim_notu = iade_notu, iade_notu = NULL WHERE kalici = 1 AND iade IS NULL');
   }
+  // 0.4.0: vardiya sınırını aşan araç zimmetinde yeniden kontrol listesi (liste_tarihi; NULL ise alış anı geçerlidir)
+  if (!sutunlar('zimmet').has('liste_tarihi')) db.exec('ALTER TABLE zimmet ADD COLUMN liste_tarihi INTEGER');
+  if (!sutunlar('kontrol_cevabi').has('tarih')) db.exec('ALTER TABLE kontrol_cevabi ADD COLUMN tarih INTEGER');
   // 0.3.3: meslek hastalığı sonrası işe dönüş (yönetmelik RG 02.04.2026; ikincil kaynaklara göre m. 19). SQLite CHECK
   // kısıtını yerinde değiştiremez: tablo yeni kısıtla kurulur, satırlar id'leriyle aynen taşınır (sebepler değişmez),
   // AUTOINCREMENT sayacı korunur (silinmiş numara yeniden verilmesin), dizin yeniden kurulur. Hepsi tek işlemde.

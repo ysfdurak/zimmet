@@ -17,7 +17,7 @@ import { GUN, SAAT, gunBasi, kontrolDurumu, tarihYaz } from './kurallar.js';
 
 export { gunBasi };
 
-export const URETICI_SURUMU = '3'; // 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
+export const URETICI_SURUMU = '4'; // 4: periyodik sağlık raporu (forklift, reach truck) · 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
 const DK = 60_000;
 const YONETICI = 'K-NBOZKURT';
 
@@ -33,6 +33,7 @@ export function vardiyaOf(t) {
  */
 export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
   const r = uretec(tohum);
+  const rs = uretec(`${tohum}:saglik`);
   const bugun = gunBasi(simdi);
   const ekipman = new Map(EKIPMANLAR.map((e) => [e.kod, { ...e, durum: 'uygun', durum_notu: null, son_kontrol: null }]));
   const zimmetler = [], engeller = [], olaylar = [], belgeler = [], fotolar = [];
@@ -55,6 +56,9 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
       if (k.kod === 'K-O09') bitis = bugun - 12 * GUN + gunSonu; // Volkan Şen: doldu
       belgeler.push({ kisi: k.kod, tur: 'forklift', baslangic: bitis - 60 * 30.44 * GUN, bitis, no: `FO-${r.tam(10000, 99999)}` });
     }
+    // Periyodik sağlık raporu (forklift ve reach truck için ikinci belge): forklift belgesi olan herkesin geçerli raporu var.
+    // Ayrı üreteçten: ana üretecin sırası değişmesin, demo hikâyesinin geri kalanı aynı kalsın.
+    if (!belgesiz.has(k.kod)) belgeler.push({ kisi: k.kod, tur: 'saglik', baslangic: bugun - rs.tam(20, 300) * GUN, bitis: bugun + rs.tam(45, 340) * GUN + gunSonu, no: null });
     belgeler.push({ kisi: k.kod, tur: 'transpalet', baslangic: bugun - r.tam(30, 600) * GUN, bitis: bugun + r.tam(60, 700) * GUN + gunSonu, no: null });
     if (['K-O01', 'K-O06', 'K-O11'].includes(k.kod)) belgeler.push({ kisi: k.kod, tur: 'yuksekte', baslangic: bugun - 200 * GUN, bitis: bugun + 165 * GUN + gunSonu, no: null });
   }

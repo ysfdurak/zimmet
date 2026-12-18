@@ -8,7 +8,7 @@ const simdi = Date.UTC(2026, 10, 27, 9);
 const forklift = turBul('forklift');
 const fl = (ek = {}) => ({ kod: 'FL-03', tur: 'forklift', durum: 'uygun', son_kontrol: simdi - 100 * GUN, ...ek });
 const kemal = { kod: 'K-O04', ad: 'Kemal Aksoy' };
-const belge = [{ tur: 'forklift', bitis: simdi + 400 * GUN }];
+const belge = [{ tur: 'forklift', bitis: simdi + 400 * GUN }, { tur: 'saglik', bitis: simdi + 200 * GUN }];
 const kapi = (o) => teslimKapilari({ ekipman: fl(), tur: forklift, kisi: kemal, belgeler: belge, acikZimmetler: [], cevaplar: null, simdi, ...o });
 const hepsiEvet = Object.fromEntries(forklift.liste.map((m) => [m, true]));
 
@@ -21,10 +21,10 @@ test('dört kapı sırayla: uygun ekipman, belge, aynı tür, kontrol listesi', 
   assert.match(kapi({ acikZimmetler: [{ ekipman: 'FL-03', kisi: 'K-O01', tur: 'forklift' }] }).neden, /başkasında/);
   assert.match(kapi({ acikZimmetler: [{ ekipman: 'FL-03', kisi: 'K-O04', tur: 'forklift' }] }).neden, /zaten sende/);
   assert.equal(kapi({ belgeler: [] }).kapi, 2);
-  const doldu = kapi({ belgeler: [{ tur: 'forklift', bitis: simdi - 3 * GUN }] });
+  const doldu = kapi({ belgeler: [{ tur: 'forklift', bitis: simdi - 3 * GUN }, belge[1]] });
   assert.equal(doldu.kapi, 2);
   assert.match(doldu.neden, /3 gün önce doldu/);
-  assert.equal(kapi({ belgeler: [{ tur: 'forklift', bitis: simdi - 3 * GUN }, { tur: 'forklift', bitis: simdi + 50 * GUN }] }).gecti, true, 'en yeni belge sayılır');
+  assert.equal(kapi({ belgeler: [{ tur: 'forklift', bitis: simdi - 3 * GUN }, { tur: 'forklift', bitis: simdi + 50 * GUN }, belge[1]] }).gecti, true, 'en yeni belge sayılır');
   assert.equal(kapi({ acikZimmetler: [{ ekipman: 'FL-01', kisi: 'K-O04', tur: 'forklift' }] }).kapi, 3);
   assert.equal(kapi({ acikZimmetler: [{ ekipman: 'T-01', kisi: 'K-O04', tur: 'terminal' }] }).gecti, true, 'başka türden zimmet engel değil');
 });
@@ -76,7 +76,7 @@ test('2. kapı: açık işe dönüş eğitimi şartı belge isteyen ekipmanı ka
   const { teslimKapilari } = await import('../src/cekirdek/kurallar.js');
   const { turBul } = await import('../src/cekirdek/katalog.js');
   const simdi = Date.UTC(2026, 10, 30, 9);
-  const ortak = { kisi: { kod: 'K-O01', ad: 'Ali' }, belgeler: [{ tur: 'forklift', bitis: simdi + 400 * 86_400_000 }], acikZimmetler: [], simdi };
+  const ortak = { kisi: { kod: 'K-O01', ad: 'Ali' }, belgeler: [{ tur: 'forklift', bitis: simdi + 400 * 86_400_000 }, { tur: 'saglik', bitis: simdi + 200 * 86_400_000 }], acikZimmetler: [], simdi };
   const fl = { kod: 'FL-01', tur: 'forklift', durum: 'uygun', son_kontrol: simdi - 10 * 86_400_000 };
   assert.equal(teslimKapilari({ ...ortak, ekipman: fl, tur: turBul('forklift') }).gecti, true);
   const s = teslimKapilari({ ...ortak, ekipman: fl, tur: turBul('forklift'), egitimSartlari: [{ sebep: 'uzun_ayrilik', baslangic: simdi }] });

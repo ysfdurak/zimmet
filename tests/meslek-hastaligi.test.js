@@ -29,7 +29,7 @@ test('meslek hastalığı ayrı bir işe dönüş sebebi; eğitimi ilave eğitim
 
 test('2. kapı: meslek hastalığından dönen operatöre ilave eğitim girilmeden forklift verilmez', () => {
   const simdi = Date.UTC(2026, 11, 17, 9);
-  const ortak = { kisi: { kod: 'K-O01', ad: 'Ali' }, belgeler: [{ tur: 'forklift', bitis: simdi + 400 * GUN }], acikZimmetler: [], simdi };
+  const ortak = { kisi: { kod: 'K-O01', ad: 'Ali' }, belgeler: [{ tur: 'forklift', bitis: simdi + 400 * GUN }, { tur: 'saglik', bitis: simdi + 200 * GUN }], acikZimmetler: [], simdi };
   const fl = { kod: 'FL-01', tur: 'forklift', durum: 'uygun', son_kontrol: simdi - 10 * GUN };
   const s = teslimKapilari({ ...ortak, ekipman: fl, tur: turBul('forklift'), egitimSartlari: [{ sebep: 'meslek_hastaligi', baslangic: simdi }] });
   assert.equal(s.gecti, false);
