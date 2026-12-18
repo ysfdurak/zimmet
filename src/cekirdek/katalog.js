@@ -6,6 +6,7 @@
 
 /** Yetki belgesi türleri. gecerlilikAy: kurum kuralına göre yenileme süresi (yeni belge girilirken önerilir). */
 import '../../server/i18n.js';
+import evren from '../evren/evren.json' with { type: 'json' };
 export const BELGE_TURLERI = [
   { kod: 'forklift', ad: __n('Forklift operatör belgesi'), gecerlilikAy: 60, not: __n('Forklift ve reach truck için.') },
   { kod: 'transpalet', ad: __n('Akülü transpalet eğitimi'), gecerlilikAy: 24, not: __n('Kurum içi eğitim.') },
@@ -40,27 +41,29 @@ export const TURLER = [
 ];
 
 const sira = (onek, n, tur, adOnek, ekle = {}) => Array.from({ length: n }, (_, i) => ({ kod: `${onek}-${String(i + 1).padStart(2, '0')}`, tur, ad: `${adOnek} ${i + 1}`, ...ekle }));
+const EVREN_TUR = { forklift: 'forklift', reach_truck: 'reach', transpalet: 'transpalet' };
+const EVREN_AD = { forklift: __n('Forklift'), reach_truck: __n('Reach truck'), transpalet: __n('Akülü transpalet') };
 /** Ekipman listesi. bolge: durduğu yer (dolap, şarj istasyonu). */
 export const EKIPMANLAR = [
   ...sira('T', 10, 'terminal', __n('El terminali'), { bolge: __n('Ekipman dolabı') }),
   ...sira('TS', 6, 'telsiz', __n('Telsiz'), { bolge: __n('Ekipman dolabı') }),
-  ...sira('FL', 8, 'forklift', __n('Forklift'), { bolge: __n('Şarj alanı') }),
-  ...sira('RT', 4, 'reach', __n('Reach truck'), { bolge: __n('Şarj alanı') }),
-  ...sira('TP', 3, 'transpalet', __n('Akülü transpalet'), { bolge: __n('Şarj alanı') }),
+  // Forklift, reach truck ve transpalet ortak evrenin Gebze ekipmanıdır (kodlar Arıza Defteri ile aynı); teslim yeri şarj alanı.
+  ...evren.ekipmanlar.filter((e) => e.depo === 'GBZ' && EVREN_TUR[e.tip])
+    .map((e) => ({ kod: e.kod, tur: EVREN_TUR[e.tip], ad: `${EVREN_AD[e.tip]} ${Number(e.kod.slice(3))}`, bolge: __n('Şarj alanı') })),
   ...sira('YK', 3, 'kemer', __n('Emniyet kemeri'), { bolge: __n('İSG dolabı') }),
   ...sira('TB', 3, 'tablet', __n('Tablet'), { bolge: __n('Ofis') }),
 ];
 
-/** Kişiler. Operatörler Arıza Defteri'yle aynı; sicil numarası kiosk girişi için. */
+/**
+ * Kişiler ortak evrenden gelir (src/evren/evren.json, kaynak ysfdurak.com/sablonlar/evren): Gebze'nin operatörleri,
+ * vardiya amirleri ve depo müdürü; kodlar Arıza Defteri ve Kalkan ile aynı. Sicil numarası kiosk girişi içindir ve bu
+ * servise özgüdür: operatör 10201'den, amir 10101'den, müdür 10001.
+ */
+const evrenden = (rol) => evren.kisiler.filter((k) => k.depo === 'GBZ' && k.rol === rol);
 export const KISILER = [
-  ...[['Ali Yılmaz', 1], ['Mehmet Kurt', 1], ['Fatma Doğan', 1], ['Kemal Aksoy', 1], ['Zeynep Polat', 1],
-    ['Cem Öz', 2], ['Hüseyin Kılıç', 2], ['Gülay Erdem', 2], ['Volkan Şen', 2], ['Derya Tekin', 2],
-    ['İsmail Uçar', 3], ['Rıza Bulut', 3], ['Sibel Avcı', 3], ['Okan Güler', 3]]
-    .map(([ad, vardiya], i) => ({ kod: `K-O${String(i + 1).padStart(2, '0')}`, sicil: String(10201 + i), ad, rol: 'calisan', vardiya })),
-  { kod: 'K-AKOC', sicil: '10101', ad: 'Ayşe Koç', rol: 'amir', vardiya: 1 },
-  { kod: 'K-TOZTURK', sicil: '10102', ad: 'Tolga Öztürk', rol: 'amir', vardiya: 2 },
-  { kod: 'K-SARSLAN', sicil: '10103', ad: 'Selin Arslan', rol: 'amir', vardiya: 3 },
-  { kod: 'K-NBOZKURT', sicil: '10001', ad: 'Nihat Bozkurt', rol: 'yonetici', vardiya: null },
+  ...evrenden('operator').map((k, i) => ({ kod: k.kod, sicil: String(10201 + i), ad: k.ad, rol: 'calisan', vardiya: k.vardiya })),
+  ...evrenden('vardiya_amiri').map((k, i) => ({ kod: k.kod, sicil: String(10101 + i), ad: k.ad, rol: 'amir', vardiya: k.vardiya })),
+  ...['K-NBOZKURT'].map((kod) => evren.kisiler.find((k) => k.kod === kod)).map((k) => ({ kod: k.kod, sicil: '10001', ad: k.ad, rol: 'yonetici', vardiya: null })),
 ];
 
 /**

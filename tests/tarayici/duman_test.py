@@ -23,6 +23,9 @@ IZINLI = sorted(set(_json.loads((_KOK / "i18n.json").read_text(encoding="utf-8")
                 | {x for f in ("katalog.js", "uretici.js")
                    for tam in _re.findall(rf"'({_AD} {_AD})'", (_KOK / "src" / "cekirdek" / f).read_text(encoding="utf-8"))
                    if tam not in _KAT for x in (tam, *tam.split())}, key=len, reverse=True)
+# Örnek kişiler ortak evrenden gelir (sablonlar/evren): adları ve ad parçaları özel addır, çevrilmez.
+IZINLI = sorted(set(IZINLI) | {x for k in _json.loads((_KOK / "src/evren/evren.json").read_text(encoding="utf-8"))["kisiler"]
+                               for x in (k["ad"], *k["ad"].split())}, key=len, reverse=True)
 GORUNEN_JS = """(izin) => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) { if (n.parentElement.closest('[translate=no], script, style, textarea, .gizli')) continue;
     let t = n.textContent; for (const k of izin) t = t.split(k).join(''); if (/[çğıöşüÇĞİÖŞÜ]/.test(t)) out.push(n.textContent.trim().slice(0, 120)); }
