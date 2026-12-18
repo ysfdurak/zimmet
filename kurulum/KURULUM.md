@@ -43,10 +43,16 @@ curl -s http://127.0.0.1:8080/healthz
 | `KIOSK_KODU` | 12-64 harf/rakam; kiosk QR bağlantısına girer: `openssl rand -hex 16` |
 | `OIDC_*` | İsteğe bağlı: kurum hesabıyla giriş |
 | `SAGLIK_RAPORU_AY` | İsteğe bağlı (varsayılan 12): periyodik sağlık raporu girilirken önerilen yenileme süresi, ay. Süreyi kurum (işyeri hekimi) belirler |
+| `SAGLIK_GECIS_GUN` | İsteğe bağlı (varsayılan 30, 0-365): sağlık raporu geçiş süresi, gün. Kural kurumda ilk devreye girdiği günden (yükseltme ya da yeni kurulum günü) bu kadar gün, raporu eksik ya da süresi dolmuş operatöre forklift ve reach truck **verilir, uyarı çıkar**; süre bitince verilmez. `0` = hemen zorunlu |
 
 **0.4.0'a geçerken (önemli):** forklift ve reach truck artık iki belge ister: operatör belgesi **ve periyodik sağlık raporu**.
-Sağlık raporu kaydı olmayan operatöre forklift ve reach truck verilmez (2. kapı, "kayıtlı belgen yok"). Güncellemeden hemen
-sonra, vardiya başlamadan, yönetici hesabıyla **Belgeler** sayfasından her operatörün rapor bitiş tarihini girin. Ayrıca:
+Bütün forkliftler bir anda durmasın diye **geçiş süresi** vardır (`SAGLIK_GECIS_GUN`, varsayılan 30 gün): yeni sürümün ilk
+açıldığı gün başlangıç olarak kaydedilir; bu sürede raporu eksik ya da süresi dolmuş operatöre araç verilir, teslim sonucunda
+uyarı çıkar, amirin Vardiya ekranında "Sağlık raporu eksik (geçiş: X gün kaldı)" işareti görünür (MCP'de de). Kalan gün
+**Belgeler** ve **Vardiya** ekranlarında yazar. Süre bitince raporu olmayan operatöre forklift ve reach truck verilmez (2. kapı).
+Bu sürede yönetici hesabıyla **Belgeler** sayfasından her operatörün rapor bitiş tarihini girin. Raporlar hazırsa
+`SAGLIK_GECIS_GUN=0` ile kural hemen zorunlu olur; süreyi uzatmak için değeri artırıp `docker compose up -d` yapın (başlangıç
+günü değişmez, bitiş yeniden hesaplanır). Ayrıca:
 vardiya amirinin hesabında vardiya tanımlı olmalı (`tools/kullanici.js amir <sicil> "<ad>" <e-posta> <vardiya>`); vardiyası
 tanımsız amir Vardiya ve Belgeler ekranında kişi satırı görmez (yalnız kendi vardiyasının çalışanlarını görür). Veritabanı
 göçü kendiliğinden yapılır (yeni sütunlar; eski kayıtlar aynen kalır).

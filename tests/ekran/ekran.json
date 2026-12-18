@@ -913,6 +913,34 @@
      "ac_hepsi": 1
     }
    ]
+  },
+  {
+   "ad": "yonetici #/belgeler",
+   "adimlar": [
+    {
+     "js": "async () => { await fetch('api/rol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rol:'yonetici'})}); location.hash='#/belgeler'; location.reload(); }"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "ad": "yonetici #/vardiya",
+   "adimlar": [
+    {
+     "js": "async () => { await fetch('api/rol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rol:'yonetici'})}); location.hash='#/vardiya'; location.reload(); }"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "ac_hepsi": 1
+    }
+   ]
   }
  ],
  "duzen_diller": [

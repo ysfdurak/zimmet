@@ -177,6 +177,8 @@ function kontrolRozet(k) {
 }
 const BELGE = { gecerli: ['iyi', __('Geçerli')], yaklasiyor: ['uyari', __('Yaklaşıyor')], doldu: ['kotu', __('Doldu')], yok: ['gri', __('Yok')] };
 function belgeRozet(b) {
+  // Geçiş süresinde eksik ya da dolmuş sağlık raporu teslimi durdurmaz: kaç gün kaldığı yazılır (SAGLIK_GECIS_GUN)
+  if (b.gecisKalanGun != null) return el('span', { class: 'rozet uyari', title: __('Geçiş süresi bitince teslim durur.') }, b.durum === 'doldu' ? __('Süresi dolmuş (geçiş: {0} gün kaldı)', [b.gecisKalanGun]) : __('Eksik (geçiş: {0} gün kaldı)', [b.gecisKalanGun]));
   const [s, a] = BELGE[b.durum];
   return el('span', { class: `rozet ${s}`, title: b.bitis ? __('Bitiş: {0}', [tarih(b.bitis)]) : undefined }, `${a}${b.durum === 'yaklasiyor' ? (' ' + __('· {0} gün', [b.kalanGun])) : b.durum === 'doldu' ? (' ' + __('· {0} gün önce', [-b.kalanGun])) : ''}`);
 }
@@ -420,7 +422,7 @@ function sonucGoster(main, e, r) {
     main.replaceChildren(bas, el('section', { class: 'kart buyuk-sonuc iyi', role: 'status' }, el('span', { class: 'im', 'aria-hidden': 'true' }, '✓'),
       el('h2', {}, __('{0} artık {1} üzerinde.', [e.kod, r.ad])),
       el('p', {}, __('Bu vardiyanın sonunda ({0}) iade et. İade ederken durumunu söyle: sağlam, hasarlı ya da eksik parça.', [saat(r.vardiyaBitis)])),
-      r.uyari ? el('p', { class: 'oneri belge-uyari' }, r.uyari) : null,
+      ...(r.uyarilar || (r.uyari ? [r.uyari] : [])).map((u) => el('p', { class: 'oneri belge-uyari' }, u)),
       el('div', { class: 'dugmeler' }, el('a', { class: 'dugme', href: `#/kiosk${kq()}` }, __('Başka ekipman')), el('a', { class: 'dugme ikincil', href: '#/benim' }, __('Üzerimdekiler')))));
   } else {
     main.replaceChildren(bas, el('section', { class: 'kart buyuk-sonuc kotu', role: 'alert' }, el('span', { class: 'im', 'aria-hidden': 'true' }, '✕'),
@@ -533,7 +535,12 @@ SAYFALAR.benim = async (sayfa) => {
 const zimmetIsaretleri = (z) => [
   z.listeBekliyor ? el('span', { class: 'rozet uyari' }, __('Kontrol listesi bekliyor')) : null,
   z.vardiyaDisi ? el('span', { class: 'rozet ana', title: __('Kişi kendi vardiyası dışında aldı; fazla mesai olabilir.') }, __('Vardiyası dışında aldı')) : null,
+  z.saglikGecis ? el('span', { class: 'rozet uyari', title: __('Geçiş süresi bitince teslim durur.') }, z.saglikGecis.durum === 'doldu' ? __('Sağlık raporu süresi dolmuş (geçiş: {0} gün kaldı)', [z.saglikGecis.kalanGun]) : __('Sağlık raporu eksik (geçiş: {0} gün kaldı)', [z.saglikGecis.kalanGun])) : null,
 ];
+/** Sağlık raporu geçiş süresi notu (kurum; SAGLIK_GECIS_GUN). Demoda geçiş yoktur, not çıkmaz. */
+const gecisNotu = (g) => (!g || !g.gun ? null : el('p', { class: g.aktif ? 'oneri kucuk gecis-notu' : 'soluk kucuk gecis-notu' }, g.aktif
+  ? __('Sağlık raporu geçiş süresi: {0} gün kaldı (bitiş {1}). Bu sürede raporu eksik ya da süresi dolmuş operatöre forklift ve reach truck verilir, uyarı çıkar; süre bitince verilmez. Süre SAGLIK_GECIS_GUN ayarıyla ({2} gün) değişir.', [g.kalanGun, tarih(g.bitis), g.gun])
+  : __('Sağlık raporu geçiş süresi {0} tarihinde bitti; raporu eksik ya da süresi dolmuş operatöre forklift ve reach truck verilmez.', [tarih(g.bitis)])));
 /** Kişi satırlarının kapsamı: amir yalnız kendi vardiyasının çalışanlarını görür, yönetici hepsini. */
 const kapsamNotu = (k) => (k && !k.tumu ? el('p', { class: 'soluk kucuk kapsam-notu' }, k.vardiya ? __('Yalnız {0}. vardiyanın çalışanları; diğer vardiyaları depo yöneticisi görür.', [k.vardiya]) : __('Hesabında vardiya tanımlı değil; kişi satırları görünmez. Depo yöneticisine vardiyanı tanımlatın.')) : null);
 
@@ -575,7 +582,7 @@ SAYFALAR.vardiya = async (main) => {
     el('div', {},
       bolum(__('Kullanım dışı ve kayıp'), __('Onarım bitince ekipmanı açıp gerekçeyle geri aç.'), v.kullanimDisi.length ? el('ul', { class: 'liste' }, v.kullanimDisi.map((e) => el('li', {}, el('div', { class: 'satir-bas' }, el('a', { href: `#/ekipman/${e.kod}` }, el('b', {}, e.kod)), el('span', { class: 'rozet kotu' }, e.durumAd), e.sayimda ? el('span', { class: 'rozet uyari' }, __('Sayımda yerinde bulundu')) : null, el('span', { class: 'soluk kucuk sag' }, e.tarih ? once(e.tarih) : '')),
         el('div', { class: 'kucuk', translate: 'no' }, e.not || '')))) : el('p', { class: 'bos' }, __('Yok.'))),
-      bolum(__('Belgesi dolan ya da yaklaşan'), __('Belgesi dolan kişiye o ekipman verilmez; önceden planla.'), kapsamNotu(v.kapsam), v.belgeUyari.length ? el('ul', { class: 'liste' }, v.belgeUyari.map((b) => el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, b.ad), belgeRozet(b)), el('div', { class: 'soluk kucuk' }, __('{0} · {1}. vardiya · bitiş {2}', [b.belgeAd, b.vardiya, tarih(b.bitis)]))))) : el('p', { class: 'bos' }, __('Yok.'))),
+      bolum(__('Belgesi dolan ya da yaklaşan'), __('Belgesi dolan kişiye o ekipman verilmez; önceden planla.'), kapsamNotu(v.kapsam), gecisNotu(v.saglikGecisi), v.belgeUyari.length ? el('ul', { class: 'liste' }, v.belgeUyari.map((b) => el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, b.ad), belgeRozet(b)), el('div', { class: 'soluk kucuk' }, b.bitis ? __('{0} · {1}. vardiya · bitiş {2}', [b.belgeAd, b.vardiya, tarih(b.bitis)]) : __('{0} · {1}. vardiya · kayıt yok', [b.belgeAd, b.vardiya]))))) : el('p', { class: 'bos' }, __('Yok.'))),
       bolum(__('Periyodik kontrol'), __('Süresi geçen ya da uygunsuz çıkan ekipman teslim edilmez (1. kapı).'), v.kontrolUyari.length ? el('ul', { class: 'liste' }, v.kontrolUyari.map((k) => el('li', {}, el('div', { class: 'satir-bas' }, el('a', { href: `#/ekipman/${k.kod}` }, el('b', {}, k.kod)), kontrolRozet(k))))) : el('p', { class: 'bos' }, __('Hepsi zamanında.'))))));
 };
 
@@ -769,10 +776,11 @@ const kisiSecimi = (kisiler) => el('select', { required: true }, el('option', { 
 SAYFALAR.belgeler = async (main) => {
   const b = await api('belgeler');
   const yonetici = D.oturum.rol === 'yonetici';
-  main.append(sayfaBasi(__('Yetki belgeleri'), __('Kişi × belge. Belgesi dolan kişiye o ekipman verilmez (2. kapı).')), kapsamNotu(b.kapsam),
+  // main.append yerel DOM işlevidir: null'ı "null" metni olarak ekler (el() gibi atlamaz); boş notlar süzülür.
+  main.append(...[sayfaBasi(__('Yetki belgeleri'), __('Kişi × belge. Belgesi dolan kişiye o ekipman verilmez (2. kapı).')), kapsamNotu(b.kapsam), gecisNotu(b.saglikGecisi),
     b.turler.some((t) => t.kurumBelirler) ? el('p', { class: 'soluk kucuk' }, b.turler.filter((t) => t.kurumBelirler).map((t) => __('{0}: yenileme süresini kurum (işyeri hekimi) belirler; önerilen {1} ay.', [window.__d(t.ad), t.gecerlilikAy])).join(' ')) : null,
     el('div', { class: 'kart tablo-sar' }, kartTablo([__('Kişi'), __('Vardiya'), ...b.turler.map((t) => t.ad)],
-      b.kisiler.map((k) => el('tr', {}, el('td', {}, k.ad, el('div', { class: 'soluk kucuk' }, k.sicil)), el('td', {}, k.vardiya), b.turler.map((t) => el('td', {}, belgeRozet(k.belgeler[t.kod]), k.belgeler[t.kod].bitis ? el('div', { class: 'soluk kucuk' }, tarih(k.belgeler[t.kod].bitis)) : null)))), { class: 'belge-tablo' })));
+      b.kisiler.map((k) => el('tr', {}, el('td', {}, k.ad, el('div', { class: 'soluk kucuk' }, k.sicil)), el('td', {}, k.vardiya), b.turler.map((t) => el('td', {}, belgeRozet(k.belgeler[t.kod]), k.belgeler[t.kod].bitis ? el('div', { class: 'soluk kucuk' }, tarih(k.belgeler[t.kod].bitis)) : null)))), { class: 'belge-tablo' }))].filter(Boolean));
   if (yonetici) {
     const kisi = kisiSecimi(b.kisiler.map((k) => [k.kod, k.ad]));
     const tur = el('select', {}, b.turler.map((t) => el('option', { value: t.kod }, t.ad)));

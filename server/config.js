@@ -69,6 +69,9 @@ export function loadConfig(env = process.env) {
     fotoSaklamaGun: sayi(env.FOTO_SAKLAMA_GUN, 365, 0, 3650),
     // Periyodik sağlık raporunun önerilen yenileme süresi (ay). Mevzuat maddesi doğrulanamadı: kurum (işyeri hekimi) belirler.
     saglikRaporuAy: sayi(env.SAGLIK_RAPORU_AY, 12, 1, 120),
+    // Sağlık raporu geçiş süresi (gün; 18 Aralık 2026 kararı): kural kurumda ilk devreye girdiği günden bu kadar gün eksik ya da
+    // süresi dolmuş rapor teslimi durdurmaz, uyarı verir. 0 = hemen zorunlu. Demoda geçiş yok (her zaman 0).
+    saglikGecisGun: demo ? 0 : sayi(env.SAGLIK_GECIS_GUN, 30, 0, 365),
     mcpEnabled,
     // Geçici yük testi anahtarı: X-Yuk-Testi başlığıyla gelen istekler hız ve alan sınırlarına girmez. Test bitince silinmeli.
     yukTestiAnahtari,

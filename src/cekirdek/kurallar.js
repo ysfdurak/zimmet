@@ -100,9 +100,10 @@ export function gorunenDurum({ durum, kontrol, kimde }) {
  * @param {{ekipman:string, kisi:string, tur:string}[]} o.acikZimmetler  bütün açık zimmetler
  * @param {Record<string, boolean>|null} o.cevaplar  kontrol listesi cevapları (null: henüz sorulmadı, ilk üç kapıya bakılır)
  * @param {{sebep:string, baslangic:number}[]} [o.egitimSartlari]  kişinin açık işe dönüş eğitimi şartları
- * @returns {{ gecti: boolean, kapi: number|null, neden: string|null, hayirlar?: string[] }}
+ * @param {{kod:string, kalanGun:number}|null} [o.gecis]  geçiş süresi içindeki belge türü (sağlık raporu; saglikGecisi)
+ * @returns {{ gecti: boolean, kapi: number|null, neden: string|null, hayirlar?: string[], gecisEksik?: object|null }}
  */
-export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, cevaplar = null, simdi, egitimSartlari = [] }) {
+export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, cevaplar = null, simdi, egitimSartlari = [], gecis = null }) {
   // 1. Ekipman uygun mu?
   if (ekipman.durum === 'kullanim_disi') return { gecti: false, kapi: 1, neden: __('{0} kullanım dışı{1}.', [ekipman.kod, ekipman.durum_notu ? `: ${String(ekipman.durum_notu).trim().replace(/[.\s]+$/, '')}` : '']) };
   if (ekipman.durum === 'kayip') return { gecti: false, kapi: 1, neden: __('{0} kayıp olarak işaretli.', [ekipman.kod]) };
@@ -113,11 +114,17 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
   if (kd.durum === 'gecti' || kd.durum === 'yok') return { gecti: false, kapi: 1, neden: __('{0}: periyodik kontrolün süresi {1}.', [ekipman.kod, kd.durum === 'yok' ? __('bilinmiyor (kayıt yok)') : __('{0} gün önce doldu', [-kd.kalanGun])]) };
   // 2. Kişinin belgesi var mı?
   // Türün istediği her belge (forklift ve reach truck: operatör belgesi + periyodik sağlık raporu) aynı mantıkla bakılır.
+  // Geçiş süresi (SAGLIK_GECIS_GUN, 18 Aralık 2026 kararı): o belge eksik ya da süresi dolmuşsa teslim durmaz, sonuçta uyarı çıkar.
   const istenen = turBelgeleri(tur);
+  let gecisEksik = null;
   for (const kod of istenen) {
     const en = belgeler.filter((b) => b.tur === kod).sort((a, b) => b.bitis - a.bitis)[0];
     const bd = belgeDurumu(en, simdi);
     const ad = belgeTuruBul(kod)?.ad || kod;
+    if ((bd.durum === 'yok' || bd.durum === 'doldu') && gecis && gecis.kod === kod && gecis.kalanGun > 0) {
+      gecisEksik = { tur: kod, ad, durum: bd.durum, kalanGun: gecis.kalanGun };
+      continue;
+    }
     if (bd.durum === 'yok') return { gecti: false, kapi: 2, neden: __('{0} için {1} gerekli; kayıtlı belgen yok.', [tur.ad, ad]) };
     if (bd.durum === 'doldu') return { gecti: false, kapi: 2, neden: __('{0} süren {1} gün önce doldu.', [ad, -bd.kalanGun]) };
   }
@@ -136,12 +143,31 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
   const arac = tur.arac && uzerinde.find((z) => turBul(z.tur)?.arac);
   if (arac) return { gecti: false, kapi: 3, neden: __('Üzerinde {0} var. Aynı anda tek araç kullanılır; önce onu iade et.', [arac.ekipman]) };
   // 4. Kontrol listesi (hepsi "evet")
-  if (cevaplar === null) return { gecti: true, kapi: null, neden: null, listeBekliyor: tur.liste.length > 0 };
+  if (cevaplar === null) return { gecti: true, kapi: null, neden: null, listeBekliyor: tur.liste.length > 0, gecisEksik };
   const hayirlar = tur.liste.filter((m) => cevaplar[m] !== true);
   const eksik = tur.liste.filter((m) => !(m in cevaplar));
   if (eksik.length) return { gecti: false, kapi: 4, neden: __('Kontrol listesindeki her maddeyi cevapla.'), hayirlar: [], eksik: true };
   if (hayirlar.length) return { gecti: false, kapi: 4, neden: __('Kontrolde hayır denen madde: {0}. Ekipman kullanım dışına alındı, amire bildirildi.', [hayirlar.map((m) => `"${m}"`).join(', ')]), hayirlar };
-  return { gecti: true, kapi: null, neden: null };
+  return { gecti: true, kapi: null, neden: null, gecisEksik };
+}
+
+/**
+ * Belge geçiş süresi (18 Aralık 2026 kararı: sağlık raporu kuralı kurumda devreye girince raporlar girilene kadar bütün
+ * forkliftler durmasın). baslangic: kuralın kurumda ilk devreye girdiği an (meta tablosunda), gun: SAGLIK_GECIS_GUN.
+ * kalanGun: bitişe kalan takvim günü; 0 ya da altı: süre bitti, belge kapısı yeniden durdurur. gun 0: hemen zorunlu.
+ */
+export function gecisDurumu(baslangic, gun, simdi) {
+  if (!gun || !Number.isFinite(baslangic)) return { gun: gun || 0, baslangic: Number.isFinite(baslangic) ? baslangic : null, bitis: null, kalanGun: 0, aktif: false };
+  const bitis = gunBasi(baslangic) + gun * GUN;
+  const kalanGun = gunFark(bitis, simdi);
+  return { gun, baslangic, bitis, kalanGun: Math.max(0, kalanGun), aktif: kalanGun > 0 };
+}
+
+/** Geçiş süresindeki eksik belge için teslim sonucunda ve kontrolde görünen cümle. */
+export function gecisUyarisi(g) {
+  return g.durum === 'doldu'
+    ? __('{0} süresi dolmuş (geçiş: {1} gün kaldı); süre bitince teslim durur, amirine söyle.', [g.ad, g.kalanGun])
+    : __('{0} eksik (geçiş: {1} gün kaldı); süre bitince teslim durur, amirine söyle.', [g.ad, g.kalanGun]);
 }
 
 /**

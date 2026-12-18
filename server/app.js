@@ -45,9 +45,11 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   const servisler = new WeakMap();
   const servisAl = (store) => {
     let s = servisler.get(store);
-    if (!s) servisler.set(store, (s = servisOlustur({ store, simdi, demo: config.demo, saglikAy: config.saglikRaporuAy })));
+    if (!s) servisler.set(store, (s = servisOlustur({ store, simdi, demo: config.demo, saglikAy: config.saglikRaporuAy, saglikGecisGun: config.saglikGecisGun })));
     return s;
   };
+  // Kurum: servis açılışta kurulur; sağlık raporu kuralının devreye girdiği gün (geçiş süresinin başlangıcı) ilk açılışta kaydedilir.
+  if (kurumStore) servisAl(kurumStore);
   const mcp = config.mcpEnabled ? createMcpHandler({ servis: () => servisAl(config.demo ? alanlar.vitrin() : kurumStore), demo: config.demo, log }) : null;
 
   // Arayüz dosyaları açılışta belleğe alınır (web/ ve bir alt klasör); yalnız bilinen türler (dizin gezme olmaz).
