@@ -881,11 +881,14 @@ function ustBar() {
   if (!D.oturum) return;
   for (const [href, ad] of MENU[D.oturum.rol]) menu.append(el('a', { href }, ad));
   if (D.demo) {
-    const sec = el('select', { 'aria-label': __('Rol'), onchange: async () => { await rolSec(sec.value); location.hash = ROL_ANASAYFA[sec.value]; } },
+    // Bağlantı yokken rol değişmez: seçim geri alınır ve neden söylenir (hoyrat, 18 Aralık 2026: yakalanmayan hata, sessiz kalan seçim).
+    const sec = el('select', { 'aria-label': __('Rol'), onchange: async () => {
+      try { await rolSec(sec.value); location.hash = ROL_ANASAYFA[sec.value]; } catch (e) { sec.value = D.oturum.rol; toast(e.message); }
+    } },
       Object.entries(D.katalog?.roller || {}).map(([k, a]) => el('option', { value: k, selected: k === D.oturum.rol }, a)));
     kutu.append(el('span', {}, __('Rol:')), sec);
   } else {
-    kutu.append(el('span', {}, D.oturum.ad), el('button', { type: 'button', onclick: async () => { await api('cikis', {}); D.sayimTaslak = null; await oturumYenile(); location.hash = '#/'; } }, __('Çıkış')));
+    kutu.append(el('span', {}, D.oturum.ad), el('button', { type: 'button', onclick: async () => { try { await api('cikis', {}); D.sayimTaslak = null; await oturumYenile(); location.hash = '#/'; } catch (e) { toast(e.message); } } }, __('Çıkış')));
   }
   isaretle();
 }

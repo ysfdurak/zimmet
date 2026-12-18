@@ -124,6 +124,32 @@ with sync_playwright() as p:
     assert not eksik, f"İngilizce ekranda çevrilmemiş metin: {sorted(eksik)[:20]}"
     assert sayfa.locator("#dil").inner_text() == "Türkçe"
     sayfa.close()
+    # Hoyrat (ön test, 18 Aralık 2026): boşluksuz uzun gerekçe telefonda ekranı yana taşırıyordu; bağlantı yokken rol
+    # seçimi yakalanmayan hata verip sessiz kalıyordu.
+    bag = tarayici.new_context(viewport={"width": 390, "height": 844})
+    sayfa = bag.new_page()
+    hoyrat_hata = []
+    sayfa.on("pageerror", lambda e: hoyrat_hata.append(str(e)))
+    sayfa.goto(adres)
+    sayfa.click("text=Deneme alanını aç")
+    sayfa.wait_for_selector("button.rol-karti")
+    uzun = sayfa.evaluate("""async () => { await fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'amir'})});
+      const k = (await (await fetch('api/kiosk')).json()).ekipmanlar.find((e) => e.durum === 'uygun' && !e.kimde && e.tur === 'forklift');
+      const r = await fetch(`api/ekipman/${k.kod}/durum`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({durum: 'kullanim_disi', not: 'W'.repeat(290)})});
+      if (!r.ok) throw new Error('uzun gerekçe kaydedilmedi: ' + r.status); return k.kod; }""")
+    for yol in [f"#/ekipman/{uzun}", "#/vardiya", "#/envanter", "#/e/" + uzun]:
+        sayfa.goto(adres + yol)
+        sayfa.reload()
+        sayfa.wait_for_selector("main h1, main .kod")
+        sayfa.wait_for_timeout(300)
+        assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"uzun gerekçe {yol}: yatay taşma"
+    bag.set_offline(True)
+    sayfa.select_option("#rol-kutu select", "yonetici")
+    sayfa.wait_for_timeout(500)
+    bag.set_offline(False)
+    assert not hoyrat_hata, f"bağlantısız rol seçimi: {hoyrat_hata}"
+    assert sayfa.input_value("#rol-kutu select") == "amir", "bağlantısız rol seçimi geri alınmadı"
+    bag.close()
     tarayici.close()
     if hatalar:
         print("\n".join(hatalar))
