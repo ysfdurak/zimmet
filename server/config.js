@@ -67,6 +67,8 @@ export function loadConfig(env = process.env) {
     dakikalikIstek: sayi(env.DAKIKALIK_ISTEK, 300, 10, 5000), // kurumda herkes aynı NAT IP'sinden gelebilir
     // Fotoğraf saklama (kurum): bu kadar günden eski hasar fotoğrafları (ekipman yeniden uygunsa) silinir. 0 = silme.
     fotoSaklamaGun: sayi(env.FOTO_SAKLAMA_GUN, 365, 0, 3650),
+    // Periyodik sağlık raporunun önerilen yenileme süresi (ay). Mevzuat maddesi doğrulanamadı: kurum (işyeri hekimi) belirler.
+    saglikRaporuAy: sayi(env.SAGLIK_RAPORU_AY, 12, 1, 120),
     mcpEnabled,
     // Geçici yük testi anahtarı: X-Yuk-Testi başlığıyla gelen istekler hız ve alan sınırlarına girmez. Test bitince silinmeli.
     yukTestiAnahtari,

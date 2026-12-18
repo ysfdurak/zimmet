@@ -45,7 +45,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   const servisler = new WeakMap();
   const servisAl = (store) => {
     let s = servisler.get(store);
-    if (!s) servisler.set(store, (s = servisOlustur({ store, simdi, demo: config.demo })));
+    if (!s) servisler.set(store, (s = servisOlustur({ store, simdi, demo: config.demo, saglikAy: config.saglikRaporuAy })));
     return s;
   };
   const mcp = config.mcpEnabled ? createMcpHandler({ servis: () => servisAl(config.demo ? alanlar.vitrin() : kurumStore), demo: config.demo, log }) : null;
@@ -373,7 +373,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (!kioskAcik) return json(res, 403, { hata: __('Kiosk bağlantısı geçersiz.'), kod: 'kiosk_kodu' });
       return json(res, 200, servis.kiosk(tam));
     }
-    if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim'].includes(path)) {
+    if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim', '/api/liste'].includes(path)) {
       const g = await readJson(req);
       if (!sinirla(`kiosk:${kim}`, 120, 60_000, req)) return json(res, 429, { hata: __('Çok hızlı işlem.') });
       const kisi = await kioskKisi(store, oturum, g, kim, req);
@@ -383,6 +383,12 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
         const r = servis.teslimAl(kisi, g);
         if (!r.tamam && r.kapi === 4 && r.hayirlar?.length) kanca.gonder('ekipman_kullanim_disi', { ekipman: String(g.ekipman), neden: 'kontrol_listesi', maddeler: r.hayirlar });
         return json(res, r.tamam ? 201 : 200, r);
+      }
+      if (path === '/api/liste') {
+        // Vardiya değişince araç zimmetinde kontrol listesini yeniden doldurma (yalnız aracı üzerinde tutan kişi)
+        const r = servis.listeYenile(kisi, g);
+        if (r.kullanimDisi) kanca.gonder('ekipman_kullanim_disi', { ekipman: r.ekipman, neden: 'kontrol_listesi', maddeler: r.hayirlar, zimmet: r.zimmet });
+        return json(res, 200, r);
       }
       if (path === '/api/iade') {
         const r = servis.iade(kisi, kisi === oturum?.kisi ? oturum.rol : 'calisan', g);

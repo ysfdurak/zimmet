@@ -403,6 +403,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-18 | 0.4.0 | Ön test kararları: amir kişi satırlarını (belge, engel, eğitim şartı) yalnız kendi vardiyası için görür; hasarı bildiren ekipmanı geri açamaz; forklift ve reach truck için periyodik sağlık raporu (süre kurumun, `SAGLIK_RAPORU_AY`); vardiya dışı teslim işaretlenir; vardiya değişince araç zimmeti kontrol listesi bekler (`/api/liste`, `zimmet.liste_tarihi`); belgesi 7 gün içinde dolacak operatöre teslimde uyarı (`tests/kararlar.test.js`) |
 | 2026-12-17 | 0.3.3 | Yöntem uygunluğu denetimi: meslek hastalığı sonrası işe dönüş ayrı eğitim şartı sebebi (yönetmelik m. 19, ikincil kaynaklara göre); `egitim_sarti` CHECK göçü (eski şartlar aynen); eğitim yönetmeliği hükümleri ÇSGB Uygulama Rehberi'yle doğrulandı (§8b) |
 | 2026-12-02 | 0.3.0 | Kuruma hazır paket: OIDC (amir/yönetici), Excel'e aktarma, web kancası, yedek, sürüm geçişi testi, /healthz sürüm; yük testi ve alan kapatma hatası (§9c) |
 | 2026-12-02 | 0.1.2 | Pilot çıkışı denetimi (§8): işlemden sonra ekipman kartı güncellenir; türe uygun hasar görselleri; rozet kontrastı AA; telefonda menü satır kırar; odaklanabilir tablolar; pilot bitiş ölçütleri (§9) |

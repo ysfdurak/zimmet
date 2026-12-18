@@ -42,6 +42,14 @@ curl -s http://127.0.0.1:8080/healthz
 | `APP_URL` | HTTPS adres (ör. `https://zimmet.kurum.local/`) |
 | `KIOSK_KODU` | 12-64 harf/rakam; kiosk QR bağlantısına girer: `openssl rand -hex 16` |
 | `OIDC_*` | İsteğe bağlı: kurum hesabıyla giriş |
+| `SAGLIK_RAPORU_AY` | İsteğe bağlı (varsayılan 12): periyodik sağlık raporu girilirken önerilen yenileme süresi, ay. Süreyi kurum (işyeri hekimi) belirler |
+
+**0.4.0'a geçerken (önemli):** forklift ve reach truck artık iki belge ister: operatör belgesi **ve periyodik sağlık raporu**.
+Sağlık raporu kaydı olmayan operatöre forklift ve reach truck verilmez (2. kapı, "kayıtlı belgen yok"). Güncellemeden hemen
+sonra, vardiya başlamadan, yönetici hesabıyla **Belgeler** sayfasından her operatörün rapor bitiş tarihini girin. Ayrıca:
+vardiya amirinin hesabında vardiya tanımlı olmalı (`tools/kullanici.js amir <sicil> "<ad>" <e-posta> <vardiya>`); vardiyası
+tanımsız amir Vardiya ve Belgeler ekranında kişi satırı görmez (yalnız kendi vardiyasının çalışanlarını görür). Veritabanı
+göçü kendiliğinden yapılır (yeni sütunlar; eski kayıtlar aynen kalır).
 
 **Kullanıcılar:** `docker exec -it zimmet node tools/kullanici.js ekle ayse@kurum.com "Ayşe Koç" yonetici`. Kiosk: `<APP_URL>#/kiosk?kod=<KIOSK_KODU>`.
 

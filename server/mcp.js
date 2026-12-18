@@ -18,7 +18,9 @@ const KOD = z.string().regex(/^[A-Z]{1,2}-\d{2}$/).describe('Ekipman kodu, ör. 
 export const MCP_ARAC_ADLARI = ['vardiya_durumu', 'envanter', 'ekipman_gecmisi', 'hasar_sicili', 'belge_durumu', 'teslim_kontrolu', 'pano_ozeti'];
 
 const talimat = (demo) => `Zimmet, Yıldız Ev & Yaşam deposunun paylaşımlı ekipman takibidir: el terminali, telsiz, forklift ve reach truck anahtarı, akülü transpalet, emniyet kemeri, tablet.
-${demo ? 'Veri SENTETİKTİR (hikâyeli desenlerle üretilmiş demo). Cevaplarda bunu belirt.\n' : ''}Teslimden önce dört kapı vardır: 1 ekipman uygun (kullanım dışı/kayıp değil, periyodik kontrolü geçerli, başkasında değil), 2 kişinin yetki belgesi geçerli, 3 üzerinde aynı türden açık zimmet ya da başka sürülen araç yok (forklift, reach truck, akülü transpalet: kişide tek araç), 4 vardiya başı kontrol listesi hepsi evet.
+${demo ? 'Veri SENTETİKTİR (hikâyeli desenlerle üretilmiş demo). Cevaplarda bunu belirt.\n' : ''}Teslimden önce dört kapı vardır: 1 ekipman uygun (kullanım dışı/kayıp değil, periyodik kontrolü geçerli, başkasında değil), 2 kişinin yetki belgesi geçerli, 3 üzerinde aynı türden açık zimmet ya da başka sürülen araç yok (forklift, reach truck, akülü transpalet: kişide tek araç), 4 vardiya başı kontrol listesi hepsi evet. Forklift ve reach truck için operatör belgesi ve periyodik sağlık raporu ikisi de geçerli olmalı.
+Araç (forklift, reach truck, akülü transpalet) bırakılmadan vardiya değişirse zimmet "kontrol listesi bekliyor" olur; operatör listeyi yeniden doldurur.
+Kişinin kendi vardiyası dışında aldığı ekipman engellenmez, "vardiyası dışında" diye işaretlenir (fazla mesai olabilir).
 İade edilmeden 12 saat geçen vardiyalık zimmet "kayıp şüphesi"dir. Hasarlı ya da eksik parça iadesi ekipmanı kullanım dışına alır; geri açmak amirin işidir.
 Hasar sicili ekipmana bağlıdır; kişi sıralaması bilinçli olarak yoktur, sen de kişileri hasara göre sıralama.
 Kişi kodları K-O01…K-O14 (operatör), K-AKOC/K-TOZTURK/K-SARSLAN (amir), K-NBOZKURT (yönetici).
@@ -27,16 +29,16 @@ Bu araçlar salt okumadır; teslim, iade ve kayıp kararı için kullanıcıyı 
 export function createMcpHandler({ servis, demo = true, log = () => {} }) {
   const s = () => servis();
   const ARACLAR = [
-    ['vardiya_durumu', 'Şu anki vardiya: açık zimmetler (bu vardiya, önceki vardiyadan kalan, kayıp şüphesi), son 24 saatteki engeller (kim neden alamadı), kullanım dışı ekipman, belgesi dolan/yaklaşan çalışanlar, periyodik kontrolü geçen ekipman.', {},
+    ['vardiya_durumu', 'Şu anki vardiya: açık zimmetler (bu vardiya, önceki vardiyadan kalan, kayıp şüphesi; kontrol listesi bekleyen ve vardiyası dışında alınanlar işaretli), son 24 saatteki engeller (kim neden alamadı), kullanım dışı ekipman, belgesi dolan/yaklaşan çalışanlar, periyodik kontrolü geçen ekipman.', {},
       () => { const v = s().vardiya(OKUYUCU); const { kayip, ...ozet } = v.ozet; // "kayip" burada şüphedir; kayıp kararı verilen ekipman kayipEkipman'dır
-        return { ...v, ozet: { ...ozet, kayipSuphesi: kayip }, acik: v.acik.map(({ id, ekipman, ad, alis, grup, turAd }) => ({ id, ekipman, tur: turAd, kimde: ad, alis: new Date(alis).toISOString(), grup: grup === 'kayip' ? 'kayip_suphesi' : grup })) }; }],
+        return { ...v, ozet: { ...ozet, kayipSuphesi: kayip }, acik: v.acik.map(({ id, ekipman, ad, alis, grup, turAd, listeBekliyor, vardiyaDisi }) => ({ id, ekipman, tur: turAd, kimde: ad, alis: new Date(alis).toISOString(), grup: grup === 'kayip' ? 'kayip_suphesi' : grup, kontrolListesiBekliyor: listeBekliyor, vardiyasiDisinda: vardiyaDisi })) }; }],
     ['envanter', 'Bütün ekipman: tür, durum, kimde, periyodik kontrol, son 60 günde hasar sayısı.', {
       tur: z.enum(['terminal', 'telsiz', 'forklift', 'reach', 'transpalet', 'kemer', 'tablet']).optional(),
     }, (a) => ({ ekipmanlar: s().envanter(OKUYUCU).ekipmanlar.filter((e) => !a.tur || e.tur === a.tur).map((e) => ({ kod: e.kod, tur: e.turAd, durum: e.gorunenAd, not: e.durumNotu, kimde: e.kimde?.ad ?? null, kayipSuphesi: e.kimde?.kayip ?? false, kontrol: e.kontrol.durum, hasar60: e.hasar60 })) })],
     ['ekipman_gecmisi', 'Tek ekipmanın son 40 hareketi (kim aldı, ne zaman, nasıl iade etti), olayları (hasar, kullanım dışı, geri açıldı, kayıp, bulundu) ve son 30 gün kullanım oranı.', { kod: KOD },
       (a) => { const d = s().ekipmanDetay(OKUYUCU, a.kod); return { ...d, hareketler: d.hareketler.map(({ fotolar, ...h }) => ({ ...h, ...(h.durum === 'kayip' ? { iade: null, kayipKarari: h.iade } : {}), foto: fotolar.length })) }; }],
     ['hasar_sicili', 'Son 60 günde hasarlı ya da eksik parçayla dönen ekipman, hasar sayısı ve oranı (ekipman bazında; kişi bazında değil).', {}, () => s().hasarSicili(OKUYUCU)],
-    ['belge_durumu', 'Çalışanların yetki belgeleri (forklift operatör, akülü transpalet, yüksekte çalışma): geçerli, yaklaşıyor (30 gün), doldu.', {
+    ['belge_durumu', 'Çalışanların yetki belgeleri (forklift operatör, akülü transpalet, yüksekte çalışma, periyodik sağlık raporu): geçerli, yaklaşıyor (30 gün), doldu.', {
       sadeceSorunlu: z.boolean().optional().describe('true: yalnız dolan ya da yaklaşanlar.'),
     }, (a) => { const b = s().belgeler(OKUYUCU); return { kisiler: b.kisiler.map((k) => ({ kod: k.kod, ad: k.ad, vardiya: k.vardiya, belgeler: Object.fromEntries(Object.entries(k.belgeler).filter(([, v]) => v.durum !== 'yok' && (!a.sadeceSorunlu || v.durum !== 'gecerli')).map(([t, v]) => [t, { durum: v.durum, kalanGun: v.kalanGun }])) })).filter((k) => !a.sadeceSorunlu || Object.keys(k.belgeler).length) }; }],
     ['teslim_kontrolu', '"Bu kişi bu ekipmanı şu an alabilir mi?" İlk üç kapıya bakar, hiçbir şey yazmaz. Kontrol listesi teslim anında kioskta sorulur.', {

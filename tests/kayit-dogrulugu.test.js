@@ -101,7 +101,7 @@ herSaatte('P11 CSV, envanter ve hasar sicili aynı durum adını yazar; alışta
 });
 
 herSaatte('P12 gün sayıları takvim gününden; son gün belge geçerli', ({ servis, store, simdi }) => {
-  const b = Object.fromEntries(servis.belgeler(AMIR).kisiler.map((k) => [k.kod, k.belgeler.forklift]));
+  const b = Object.fromEntries(servis.belgeler(YON).kisiler.map((k) => [k.kod, k.belgeler.forklift]));
   assert.deepEqual([gun(b['K-O09'].bitis), b['K-O09'].kalanGun], ['2026-12-05', -12]);
   assert.deepEqual([gun(b['K-O04'].bitis), b['K-O04'].kalanGun], ['2026-12-23', 6]);
   assert.match(servis.teslimKontrolu('K-O09', 'FL-03').neden, /12 gün önce doldu/);
