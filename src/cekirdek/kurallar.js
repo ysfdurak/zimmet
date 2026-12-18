@@ -1,13 +1,13 @@
 // Zimmet'in kuralları: saf işlevler (veritabanı ve HTTP bilmez). Web, MCP ve sentetik üretici aynı kuralları kullanır.
 //
-//   teslimKapilari     teslimden önce dört kapı: ekipman uygun mu, belge geçerli mi, aynı türden açık zimmet var mı, kontrol listesi
+//   teslimKapilari     teslimden önce dört kapı: ekipman uygun mu, belge geçerli mi, aynı türden açık zimmet ya da ikinci araç var mı, kontrol listesi
 //   iadeSonucu         iade durumuna göre ekipmanın yeni hali
 //   belgeDurumu        yetki belgesi geçerli mi, yaklaşıyor mu, doldu mu
 //   kontrolDurumu      periyodik kontrol (raf ve kemer gibi) zamanında mı
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
 //   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
 import '../../server/i18n.js';
-import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul } from './katalog.js';
+import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul, turBul } from './katalog.js';
 
 export const GUN = 86_400_000;
 export const SAAT = 3_600_000;
@@ -110,9 +110,12 @@ export function teslimKapilari({ ekipman, tur, kisi, belgeler, acikZimmetler, ce
       return { gecti: false, kapi: 2, neden: __('{0} nedeniyle {1} bekleniyor; eğitim kaydı girilmeden {2} verilmez.', [s.ad, s.egitim, tur.ad]) };
     }
   }
-  // 3. Aynı türden açık zimmet var mı?
-  const ayniTur = acikZimmetler.filter((z) => z.kisi === kisi.kod && z.tur === ekipman.tur);
+  // 3. Aynı türden açık zimmet ya da kullandığı başka bir araç var mı?
+  const uzerinde = acikZimmetler.filter((z) => z.kisi === kisi.kod);
+  const ayniTur = uzerinde.filter((z) => z.tur === ekipman.tur);
   if (ayniTur.length >= tur.enCok) return { gecti: false, kapi: 3, neden: __('Üzerinde {0} var; önce onu iade et.', [ayniTur.map((z) => z.ekipman).join(', ')]) };
+  const arac = tur.arac && uzerinde.find((z) => turBul(z.tur)?.arac);
+  if (arac) return { gecti: false, kapi: 3, neden: __('Üzerinde {0} var. Aynı anda tek araç kullanılır; önce onu iade et.', [arac.ekipman]) };
   // 4. Kontrol listesi (hepsi "evet")
   if (cevaplar === null) return { gecti: true, kapi: null, neden: null, listeBekliyor: tur.liste.length > 0 };
   const hayirlar = tur.liste.filter((m) => cevaplar[m] !== true);
@@ -135,7 +138,7 @@ export function kayipSuphesi(zimmet, simdi, ayar = AYARLAR) {
   return !zimmet.kalici && zimmet.iade == null && simdi - zimmet.alis > ayar.kayipSaat * SAAT;
 }
 
-export const KAPI_ADLARI = { 1: __n('Ekipman uygun değil'), 2: __n('Belge ya da eğitim eksik'), 3: __n('Aynı türden açık zimmet'), 4: __n('Kontrol listesinde sorun') };
+export const KAPI_ADLARI = { 1: __n('Ekipman uygun değil'), 2: __n('Belge ya da eğitim eksik'), 3: __n('Aynı tür ya da ikinci araç'), 4: __n('Kontrol listesinde sorun') };
 export const EKIPMAN_DURUMLARI = { uygun: __n('Uygun'), kullanim_disi: __n('Kullanım dışı'), kayip: __n('Kayıp') };
 
 /**

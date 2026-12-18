@@ -67,6 +67,10 @@ with sync_playwright() as p:
         sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'calisan'})})")
         sayfa.goto(adres + "#/e/FL-03")
         sayfa.reload()
+        # Kör test 2026-12-17: kişi listesi yok, kimlik boş gelir (kimliksiz isteğin reddi tests/api.test.js'te)
+        assert sayfa.locator("main select").count() == 0, f"{ad}: kioskta kişi listesi"
+        assert sayfa.input_value(".pin-satir input.pin") == "", f"{ad}: kimlik dolu geldi"
+        sayfa.click("button.cip:has-text('Kemal Aksoy')")
         sayfa.click("text=FL-03 teslim al")
         sayfa.wait_for_selector(".evet-hayir")
         for b in sayfa.query_selector_all(".evet-hayir .evet"):
@@ -85,6 +89,7 @@ with sync_playwright() as p:
         assert any("çatal" in s.lower() for s in sahneler), f"{ad}: forklift hasar görseli yok: {sahneler}"
         sayfa.fill("form textarea", "Sol çatal ucunda çatlak")
         sayfa.click(".sahne-sec button:has-text('Çatalda çatlak')")
+        sayfa.click("button.cip:has-text('Kemal Aksoy')")
         sayfa.click("button:has-text('FL-03 iade et')")
         sayfa.wait_for_selector(".buyuk-sonuc.kotu")
         sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Kullanım dışı')", timeout=5000)
@@ -108,8 +113,7 @@ with sync_playwright() as p:
             sayfa.screenshot(path=str(cikti / "pano-en.png"))
         eksik |= set(sayfa.evaluate("i18nEksik()")) | set(sayfa.evaluate(GORUNEN_JS, IZINLI))
     # Belgesi dolmuş kişiyle forklift: sunucudan gelen engel iletisi de İngilizce olmalı
-    secenek = [o for o in sayfa.locator("main select option").all_inner_texts() if "Volkan" in o][0]
-    sayfa.locator("main select").first.select_option(label=secenek)
+    sayfa.click("button.cip:has-text('Volkan')")
     sayfa.locator("main button", has_text="Check out").first.click()
     sayfa.wait_for_selector("text=not checked out")
     sayfa.wait_for_timeout(300)

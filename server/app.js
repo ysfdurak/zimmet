@@ -19,7 +19,7 @@ import { OidcHatasi, STATE_CEREZI, adrestenState, oidcOlustur, rolBul } from './
 import { kancaOlustur } from './kanca.js';
 import { openStore } from './store.js';
 import { FOTO_SINIRI, fotoTemizle, eskiFotolariTemizle } from './foto.js';
-import { AYARLAR, KISILER, ROLLER } from '../src/cekirdek/katalog.js';
+import { AYARLAR, KISILER, ROLLER, demoPin } from '../src/cekirdek/katalog.js';
 import QRCode from 'qrcode';
 
 const TURLER = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
@@ -220,16 +220,11 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   }
 
   /**
-   * Kioskta işlemi yapan kişi. Demo: listeden seçilen kişi (doğrulama yok, demonun parçası).
-   * Kurum: sicil + PIN (her işlemde); giriş yapmış amir/yönetici kendi adına sicilsiz de işlem yapabilir.
+   * Kioskta işlemi yapan kişi: sicil + PIN, her işlemde. Giriş yapmış amir/yönetici kendi adına sicilsiz de işlem yapabilir.
+   * Demo da aynı yoldan geçer (PIN'i açık örnek kimlikler): istekteki kişi kodu kimlik sayılmaz, kimse başkası adına alamaz.
    */
   async function kioskKisi(store, oturum, g, kim, req) {
-    if (config.demo) {
-      const k = store.get('SELECT kod FROM kisi WHERE kod = ? AND aktif = 1', String(g.kisi || ''));
-      if (!k) throw new KuralHatasi(__('Önce kim olduğunu seç.'), { durum: 400, kod: 'kisi_sec' });
-      return k.kod;
-    }
-    if (!g.sicil && oturum) return oturum.kisi;
+    if (!g.sicil && oturum && oturum.rol !== 'calisan') return oturum.kisi;
     if (!oturum && String(g.k || '') !== config.kioskKodu) throw new KuralHatasi(__('Kiosk bağlantısı geçersiz. Ekipmandaki QR kodu okutun.'), { durum: 403, kod: 'kiosk_kodu' });
     // IP başına yanlış PIN sınırı (doğru PIN sayılmaz) + sicil başına kilit; ikisi de yük testinde geçerli.
     if (hataDolu(`pin:${kim}`, 30, 15 * 60_000)) throw new KuralHatasi(__('Bu cihazdan çok fazla yanlış PIN girildi. 15 dakika sonra tekrar deneyin.'), { durum: 429 });
@@ -243,7 +238,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     };
     kilitDenetle();
     const k = store.get('SELECT kod, pin FROM kisi WHERE sicil = ? AND aktif = 1', sicil);
-    const dogru = k?.pin ? await pinDogru(sicil, pin, k.pin) : (await parolaDogru(pin, SAHTE_OZET), false);
+    // Demo: örnek kimliklerin PIN'i açıktır (katalog.demoPin); kurumda özet arka planda hesaplanır (scrypt).
+    const dogru = config.demo ? !!k && pin === demoPin(sicil) : k?.pin ? await pinDogru(sicil, pin, k.pin) : (await parolaDogru(pin, SAHTE_OZET), false);
     // Kilit doğrulamadan sonra BİR DAHA sorulur ve sayaç güncel değerinden artar. PIN özeti arka planda hesaplanır (scrypt);
     // önceden aynı anda gönderilen 99 yanlış PIN sayacı boş görüp tek deneme sayılıyor, 100. istekteki doğru PIN kabul
     // ediliyordu (güvenlik turu, 17 Aralık 2026). Beşinci yanlıştan sonra doğru PIN de sonucunu söylemez.

@@ -23,7 +23,7 @@ Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (Gi
 
 | Karar | Neden | Bedeli |
 | --- | --- | --- |
-| Teslimden önce **dört kapı**, sırayla (ekipman uygun → belge → aynı tür → kontrol listesi) | Sahadaki dört ayrı kural tek yerde ve aynı sırayla; neden takıldığı çalışana tek cümleyle söylenir | Teslim 20-30 saniye sürer (QR + PIN + liste) |
+| Teslimden önce **dört kapı**, sırayla (ekipman uygun → belge → aynı tür ya da ikinci araç → kontrol listesi) | Sahadaki dört ayrı kural tek yerde ve aynı sırayla; neden takıldığı çalışana tek cümleyle söylenir | Teslim 20-30 saniye sürer (QR + PIN + liste) |
 | Takılan deneme **engel** olarak kaydedilir | Amir "Volkan dün forklift almaya çalıştı, belgesi dolmuş" bilgisini ancak böyle görür; belge yenileme planlanır | Engel tablosu kişi adı taşır (amire görünür, panoda kişi yok) |
 | Kontrol listesinde **"hayır" ekipmanı durdurur** | Arızalı ekipmanı fark eden kişi onu almamakla kalmasın, sıradaki de alamasın | Yanlışlıkla "hayır" basan ekipmanı kapatır; amir gerekçeyle geri açar |
 | Hasarlı/eksik iade **otomatik kullanım dışı** | Hasar bilgisi ile ekipmanın durumu ayrı yerlerde olmasın | Küçük çizik de kapatır; çalışan "sağlam" seçer |
@@ -35,7 +35,8 @@ Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (Gi
 | Kayıp şüphesi eşiği **12 saat** | Vardiya 8 saat; vardiya sonunda unutulan bir sonraki vardiyanın ortasına kadar beklenir, sonra kayıp sayılır | Eşik varsayılandır; `AYARLAR.kayipSaat` |
 | Tablet **kalıcı zimmet**, tutanakla | Kişiye verilen cihaz vardiyalık akışa uymaz; yasal/İK belgesi tutanaktır | Tutanak metni [doğrulanacak: İK/hukuk] |
 | MCP **salt okuma** | Bir asistanın birinin adına ekipman alması, zimmetin tüm anlamını bozar | "Alabilir mi?" sorusu `teslim_kontrolu` ile yanıtlanır, yazılmaz |
-| Demo: kişi **listeden** seçilir, PIN yok | Ziyaretçi PIN bilemez; rol değiştirip farklı kişilerle denemesi demonun özü | Kurumdaki PIN akışı demoda görünmez (README ve kiosk metni anlatır) |
+| Demo da **sicil + PIN** ister; üç örnek çalışanın kimliği tek dokunuşla dolar | Önce 18 kişilik listeden seçiliyordu: kalabalıktı ve "başkası adına işlem yapılabiliyor" izlenimi veriyordu (kullanıcının kör testi, 17 Aralık 2026). Artık demo, kurumdaki akışın aynısı | Ziyaretçi her işlemde bir dokunuş fazla yapar |
+| **Kişide tek sürülen araç:** forklift, reach truck, akülü transpalet (3. kapı, `katalog.js` → `arac: true`) | Operatör aynı anda tek araç kullanır; ikinci araç filoyu boşuna dolu gösterir ve hasarın kimde olduğunu belirsizleştirir | Araç değiştiren önce iade eder. El terminali, telsiz ve kemer araçla birlikte alınır |
 | Nabız bağlantısı **V1.1'e** | V1 kendi ayakları üzerinde dursun (Kalkan'da da Pusula bağını sonraya bıraktık) | Kullanım dışı ekipman Arıza Defteri'ne kendiliğinden düşmüyor |
 
 ## 3. Mimari ve veri akışı
@@ -102,7 +103,7 @@ Zimmetli olmak ayrı bir durum değil: açık zimmet (`iade IS NULL`) olan "uygu
 | `src/cekirdek/kurallar.js` | Saf işlevler: `teslimKapilari` (dört kapı, ilk geçmeyende durur), `iadeSonucu`, `belgeDurumu`, `kontrolDurumu`, `kayipSuphesi`. Veritabanı bilmez. |
 | `src/cekirdek/uretici.js` | 60 günlük hikâyeli veri: vardiya başına çalışanlar terminal, bazen telsiz, belgesi varsa forklift/reach, belgelilerse kemer alır. Tasarlanmış desenler (§7) bunun üstüne kurulur; sonra **tutarlılık düzeltmeleri**: üst üste binen zimmet, açık telsizi varken ikinci telsiz, kullanım dışıyken alınma silinir. |
 | `server/servis.js` | Tek iş kapısı. Her işlem `yetki()` ile başlar, kuralı çağırır, `store.islem()` içinde yazar, denetim kaydı bırakır. `teslimAl` kapıları işlem içinde **yeniden** denetler. |
-| `server/app.js` | HTTP: oturum (demo çerezi / kurum oturumu), **kioskKisi** (demo: listeden; kurum: kiosk kodu + sicil + PIN + kilit), Origin denetimi, hız sınırları, QR SVG, güvenlik başlıkları. Kural içermez. |
+| `server/app.js` | HTTP: oturum (demo çerezi / kurum oturumu), **kioskKisi** (sicil + PIN + kilit; kurumda ayrıca kiosk kodu; istekteki kişi kodu kimlik sayılmaz), Origin denetimi, hız sınırları, QR SVG, güvenlik başlıkları. Kural içermez. |
 | `server/mcp.js` | 7 salt okuma aracı; talimat metni asistandan kişileri hasara göre sıralamamasını ister. |
 | `tools/kullanici.js`, `tools/ekipman.js` | Kurum kurulumunda kişi ve ekipman yönetimi; PIN/parola ekrana yazılmaz. |
 | `web/app.js` | Sayfalar (`SAYFALAR.kiosk`, `.e`, `.vardiya`, `.pano`…). `kimAlani()` demo/kurum farkını tek yerde saklar. `innerHTML` yok. |
@@ -375,13 +376,13 @@ C: Teslimde durdurmak son savunma hattı; o anda vardiya bir operatör eksik ça
 C: Kioskta oturum açık kalsın mı. Her işlemde PIN istemek yavaş, ama ortak tablette bir önceki kişinin oturumu açık kalırsa ekipman yanlış kişinin üstüne yazılır ve zimmetin bütün anlamı biter. Ortası: PIN bir işlem akışı boyunca bellekte tutuluyor (teslim kontrolü + liste), akış bitince siliniyor.
 
 Kıyas sorusu: **Snipe-IT varken neden Zimmet?** Snipe-IT BT varlığı içindir: teslimde kapı yok, belge ve kontrol
-listesi yok. Zimmet'in farkı teslimden önceki dört kapı (uygunluk, belge, aynı türden açık zimmet, kontrol listesi) ve
+listesi yok. Zimmet'in farkı teslimden önceki dört kapı (uygunluk, belge, aynı türden açık zimmet ya da ikinci araç, kontrol listesi) ve
 vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 ## 11. Kendini test et
 
 <details><summary>1. Volkan'ın forklift belgesi dolmuş, FL-07 de kullanım dışı. FL-07'yi almaya çalışırsa hangi kapıda durur?</summary>1. kapı. Kapılar sırayla denetlenir; ekipman uygun değilse belgeye hiç bakılmaz.</details>
-<details><summary>2. Kemal'in üzerinde T-03 var. TS-02 alabilir mi?</summary>Evet. 3. kapı yalnız aynı türden açık zimmeti sayar (terminal ≠ telsiz).</details>
+<details><summary>2. Kemal'in üzerinde T-03 var. TS-02 alabilir mi?</summary>Evet. 3. kapı aynı türden açık zimmete ve ikinci sürülen araca bakar; terminal ve telsiz birlikte taşınır. Üzerinde FL-02 olsaydı RT-01'i alamazdı.</details>
 <details><summary>3. Amir, birinin üzerindeki FL-04'ü kullanım dışına alabilir mi?</summary>Hayır; servis "önce iade alın" der. Zimmetli ama kullanım dışı bir ekipman çelişkili bir hâl olurdu.</details>
 <details><summary>4. YK-02'nin periyodik kontrolü geçmiş ve kullanım dışı. Amir "onarıldı" diyerek geri açabilir mi?</summary>Hayır; önce geçerli bir periyodik kontrol kaydı girmeli (`kod: 'kontrol'` hatası).</details>
 <details><summary>5. Kurumda QR'ı okutan biri, ekipmanın kimde olduğunu adıyla görür mü?</summary>Hayır. Ad yalnız demoda ve giriş yapmış amir/yöneticiye döner (`ekipmanKarti(e, tam)`).</details>
@@ -413,3 +414,4 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 10 Aralık 2026 | Kurum kurulum belgesine biyometri sorusu ve cevabı (KVKK 2026/921, [doğrulanacak]); bkz. 8b |
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda istek dili, yazma Türkçe, notlar çevrilmez); bkz. 9d |
 | 17 Aralık 2026 | Çok gözlü tarama düzeltmeleri: uygunsuz ve eski tarihli periyodik kontrol, kalıcı zimmette teslim notu, kayıp ile iadenin ayrılması, tek durum sözlüğü (ekran = CSV = MCP), takvim günü hesabı, sayım, iade tutanağı, telefonda kart tablo; örnek veri sürüm 3; ekran testleri CI'da |
+| 17 Aralık 2026 | Kör test düzeltmeleri: kişide tek sürülen araç (3. kapı); demoda kişi listesi kalktı, sicil + PIN istenir, kimse başkası adına işlem yapamaz |

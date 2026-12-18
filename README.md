@@ -10,7 +10,7 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 
 ## Ne yapar
 
-- **Teslimden önce dört kapı:** 1) ekipman uygun mu (kullanım dışı, kayıp ya da periyodik kontrolü geçmiş değil, başkasında değil), 2) kişinin belgesi geçerli mi (forklift operatör belgesi, akülü transpalet eğitimi, yüksekte çalışma eğitimi), 3) üzerinde aynı türden açık zimmet var mı, 4) vardiya başı kontrol listesinde her madde "evet" mi. Takılan deneme "engel" olarak amire düşer.
+- **Teslimden önce dört kapı:** 1) ekipman uygun mu (kullanım dışı, kayıp ya da periyodik kontrolü geçmiş değil, başkasında değil), 2) kişinin belgesi geçerli mi (forklift operatör belgesi, akülü transpalet eğitimi, yüksekte çalışma eğitimi), 3) üzerinde aynı türden açık zimmet ya da kullandığı başka bir araç var mı (forklift, reach truck ve akülü transpaletten bir kişide tek tane), 4) vardiya başı kontrol listesinde her madde "evet" mi. Takılan deneme "engel" olarak amire düşer.
 - **"Hayır" ekipmanı durdurur:** Kontrol listesinde "fren tutmuyor" diyen çalışan teslim almaz; ekipman kullanım dışına geçer, kimse alamaz, amirin listesine düşer.
 - **Durumuyla iade:** Sağlam, hasarlı ya da eksik parça. Hasarlı ve eksik iade ekipmanı kullanım dışına alır; onarımdan sonra amir gerekçeyle geri açar.
 - **Kuruma hazır (0.3.0):** Amir ve yönetici için kurum hesabıyla giriş (OIDC), envanter ve hasar sicilini Excel'e aktarma, ekipman kullanım dışına düşünce kurumun sistemine web kancası, yedek aracı. 500 kullanıcılık yük testiyle ölçüldü (docs/SUNUCU_KURULUMU.md → Kuruma hazır paket).

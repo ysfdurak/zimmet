@@ -20,7 +20,7 @@ Ortak altyapı (VPS, Docker, Caddy, `web` ağı) hazırsa kurulum tek komuttur. 
 
 - Her ziyaretçiye ayrı bir SQLite dosyası (`/data/demo/<kimlik>.db`) açılır, 60 günlük sentetik veriyle dolar (yaklaşık 1.500 zimmet, 50 ms altında). Son kullanımdan 24 saat sonra silinir.
 - Aynı anda en çok 200 alan, bir IP'den saatte en çok 5 alan açılır. IP hiçbir yere yazılmaz; yalnız bellekte tuzlu özeti tutulur.
-- Giriş ve PIN yoktur: rol üstten, kioskta kişi listeden seçilir. Gerçek fotoğraf yüklenmez, hazır sahne görselleri seçilir.
+- Giriş yoktur, rol üstten seçilir. Kioskta kurumdaki gibi sicil + PIN istenir; üç örnek çalışanın kimliği ekrandaki düğmeyle dolar (PIN'ler gizli değildir). Gerçek fotoğraf yüklenmez, hazır sahne görselleri seçilir.
 - MCP her gün yeniden üretilen ortak vitrin alanını (`/data/vitrin.db`) okur.
 
 ## Güncelleme

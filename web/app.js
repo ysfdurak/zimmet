@@ -85,8 +85,8 @@ function sure(ms) {
 }
 
 // --- Durum ---------------------------------------------------------------------------
-// kioskKisi: demoda "kimsin?" seçimi (bellekte; sayfa yenilenince role göre baştan). k: kurumda QR'daki kiosk kodu.
-const D = { oturum: null, demo: true, alan: false, katalog: null, kioskKisi: null, k: null, sayimTaslak: null };
+// k: kurumda QR'daki kiosk kodu.
+const D = { oturum: null, demo: true, alan: false, katalog: null, k: null, sayimTaslak: null };
 // Dil düğmesi (i18n.js + i18n-en.js, anahtar tabanlı): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
 const dilDugmesi = document.getElementById('dil');
 if (dilDugmesi) {
@@ -96,7 +96,6 @@ if (dilDugmesi) {
 }
 
 const ROL_ANASAYFA = { calisan: '#/kiosk', amir: '#/vardiya', yonetici: '#/pano' };
-const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', yonetici: 'K-NBOZKURT' };
 const MENU = {
   calisan: [['#/kiosk', __('Ekipman al / iade et')], ['#/benim', __('Üzerimdekiler')]],
   amir: [['#/vardiya', __('Vardiya')], ['#/kiosk', __('Kiosk')], ['#/envanter', __('Envanter')], ['#/hasar', __('Hasar sicili')], ['#/belgeler', __('Belgeler')]],
@@ -228,28 +227,25 @@ function fotoSecici({ etiket = __('Fotoğraf (isteğe bağlı)'), enCok = 3, tur
   };
 }
 
+/** Giriş yapmış amir ya da yöneticinin kişi kodu. Çalışanın oturumu yoktur: kimliğini her işlemde sicil + PIN ile verir. */
+const benimKod = () => (D.oturum && D.oturum.rol !== 'calisan' ? D.oturum.kisi : null);
+
 /**
- * "Kim?" alanı. Demo: kişi listesi (seçim bellekte kalır). Kurum: sicil + 6 haneli PIN, her işlemde yeniden
- * (ortak tablette bir önceki kişinin oturumu açık kalmasın). Giriş yapmış amir kendisi için sicilsiz geçebilir.
- * Döner: { dugum, kimlik: () => {kisi} | {sicil, pin, k} }
+ * "Kim?" alanı: sicil + 6 haneli PIN, her işlemde yeniden (ortak tablette bir önceki kişinin oturumu açık kalmasın).
+ * Giriş yapmış amir kendisi için sicilsiz geçebilir. Demo da aynıdır; yalnız üç örnek çalışanın kimliği tek dokunuşla dolar.
+ * Kişi listesi yoktur: herkes kendi sicilini girer, başkasının adına işlem yapamaz.
+ * Döner: { dugum, kimlik: () => {sicil, pin, k} }
  */
-function kimAlani({ baslik = __('Kim?') } = {}) {
-  if (D.demo) {
-    D.kioskKisi ||= DEMO_KISI[D.oturum?.rol || 'calisan'];
-    const sec = el('select', { 'aria-label': __('Kim olduğunu seç'), onchange: () => { D.kioskKisi = sec.value; } },
-      ['calisan', 'amir', 'yonetici'].map((rol) => el('optgroup', { label: D.katalog.roller[rol] },
-        D.katalog.kisiler.filter((k) => k.rol === rol).map((k) => el('option', { value: k.kod, selected: k.kod === D.kioskKisi }, `${k.ad} · ${k.sicil}${k.vardiya ? (' ' + __('· {0}. vardiya', [k.vardiya])) : ''}`)))));
-    return {
-      dugum: el('div', { class: 'kim-serit' }, el('b', {}, baslik), sec, el('span', { class: 'ipucu' }, __('Demoda listeden seçilir. Kurumda sicil numarası ve 6 haneli PIN istenir.'))),
-      kimlik: () => ({ kisi: sec.value }),
-    };
-  }
-  const sicil = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 10, placeholder: __('Sicil no') });
-  const pin = el('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 6, class: 'pin', placeholder: __('6 haneli PIN') });
-  const kendim = D.oturum ? el('p', { class: 'ipucu' }, __('Boş bırakırsan işlem {0} adına yapılır.', [D.oturum.ad])) : null;
+function kimAlani() {
+  const sicil = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 10, placeholder: __('Sicil no'), 'aria-label': __('Sicil no') });
+  const pin = el('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 6, class: 'pin', placeholder: __('6 haneli PIN'), 'aria-label': __('6 haneli PIN') });
+  const ben = benimKod();
+  const ornekler = D.demo && !ben ? el('div', { class: 'ornek-kimlik' },
+    el('p', { class: 'ipucu' }, __('Sahada herkes kendi sicilini ve PIN\'ini girer; başkasının adına ekipman alınmaz. Denemek için örnek bir çalışanın kimliğini kullan:')),
+    el('div', { class: 'cipler' }, D.katalog.demoKimlikler.map((k) => el('button', { type: 'button', class: 'cip', onclick: () => { sicil.value = k.sicil; pin.value = k.pin; } }, `${k.ad} · ${k.not}`)))) : null;
   return {
-    dugum: el('div', {}, el('label', {}, baslik), el('div', { class: 'pin-satir' }, sicil, pin), kendim),
-    kimlik: () => (D.oturum && !sicil.value ? {} : { sicil: sicil.value.trim(), pin: pin.value, k: D.k || undefined }),
+    dugum: el('div', {}, el('label', {}, __('Kim?')), el('div', { class: 'pin-satir' }, sicil, pin), ben ? el('p', { class: 'ipucu' }, __('Boş bırakırsan işlem {0} adına yapılır.', [D.oturum.ad])) : null, ornekler),
+    kimlik: () => (ben && !sicil.value ? {} : { sicil: sicil.value.trim(), pin: pin.value, k: D.k || undefined }),
     temizle: () => { pin.value = ''; },
   };
 }
@@ -269,7 +265,7 @@ SAYFALAR[''] = async (main) => {
         el('h1', {}, __('Telsiz kimde, forklift anahtarı sağlam mı?')),
         el('p', {}, __('Zimmet, vardiyada elden ele geçen ekipmanı (el terminali, telsiz, forklift ve reach truck, akülü transpalet, emniyet kemeri) teslim ve iadesiyle izler. Çalışan ekipmandaki QR\'ı okutur, sicil ve PIN\'iyle alır; vardiya sonunda durumunu söyleyerek iade eder.')),
         el('ul', {},
-          el('li', {}, __('Teslimden önce dört kapı: ekipman uygun mu, belgen geçerli mi, üzerinde aynı türden var mı, vardiya başı kontrolde her şey evet mi.')),
+          el('li', {}, __('Teslimden önce dört kapı: ekipman uygun mu, belgen geçerli mi, üzerinde aynı türden ya da başka araç var mı, vardiya başı kontrolde her şey evet mi.')),
           el('li', {}, __('Belgesi dolmuş operatöre forklift verilmez; kontrolde "fren tutmuyor" diyen ekipmanı kimse alamaz, amire düşer.')),
           el('li', {}, __('12 saattir iade edilmeyen telsiz "kayıp şüphesi" olur. Hasar ekipmanın siciline yazılır, kişiye değil.'))),
         el('p', { class: 'soluk kucuk' }, __('Deneme alanı Yıldız Ev & Yaşam adlı kurgusal deponun son 60 gününün sentetik verisiyle açılır. Yalnız sana aittir, 24 saat sonra silinir.')),
@@ -287,7 +283,7 @@ SAYFALAR[''] = async (main) => {
     class: 'rol-karti', type: 'button', onclick: async () => { await rolSec(rol); location.hash = ROL_ANASAYFA[rol]; },
   }, el('b', {}, ad), el('span', { class: 'soluk' }, ac)))));
   if (D.demo) {
-    main.append(bolum(__('3 dakikalık deneme'), __('Teslimden önce dört kontrol var; uygulamada her birine "kapı" denir: 1 ekipman uygun, 2 belge ve eğitim tamam, 3 üzerinde aynı türden yok, 4 vardiya başı kontrol. Hasar ekipmanın siciline yazılır.'),
+    main.append(bolum(__('3 dakikalık deneme'), __('Teslimden önce dört kontrol var; uygulamada her birine "kapı" denir: 1 ekipman uygun, 2 belge ve eğitim tamam, 3 üzerinde aynı türden ya da başka araç yok, 4 vardiya başı kontrol. Hasar ekipmanın siciline yazılır.'),
       el('ol', { class: 'adimlar' },
         el('li', {}, el('b', {}, (__('Çalışan:') + ' ')), __('Kioskta Volkan Şen olarak FL-03\'ü almayı dene: belgesi dolduğu için 2. kapıda durursun.')),
         el('li', {}, el('b', {}, (__('Çalışan:') + ' ')), __('Kemal Aksoy olarak aynı forkliftte kontrol listesini cevapla ve teslim al. Sonra hasarlı iade et.')),
@@ -323,9 +319,7 @@ function kurumGirisi() {
 /** Kiosk: ekipman ızgarası (QR okutmanın demo karşılığı; kurumda ortak tablette de açılır). */
 SAYFALAR.kiosk = async (main) => {
   const { ekipmanlar } = await api(`kiosk${kq()}`);
-  const kim = kimAlani({ baslik: __('Sen kimsin?') });
   main.append(sayfaBasi(__('Ekipman al / iade et'), D.demo ? __('Gerçekte ekipmanın üstündeki QR okutulur. Demoda buradan seç.') : __('Ekipmanın kutusuna dokun ya da üstündeki QR\'ı okut.')));
-  if (D.demo) main.append(kim.dugum);
   const kutular = el('div');
   const ciz = () => {
     kutular.replaceChildren();
@@ -334,7 +328,7 @@ SAYFALAR.kiosk = async (main) => {
       if (!liste.length || (t.kalici && D.oturum?.rol === 'calisan')) continue;
       kutular.append(el('h2', { class: 'tur-baslik' }, `${t.ad}${t.belge ? (' ' + __('· {0} gerekir', [D.katalog.belgeTurleri.find((b) => b.kod === t.belge).ad])) : ''}`),
         el('div', { class: 'ekipman-izgara' }, liste.map((e) => {
-          const sende = D.demo && e.kimde?.kisi === D.kioskKisi;
+          const sende = !!e.kimde && e.kimde.kisi === benimKod();
           const kapali = ['kullanim_disi', 'kayip', 'kontrol_gecti'].includes(e.gorunen);
           const sinif = kapali || e.kimde?.kayip ? 'kotu' : sende ? 'sende' : e.kimde ? 'dolu' : '';
           const alt = kapali ? e.gorunenAd : sende ? __('Sende · iade et') : e.kimde ? (e.kimde.ad ? `${e.kimde.ad.split(' ')[0]} · ${saat(e.kimde.alis)}` : __('Zimmetli')) : __('Boşta');
@@ -343,7 +337,6 @@ SAYFALAR.kiosk = async (main) => {
     }
   };
   ciz();
-  if (D.demo) kim.dugum.querySelector('select').addEventListener('change', ciz);
   main.append(kutular);
 };
 
@@ -371,7 +364,7 @@ SAYFALAR.e = async (sayfa, [kod], q) => {
 function kapiListesi(sonuc) {
   return el('ol', { class: 'kapilar', 'aria-label': __('Teslim kapıları') }, [1, 2, 3, 4].map((n) => {
     const durum = sonuc.kapi === n ? 'kaldi' : sonuc.kapi == null || n < sonuc.kapi ? (n === 4 && sonuc.kapi == null && !sonuc.dorduncu ? '' : 'gecti') : '';
-    const ad = { 1: __('Ekipman uygun'), 2: __('Belgen ve eğitimin tamam'), 3: __('Üzerinde aynı türden yok'), 4: __('Vardiya başı kontrol') }[n];
+    const ad = { 1: __('Ekipman uygun'), 2: __('Belgen ve eğitimin tamam'), 3: __('Üzerinde aynı türden ya da başka araç yok'), 4: __('Vardiya başı kontrol') }[n];
     return el('li', { class: durum }, el('span', { class: 'im', 'aria-hidden': 'true' }, durum === 'gecti' ? '✓' : durum === 'kaldi' ? '✕' : n),
       el('div', {}, el('b', {}, ad), durum === 'kaldi' ? el('div', {}, sonuc.neden) : null, el('span', { class: 'gizli' }, durum === 'gecti' ? (' ' + __('geçti')) : durum === 'kaldi' ? (' ' + __('geçmedi')) : (' ' + __('sırada')))));
   }));
@@ -455,13 +448,9 @@ function iadeFormu(main, e, kim, adina, bulundu) {
   }, a)));
   const uyari = el('p', { class: 'oneri gizli' }, __('Hasarlı ya da eksik iade ekipmanı kullanım dışına alır; amir onarımdan sonra geri açar. Dürüst söylemek seni suçlamaz: sicil ekipmana yazılır.'));
   const dugme = el('button', { class: 'dugme', type: 'submit' }, __('{0} iade et', [e.kod]));
-  const sahibiDegil = D.demo && e.kimde.kisi !== D.kioskKisi;
-  // Kim seçimi değişince uyarı da değişir. Çalışan ekranında amiri seçmek yetmez: başkası adına iade amirin kendi ekranındadır.
-  const baskasinda = el('p', { class: 'oneri' }, __('Bu ekipman {0} üzerinde; iadeyi kendisi yapar. O yoksa amir, Vardiya ekranından onun adına iade alır.', [e.kimde.ad]));
-  if (D.demo && !yetkili) {
-    const goster = () => baskasinda.classList.toggle('gizli', kim.kimlik().kisi === e.kimde.kisi);
-    goster(); kim.dugum.querySelector('select').addEventListener('change', goster);
-  }
+  const sahibiDegil = yetkili && !!e.kimde.kisi && e.kimde.kisi !== benimKod();
+  // Çalışana: başkasının üzerindekini iade edemez; sunucu da sicile bakıp reddeder.
+  const baskasinda = el('p', { class: 'oneri' }, __('İadeyi ekipmanı alan kişi kendisi yapar. O yoksa amir, Vardiya ekranından onun adına iade alır.'));
   main.append(el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => {
     if (!s.durum) throw new Error(__('Önce ekipmanın durumunu seç: sağlam, hasarlı ya da eksik parça.'));
     const g = { durum: s.durum, not: not.value, fotolar: s.durum === 'saglam' ? [] : await foto.al() };
@@ -474,15 +463,15 @@ function iadeFormu(main, e, kim, adina, bulundu) {
   }); } },
   el('h2', {}, __('İade et')),
   e.kimde.kalici ? el('p', { class: 'oneri' }, __('Kalıcı zimmet: iadeyi depo yöneticisi tutanakla alır.')) : null,
-  adina || (yetkili && sahibiDegil) ? el('p', { class: 'oneri' }, __('{0} adına iade alıyorsun (amir yetkisi).', [e.kimde.ad])) : D.demo && !yetkili ? baskasinda : null,
+  adina || sahibiDegil ? el('p', { class: 'oneri' }, __('{0} adına iade alıyorsun (amir yetkisi).', [e.kimde.ad])) : !yetkili ? baskasinda : null,
   bulundu ? null : kim.dugum, el('label', {}, __('Ekipman nasıl?')), cipler, uyari, notKutu, fotoKutu, el('div', { class: 'dugmeler' }, dugme), hata));
 }
 
-/** Çalışanın kendi ekranı. Demoda seçili kişi; kurumda sicil + PIN ile açılır. */
+/** Çalışanın kendi ekranı. Sicil + PIN ile açılır: kimse başkasının listesine bakamaz. */
 SAYFALAR.benim = async (sayfa) => {
   const main = el('div');
   sayfa.append(main);
-  const kim = kimAlani({ baslik: __('Kimin listesi?') });
+  const kim = kimAlani();
   const icerik = el('div');
   const hata = hataKutusu();
   const goster = async () => {
@@ -500,14 +489,8 @@ SAYFALAR.benim = async (sayfa) => {
         el('tbody', {}, b.son.map((z) => el('tr', {}, el('td', {}, z.ekipman), el('td', {}, tarihSaat(z.alis)), el('td', {}, z.iade_durumu === 'kayip' ? '–' : tarihSaat(z.iade)), el('td', {}, z.iade_durumu === 'kayip' ? `${z.durumAd} · ${tarihSaat(z.iade)}` : z.durumAd || '')))))) : el('p', { class: 'bos' }, __('Henüz hareket yok.'))));
   };
   main.append(sayfaBasi(__('Üzerimdekiler'), __('Şu an üzerinde ne var, belgelerin ne zaman doluyor.')));
-  if (D.demo) {
-    main.append(kim.dugum, icerik);
-    kim.dugum.querySelector('select').addEventListener('change', () => goster().catch((e) => toast(e.message)));
-    await goster();
-  } else {
-    const dugme = el('button', { class: 'dugme', type: 'submit' }, __('Göster'));
-    main.append(el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => { await goster(); kim.temizle?.(); }); } }, kim.dugum, el('div', { class: 'dugmeler' }, dugme), hata), icerik);
-  }
+  const dugme = el('button', { class: 'dugme', type: 'submit' }, __('Göster'));
+  main.append(el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => { await goster(); kim.temizle?.(); }); } }, kim.dugum, el('div', { class: 'dugmeler' }, dugme), hata), icerik);
 };
 
 /** Vardiya amirinin ekranı. */
@@ -879,7 +862,6 @@ SAYFALAR.denetim = async (main) => {
 async function rolSec(rol) {
   await api('rol', { rol });
   D.sayimTaslak = null; // yarım sayım kişiye aittir
-  D.kioskKisi = DEMO_KISI[rol];
   await oturumYenile();
 }
 
@@ -927,7 +909,6 @@ async function yonlendir() {
   const main = $('icerik');
   if (D.demo && !D.alan && ad) { location.hash = '#/'; return; }
   if (!D.demo && !D.oturum && !ACIK_SAYFALAR.includes(ad)) { location.hash = '#/'; return; }
-  if (D.demo && D.oturum && !D.kioskKisi) D.kioskKisi = DEMO_KISI[D.oturum.rol];
   const sayfa = SAYFALAR[ad] || SAYFALAR[''];
   const yeni = el('div');
   try {
