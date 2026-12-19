@@ -76,6 +76,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     const v = store.get('SELECT vardiya FROM kisi WHERE kod = ?', oturum.kisi)?.vardiya;
     return Number.isInteger(v) ? v : false;
   };
+  /** Kişinin PIN kilidinin bu (Türkiye) gün kaç kez açıldığı: amir ve yönetici açışları birlikte. */
+  const bugunAcilan = (kisiKod, an) => store.get("SELECT count(*) n FROM denetim WHERE eylem = 'pin_kilit_acildi' AND nesne = ? AND tarih >= ?", kisiKod, gunBasi(an)).n;
   const kapsamda = (kapsam, vardiya) => kapsam === null || (kapsam !== false && vardiya === kapsam);
   const kapsamBilgisi = (kapsam) => ({ tumu: kapsam === null, vardiya: kapsam === null || kapsam === false ? null : kapsam });
 
@@ -320,13 +322,23 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       // amir yalnız kendi vardiyasını görür. Sicil numarası verilmez (PIN'in yarısıdır); ad ve kalan dakika yeter.
       const pinKilitleri = store.all(`SELECT k.kod, k.ad, k.vardiya, d.son FROM pin_deneme d JOIN kisi k ON k.sicil = d.sicil AND k.aktif = 1
         WHERE d.sayi >= ? AND d.son > ? ORDER BY d.son DESC`, AYARLAR.pinDeneme, an - AYARLAR.pinKilitDk * 60_000)
-        .filter((k) => kapsamda(kapsam, k.vardiya)).map((k) => ({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tarih: k.son, kalanDk: Math.max(1, Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - k.son)) / 60_000)) }));
+        .filter((k) => kapsamda(kapsam, k.vardiya)).map((k) => {
+          // Amirin günlük açma hakkı (ek karar 19 Aralık 2026): kişi başına günde 2; dolunca satırda "yönetici açar" yazar.
+          const bugun = bugunAcilan(k.kod, an);
+          return { kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tarih: k.son, kalanDk: Math.max(1, Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - k.son)) / 60_000)),
+            bugunAcilan: bugun, ...(oturum.rol === 'amir' ? { amirAcabilir: bugun < AYARLAR.pinAmirGunluk } : {}) };
+        });
       const say = (g) => acik.filter((z) => z.grup === g).length;
       return { vardiya: v, kapsam: kapsamBilgisi(kapsam), acik, engeller, kullanimDisi, pinKilitleri, belgeUyari: belgeUyari.sort((a, b) => (a.kalanGun ?? -1e9) - (b.kalanGun ?? -1e9)), kontrolUyari, saglikGecisi: gecis,
         ozet: { bu: say('bu'), onceki: say('onceki'), kayip: say('kayip'), engel: engeller.length, listeBekliyor: acik.filter((z) => z.listeBekliyor).length, saglikGecis: belgeUyari.filter((b) => b.gecisKalanGun != null).length, vardiyaDisi: acik.filter((z) => z.vardiyaDisi).length, kullanimDisi: kullanimDisi.filter((e) => e.durum !== 'kayip').length, kayipEkipman: kullanimDisi.filter((e) => e.durum === 'kayip').length, pinKilit: pinKilitleri.length } };
     },
 
-    /** Amir PIN kilidini açar: yalnız kapsamındaki (kendi vardiyası; yönetici hepsi) kilitli kişinin. Denetime yazılır. */
+    /**
+     * Amir PIN kilidini açar: yalnız kapsamındaki (kendi vardiyası; yönetici hepsi) kilitli kişinin. Denetime yazılır.
+     * Ek karar (19 Aralık 2026): amir bir kişinin kilidini Türkiye gününde en çok 2 kez açar; üçüncüsünü yönetici açar.
+     * "Kilitle–aç" döngüsüyle bir çalışanın PIN'ini tahmin etmek böylece günde (2 + 1) × 5 = 15 denemeyle sınırlanır.
+     * Sayım kişi başınadır ve o günün BÜTÜN açılışlarını sayar (yönetici açtıysa da): amir hakkı yeniden dolmaz.
+     */
     pinKilidiAc(oturum, kisiKod) {
       yetki(oturum, 'vardiya');
       const kisi = store.get('SELECT kod, ad, sicil, vardiya FROM kisi WHERE kod = ? AND aktif = 1', String(kisiKod || ''));
@@ -335,8 +347,12 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const d = store.get('SELECT sayi, son FROM pin_deneme WHERE sicil = ?', kisi.sicil);
       if (!d || d.sayi < AYARLAR.pinDeneme || an - d.son >= AYARLAR.pinKilitDk * 60_000) throw new KuralHatasi(__('{0} için PIN kilidi yok.', [kisi.ad]), { durum: 409, kod: 'kilit_yok' });
       return store.islem(() => {
+        const bugun = bugunAcilan(kisi.kod, an);
+        if (oturum.rol === 'amir' && bugun >= AYARLAR.pinAmirGunluk) {
+          throw new KuralHatasi(__('{0} için PIN kilidi bugün {1} kez açıldı; üçüncüsünü depo yöneticisi açar. Kilit {2} dakika sonra kendiliğinden de açılır.', [kisi.ad, bugun, Math.max(1, Math.ceil((AYARLAR.pinKilitDk * 60_000 - (an - d.son)) / 60_000))]), { durum: 403, kod: 'gunluk_sinir' });
+        }
         store.run('DELETE FROM pin_deneme WHERE sicil = ?', kisi.sicil);
-        store.denetim(oturum.kisi, 'pin_kilit_acildi', kisi.kod, { deneme: d.sayi }, an);
+        store.denetim(oturum.kisi, 'pin_kilit_acildi', kisi.kod, { deneme: d.sayi, bugun: bugun + 1 }, an);
         return { tamam: true, kisi: kisi.kod, ad: kisi.ad };
       });
     },
