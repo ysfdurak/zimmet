@@ -53,7 +53,7 @@ test('ayar: SAGLIK_GECIS_GUN kurumda varsayılan 30, 0 = hemen zorunlu, demoda h
 /** MCP kapısını verilen servisle açar; araç çağrısının JSON sonucunu döner. */
 async function mcpCagir(servis, name, args = {}) {
   const mcp = createMcpHandler({ servis: () => servis, demo: false });
-  const srv = createServer(async (req, res) => { let g = ''; for await (const p of req) g += p; await mcp.handle(req, res, JSON.parse(g)); });
+  const srv = createServer(async (req, res) => { let g = ''; for await (const p of req) g += p; await mcp.handle(req, res, JSON.parse(g), { rol: 'yonetici', kisi: 'K-NBOZKURT', ad: 'Yönetici' }); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const r = await fetch(`http://127.0.0.1:${srv.address().port}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },

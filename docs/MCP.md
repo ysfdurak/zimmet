@@ -6,7 +6,9 @@ Demoda araçlar her gün yeniden üretilen ortak vitrin alanını okur (sentetik
 
 ## Bağlantı
 
-`.env`: `MCP_ENABLED=true` ve `MCP_ANAHTARLARI=<openssl rand -hex 32>`.
+`.env`: `MCP_ENABLED=true` ve `MCP_ANAHTARLARI=<kişi kodu>=<openssl rand -hex 32>`.
+
+**Anahtar kişiye bağlıdır.** Araçlar anahtar sahibinin rolüyle ve kapsamıyla okur, arayüzdeki kuralın aynısı: amir yalnız kendi vardiyasının kişilerini ve zimmetlerini, yönetici hepsini görür. Çalışan rolündeki kişiye bağlı anahtar 403 alır. Kişi pasifleşince anahtarı da çalışmaz. Kurum kurulumunda kişiye bağlı olmayan anahtarla sunucu başlamaz; demoda bağsız anahtar vitrin verisini yönetici gözüyle okur. (19 Aralık 2026 MCP turu: önceden MCP her zaman yönetici kapsamındaydı, amir arayüzde 5 kişi görürken MCP'de 14 kişi görüyordu.)
 
 - Claude (özel bağlayıcı): adres `https://zimmet.ysfdurak.com/mcp/<anahtar>`
 - Başlıkla: `Authorization: Bearer <anahtar>` ve adres `https://zimmet.ysfdurak.com/mcp`

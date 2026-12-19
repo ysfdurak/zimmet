@@ -279,6 +279,22 @@ test('MCP: anahtar ister, araçlar salt okuma, vitrin verisi döner', async (t) 
   assert.ok((await cagir('belge_durumu', { sadeceSorunlu: true })).kisiler.some((k) => k.kod === 'K-O09'));
 });
 
+test('MCP anahtarı kişiye bağlı: amir kendi vardiyasını görür, çalışan okuyamaz, kurumda bağsız anahtar reddedilir', async (t) => {
+  // 19 Aralık 2026 MCP turu: MCP her zaman yönetici kapsamındaydı (amir arayüzde 5, MCP'de 14 kişi görüyordu).
+  const AMIR = 'a'.repeat(40), YON = 'b'.repeat(40), ISCI = 'c'.repeat(40);
+  const s = await sunucu({ MCP_ENABLED: 'true', MCP_ANAHTARLARI: `K-AKOC=${AMIR},K-NBOZKURT=${YON},K-O04=${ISCI}` });
+  t.after(s.kapat);
+  const mcp = (govde, anahtar) => s.istek('/mcp', { govde, basliklar: { accept: 'application/json, text/event-stream', authorization: `Bearer ${anahtar}` } });
+  const cagir = async (anahtar, name, args = {}) => JSON.parse((await mcp({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } }, anahtar)).veri.result.content[0].text);
+  const amirKisi = (await cagir(AMIR, 'belge_durumu')).kisiler.length, yonKisi = (await cagir(YON, 'belge_durumu')).kisiler.length;
+  assert.ok(amirKisi > 0 && amirKisi < yonKisi, `amir ${amirKisi}, yönetici ${yonKisi}`);
+  assert.equal((await cagir(AMIR, 'vardiya_durumu')).kapsam.tumu, false);
+  assert.equal((await cagir(YON, 'vardiya_durumu')).kapsam.tumu, true);
+  assert.equal((await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, ISCI)).durum, 403);
+  assert.match(loadConfig({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK, MCP_ENABLED: 'true', MCP_ANAHTARLARI: YON }).errors.join(), /kişiye bağlı/);
+  assert.deepEqual(loadConfig({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK, MCP_ENABLED: 'true', MCP_ANAHTARLARI: `K-AKOC=${AMIR}` }).errors, []);
+});
+
 test('kurum: bağlanmamış fotoğraf bir gün sonra silinir', async () => {
   let an = Date.now();
   const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK }, () => an);
