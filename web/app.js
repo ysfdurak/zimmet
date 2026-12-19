@@ -571,12 +571,15 @@ SAYFALAR.vardiya = async (main) => {
         .map(([a, n, s]) => el('div', { class: `sayi ${s}` }, el('b', {}, n), el('span', {}, a)))));
 
   if (v.pinKilitleri?.length) {
-    main.append(bolum(__('PIN kilidi'), __('Çok sayıda yanlış PIN girilen sicil {0} dakika kilitlenir. Kişiyle konuşup kimliğini doğruladıysan kilidi aç; açılış denetime yazılır.', [D.katalog.ayarlar.pinKilitDk ?? 15]), kapsamNotu(v.kapsam),
+    main.append(bolum(__('PIN kilidi'), __('Çok sayıda yanlış PIN girilen sicil {0} dakika kilitlenir. Kişiyle konuşup kimliğini doğruladıysan kilidi aç; açılış denetime yazılır. Amir bir kişinin kilidini günde en çok {1} kez açar, sonrakini depo yöneticisi açar.', [D.katalog.ayarlar.pinKilitDk ?? 15, D.katalog.ayarlar.pinAmirGunluk ?? 2]), kapsamNotu(v.kapsam),
       el('ul', { class: 'liste' }, v.pinKilitleri.map((k) => {
         const hata = hataKutusu();
         const ac = el('button', { class: 'dugme kucuk sag', type: 'button' }, __('Kilidi aç'));
         ac.addEventListener('click', () => islem(ac, hata, async () => { await api(`pin-kilidi/${encodeURIComponent(k.kisi)}/ac`, {}); toast(__('{0}: PIN kilidi açıldı.', [k.ad])); yonlendir(); }));
-        return el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, k.ad), el('span', { class: 'rozet kotu' }, __('PIN kilidi')), el('span', { class: 'soluk kucuk' }, __('{0} dk kaldı', [k.kalanDk])), ac), hata);
+        // Amir bir kişinin kilidini günde en çok 2 kez açar (ek karar 19 Aralık 2026); hak dolunca düğme yerine not.
+        const hakYok = k.amirAcabilir === false;
+        return el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, k.ad), el('span', { class: 'rozet kotu' }, __('PIN kilidi')), el('span', { class: 'soluk kucuk' }, __('{0} dk kaldı', [k.kalanDk])), hakYok ? null : ac),
+          k.bugunAcilan ? el('p', { class: 'soluk kucuk' }, hakYok ? __('Bugün {0} kez açıldı; üçüncüsünü depo yöneticisi açar.', [k.bugunAcilan]) : __('Bugün {0} kez açıldı (amir günde en çok {1} kez açar).', [k.bugunAcilan, D.katalog.ayarlar.pinAmirGunluk ?? 2])) : null, hata);
       }))));
   }
   const kayip = v.acik.filter((z) => z.grup === 'kayip');

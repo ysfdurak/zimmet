@@ -102,6 +102,7 @@ export const AYARLAR = {
   kontrolUyariGun: 30, // periyodik kontrolün bitişine bu kadar gün kala uyarı
   pinDeneme: 5, // bu kadar yanlış PIN'den sonra ...
   pinKilitDk: 15, // ... bu kadar dakika kilit
+  pinAmirGunluk: 2, // amir bir kişinin PIN kilidini (Türkiye) gününde en çok bu kadar kez açar; sonrakini yönetici açar (karar 19 Aralık 2026)
 };
 
 /**
