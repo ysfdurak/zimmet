@@ -152,6 +152,15 @@ with sync_playwright() as p:
     bag.set_offline(False)
     assert not hoyrat_hata, f"bağlantısız rol seçimi: {hoyrat_hata}"
     assert sayfa.input_value("#rol-kutu select") == "amir", "bağlantısız rol seçimi geri alınmadı"
+    # Ek tur (19 Aralık 2026): başlangıçtaki rol kartları da bağlantı yokken yakalanmayan hata verip sessiz kalıyordu.
+    sayfa.goto(adres + "#/")
+    sayfa.wait_for_selector("button.rol-karti")
+    bag.set_offline(True)
+    sayfa.click("button.rol-karti >> nth=2")
+    sayfa.wait_for_timeout(500)
+    bag.set_offline(False)
+    assert not hoyrat_hata, f"bağlantısız rol kartı: {hoyrat_hata}"
+    assert "Bağlantı yok" in sayfa.locator("body").inner_text(), "bağlantısız rol kartı kullanıcıya söylenmedi"
     bag.close()
     tarayici.close()
     if hatalar:
