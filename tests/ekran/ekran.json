@@ -23,7 +23,7 @@
      "ad": "pano",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı'}); location.hash = '#/pano'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap']}); location.hash = '#/pano'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -35,7 +35,7 @@
      "ad": "envanter",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı'}); location.hash = '#/envanter'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap']}); location.hash = '#/envanter'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -52,7 +52,7 @@
      "ad": "pano",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı'}); location.hash = '#/pano'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap']}); location.hash = '#/pano'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -64,7 +64,7 @@
      "ad": "envanter",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı'}); location.hash = '#/envanter'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap']}); location.hash = '#/envanter'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -165,7 +165,7 @@
      "ad": "ekran",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const k = await g('kalici', {ekipman: 'TB-03', kisi: 'K-AKOC', not: 'Kılıf ve şarj aletiyle'}); await g('iade', {ekipman: 'TB-03', durum: 'eksik', not: 'Şarj aleti yok'}); sessionStorage.setItem('tutanak', k.id); location.hash = '#/kalici'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'yonetici'}); const k = await g('kalici', {ekipman: 'TB-03', kisi: 'K-AKOC', not: 'Kılıf ve şarj aletiyle'}); await g('iade', {ekipman: 'TB-03', durum: 'eksik', not: 'Şarj aleti yok', fotolar: ['ekran-catlak']}); sessionStorage.setItem('tutanak', k.id); location.hash = '#/kalici'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -219,7 +219,7 @@
      "ad": "ekran",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'amir'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı'}); location.hash = '#/ekipman/TS-03'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'amir'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap']}); location.hash = '#/ekipman/TS-03'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -240,7 +240,7 @@
      "ad": "ekran",
      "adimlar": [
       {
-       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'amir'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı'}); location.hash = '#/sayim'; location.reload(); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; await g('rol', {rol: 'amir'}); const v = await g('vardiya'); await g('zimmet/' + v.acik.find(z => z.ekipman === 'TS-03').id + '/kayip', {karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap']}); location.hash = '#/sayim'; location.reload(); }"
       },
       {
        "bekle": 1200
@@ -489,7 +489,7 @@
     {
      "ad": "iade",
      "agirlik": 4,
-     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const x = sec(env.filter(y => y.kimde && !y.kalici)); const d = sec(['saglam', 'saglam', 'hasarli', 'eksik']); await g('iade', {ekipman: x.kod, durum: d, not: 'Ekran testi notu'}); return x.kod + ' ' + d; }"
+     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const x = sec(env.filter(y => y.kimde && !y.kalici)); const d = sec(['saglam', 'saglam', 'hasarli', 'eksik']); await g('iade', {ekipman: x.kod, durum: d, not: 'Ekran testi notu', fotolar: d === 'saglam' ? [] : ['ekran-catlak', 'anten-kirik', 'catal-catlak']}); return x.kod + ' ' + d; }"
     },
     {
      "ad": "periyodik kontrol",
@@ -504,7 +504,7 @@
     {
      "ad": "kayıp",
      "agirlik": 1,
-     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const x = sec((await g('vardiya')).acik); await g(`zimmet/${x.id}/kayip`, {karar: 'kayip', not: 'Arandı, bulunamadı'}); return x.ekipman; }"
+     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const x = sec((await g('vardiya')).acik); await g(`zimmet/${x.id}/kayip`, {karar: 'kayip', not: 'Arandı, bulunamadı', fotolar: ['bos-dolap']}); return x.ekipman; }"
     },
     {
      "ad": "sayım",

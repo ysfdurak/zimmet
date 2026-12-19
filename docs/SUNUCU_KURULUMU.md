@@ -71,7 +71,7 @@ docker exec -it zimmet node tools/kullanici.js pin 20417                        
 docker exec zimmet node tools/kullanici.js pasif 20417                                # ayrılan kişi; geçmiş kalır
 ```
 
-PIN 6 rakamdır, 123456 gibi kolay PIN kabul edilmez; parola en az 12 karakterdir. İkisi de ekrana yazılmaz, veritabanına yalnız scrypt özeti yazılır. 5 yanlış PIN o sicili 15 dakika kilitler. Belgeler (forklift operatör belgesi vb.) yönetici ekranından girilir.
+PIN 6 rakamdır, 123456 gibi kolay PIN kabul edilmez; parola en az 12 karakterdir. İkisi de ekrana yazılmaz, veritabanına yalnız scrypt özeti yazılır. 5 yanlış PIN o sicili 15 dakika kilitler; kilitli kişi amirin **Vardiya** ekranında "PIN kilidi" olarak görünür ve amir (kendi vardiyası) ya da yönetici "Kilidi aç" ile açar, açılış denetime yazılır. Aynı dış IP'den (kiosk tabletleri, NAT) 15 dakikada 300 yanlış PIN o IP'yi durdurur; doğru PIN sayılmaz. Belgeler (forklift operatör belgesi vb.) yönetici ekranından girilir.
 
 **QR etiketleri:** Envanter → "QR etiketlerini yazdır". Etiket `https://zimmet.firma.local/#/e/FL-01?k=<KIOSK_KODU>` adresini açar. `KIOSK_KODU` değişirse etiketler yeniden basılır. Ortak bir tablet kiosk olarak kullanılacaksa aynı bağlantının `#/kiosk?k=<KIOSK_KODU>` hâli açılır; oturum açık kalmaz, her işlemde sicil + PIN istenir.
 
