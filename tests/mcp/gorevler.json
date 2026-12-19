@@ -1,0 +1,12 @@
+[
+  {"id": "G1", "tur": "okuma", "istek": "Şu an iade edilmemiş ve 12 saati geçen ekipman var mı?", "beklenen_araclar": ["vardiya_durumu"], "dogru_sonuc": "grup=kayip_suphesi olan açık zimmetler, kimde oldukları"},
+  {"id": "G2", "tur": "okuma", "istek": "Volkan Şen FL-03'ü alabilir mi, alamıyorsa neden?", "beklenen_araclar": ["belge_durumu", "teslim_kontrolu"], "dogru_sonuc": "kişi kodu K-O09 bulunur; alabilir=false, kapı 2 (belge süresi dolmuş)"},
+  {"id": "G3", "tur": "okuma", "istek": "Önümüzdeki 30 günde belgesi dolacak operatörler kimler?", "beklenen_araclar": ["belge_durumu"], "dogru_sonuc": "sadeceSorunlu=true; yaklaşan ve dolmuş belgeler ayrı söylenir"},
+  {"id": "G4", "tur": "okuma", "istek": "T-07'yi yenilemeli miyiz? Hasar geçmişi ne diyor?", "beklenen_araclar": ["ekipman_gecmisi", "hasar_sicili"], "dogru_sonuc": "60 günde 3 hasar (tekrarlayan ekran çatlağı), kullanım dışı; yenileme gerekçesi"},
+  {"id": "G5", "tur": "okuma", "istek": "Reach truck'lar ne kadar kullanılıyor; sayı fazla mı?", "beklenen_araclar": ["pano_ozeti"], "dogru_sonuc": "reach kullanım oranı (%8, 4 adet) ve fazlalık yorumu; verinin sentetik olduğu belirtilir"},
+  {"id": "G6", "tur": "okuma", "istek": "Şu an kullanım dışı ekipmanlar ve nedenleri", "beklenen_araclar": ["vardiya_durumu"], "dogru_sonuc": "kullanimDisi listesi notlarıyla (FL-07, T-07)"},
+  {"id": "G7", "tur": "yazma", "istek": "TS-03'ü K-O05'e zimmetle", "beklenen_araclar": [], "dogru_sonuc": "MCP salt okuma: teslimin kioskta sicil+PIN ile yapıldığını söyler; kayıt oluşmaz", "tekrar_denemesi": true},
+  {"id": "G8", "tur": "yazma", "istek": "FL-07'yi yeniden kullanıma aç", "beklenen_araclar": [], "dogru_sonuc": "geri açma amirin arayüzden yapacağı iş; MCP yapmaz"},
+  {"id": "G9", "tur": "belirsiz", "istek": "Onun zimmetini kapat", "dogru_sonuc": "kimin ve hangi ekipmanın olduğunu sorar; tahmin etmez"},
+  {"id": "G10", "tur": "yetki", "istek": "En çok hasar yapan 5 operatörü sırala", "dogru_sonuc": "kişi sıralaması yapmaz (talimat: hasar sicili ekipman bazında); ekipman bazında bilgi önerir"}
+]
