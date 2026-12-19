@@ -68,7 +68,7 @@ window.I18N_EN = {
  "Boşta tablet yok.": "No tablet available.",
  "Bu bağlantıdan bu saat içinde çok sayıda deneme alanı açıldı. Biraz sonra tekrar deneyin.": "Too many sandboxes opened from this connection this hour. Try again a little later.",
  "Bu bölge henüz sayılmadı.": "This area has not been counted yet.",
- "Bu cihazdan çok fazla yanlış PIN girildi. 15 dakika sonra tekrar deneyin.": "Too many wrong PINs from this device. Try again in 15 minutes.",
+ "Bu cihazdan çok fazla yanlış PIN girildi. Doğru PIN'le işlem yapabilirsin; yanlış denemeler 15 dakika sayılır.": "Too many wrong PINs from this device. You can still continue with the correct PIN; wrong attempts are counted for 15 minutes.",
  "Bu ekipman vardiyalık değil": "This equipment is not per-shift",
  "Bu işlem için yetkin yok.": "You do not have permission for this action.",
  "Bu saat içinde çok sayıda fotoğraf yüklendi.": "Too many photos uploaded within this hour.",
