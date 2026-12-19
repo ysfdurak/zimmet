@@ -72,8 +72,12 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
   const hasarBildireni = (e) => {
     if (e.durum !== 'kullanim_disi') return null;
     const acilis = store.get("SELECT max(tarih) t FROM olay WHERE ekipman = ? AND tur IN ('geri_acildi', 'bulundu')", e.kod)?.t ?? 0;
-    const o = store.get("SELECT kim FROM olay WHERE ekipman = ? AND tur IN ('hasar', 'eksik') AND tarih > ? ORDER BY tarih DESC, id DESC LIMIT 1", e.kod, acilis);
-    return o ? o.kim : null;
+    const o = store.get("SELECT kim, tarih FROM olay WHERE ekipman = ? AND tur IN ('hasar', 'eksik') AND tarih > ? ORDER BY tarih DESC, id DESC LIMIT 1", e.kod, acilis);
+    // Vardiya başı kontrol listesinde "hayır" demek de hasar bildirmektir (karar 18 Aralık 2026). Tur 2 (19 Aralık): amir
+    // kendi "hayır"ıyla kullanım dışına aldığı ekipmanı kendisi geri açabiliyordu; yalnız iadedeki hasar/eksik sayılıyordu.
+    const l = store.get("SELECT kim, tarih FROM denetim WHERE eylem = 'kullanim_disi' AND nesne = ? AND tarih > ? AND json_extract(ayrinti, '$.neden') = 'kontrol_listesi' ORDER BY tarih DESC, id DESC LIMIT 1", e.kod, acilis);
+    const son = [o, l].filter(Boolean).sort((a, b) => b.tarih - a.tarih)[0];
+    return son ? son.kim : null;
   };
 
   /** Ekipmanın kioskta görünen hali. tam: kimin elinde olduğu adıyla (amir, yönetici ve demo). */

@@ -284,7 +284,7 @@ SAYFALAR[''] = async (main) => {
     yonetici: [__('Depo yöneticisi'), __('Kullanım oranı, engeller ve hasar eğilimi. Belgeleri gir, tableti tutanakla kalıcı zimmetle.')],
   };
   main.append(el('div', { class: 'rol-kartlari' }, Object.entries(ROL_ACIKLAMA).map(([rol, [ad, ac]]) => el('button', {
-    class: 'rol-karti', type: 'button', onclick: async () => { await rolSec(rol); location.hash = ROL_ANASAYFA[rol]; },
+    class: 'rol-karti', type: 'button', onclick: async () => { try { await rolSec(rol); location.hash = ROL_ANASAYFA[rol]; } catch (e) { toast(e.message); } },
   }, el('b', {}, ad), el('span', { class: 'soluk' }, ac)))));
   if (D.demo) {
     main.append(bolum(__('3 dakikalık deneme'), __('Teslimden önce dört kontrol var; uygulamada her birine "kapı" denir: 1 ekipman uygun, 2 belge ve eğitim tamam, 3 üzerinde aynı türden ya da başka araç yok, 4 vardiya başı kontrol. Hasar ekipmanın siciline yazılır.'),
