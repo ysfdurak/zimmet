@@ -232,7 +232,9 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     // IP başına yanlış PIN sınırı (doğru PIN sayılmaz) + sicil başına kilit; ikisi de yük testinde geçerli. IP sınırı 300
     // (karar 19 Aralık 2026, B): 30 iken bir kişi 30 yanlış PIN'le bütün kioskları (tek dış IP) 15 dakika durduruyordu; 6 haneli
     // PIN'i sicil başına 5 denemeyle bulmak pratikte imkânsız, IP sınırı yalnız toplu taramaya karşı.
-    if (hataDolu(`pin:${kim}`, PIN_AG_SINIRI, 15 * 60_000)) throw new KuralHatasi(__('Bu cihazdan çok fazla yanlış PIN girildi. 15 dakika sonra tekrar deneyin.'), { durum: 429 });
+    // Son karar (19 Aralık 2026, genel "kişi başı kilit" tam, Kalkan'daki gibi): ağ sınırı dolunca da DOĞRU PIN geçer; yalnız
+    // yanlış PIN 429 (`ag_kilitli`) alır ve sicilin sayacına yazılır. Yoksa bir kişinin 300 yanlışı bütün kioskları 15 dakika
+    // durdururdu; sayaca yazılmasa da ağ kilidi altında "429 = yanlış, 200 = doğru" farkı sınırsız tahmine dönerdi.
     const sicil = String(g.sicil || '').trim(), pin = String(g.pin || '');
     if (!/^\d{3,10}$/.test(sicil) || !/^\d{6}$/.test(pin)) throw new KuralHatasi(__('Sicil numarası ve 6 haneli PIN gerekli.'), { durum: 400, kod: 'pin' });
     const an = simdi();
@@ -250,11 +252,14 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     // ediliyordu (güvenlik turu, 17 Aralık 2026). Beşinci yanlıştan sonra doğru PIN de sonucunu söylemez.
     const d = kilitDenetle();
     if (!dogru) {
+      const agKilitli = hataDolu(`pin:${kim}`, PIN_AG_SINIRI, 15 * 60_000);
       hataSay(`pin:${kim}`, 15 * 60_000);
       const sayi = d && an - d.son < AYARLAR.pinKilitDk * 60_000 ? d.sayi + 1 : 1;
       store.run('INSERT INTO pin_deneme (sicil, sayi, son) VALUES (?, ?, ?) ON CONFLICT(sicil) DO UPDATE SET sayi = excluded.sayi, son = excluded.son', sicil, sayi, an);
       if (sayi >= AYARLAR.pinDeneme && k) store.denetim(k.kod, 'pin_kilit', null, null, an);
-      throw new KuralHatasi(sayi >= AYARLAR.pinDeneme ? __('Sicil {0} dakika kilitlendi.', [AYARLAR.pinKilitDk]) : __('Sicil ya da PIN hatalı.'), { durum: 401, kod: 'pin' });
+      if (sayi >= AYARLAR.pinDeneme) throw new KuralHatasi(__('Sicil {0} dakika kilitlendi.', [AYARLAR.pinKilitDk]), { durum: 401, kod: 'pin' });
+      if (agKilitli) throw new KuralHatasi(__('Bu cihazdan çok fazla yanlış PIN girildi. Doğru PIN\'le işlem yapabilirsin; yanlış denemeler 15 dakika sayılır.'), { durum: 429, kod: 'ag_kilitli' });
+      throw new KuralHatasi(__('Sicil ya da PIN hatalı.'), { durum: 401, kod: 'pin' });
     }
     if (d) store.run('DELETE FROM pin_deneme WHERE sicil = ?', sicil);
     return k.kod;

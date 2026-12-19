@@ -61,7 +61,7 @@ flowchart LR
 Çalışan FL-03'ün QR'ını okutur → #/e/FL-03?k=<KIOSK_KODU>  (yönlendirici k'yı bellekte tutar)
   GET /api/ekipman/FL-03?k=…  → kart: durum, kontrol, gereken belge, kontrol listesi (kimde: ad yok)
 Sicil + PIN → "FL-03 teslim al" → POST /api/teslim/on
-  app.kioskKisi: kiosk kodu ✓ → cihaz sınırı ✓ → pin_deneme kilidi ✓ → scrypt(PIN) ✓ → kişi kodu
+  app.kioskKisi: kiosk kodu ✓ → pin_deneme kilidi ✓ → scrypt(PIN) ✓ → kişi kodu (yanlışsa: sicil sayacı +1; cihaz/ağ sınırı doluysa 429)
   servis.teslimOn → kurallar.teslimKapilari(cevaplar = null) → 1, 2, 3. kapı
     takılırsa: engel tablosuna yazılır (10 dakikada bir kez) → ekranda ✕ ve "Ne yapmalıyım?"
 Kontrol listesi (hepsi evet/hayır) → POST /api/teslim (aynı kimlik, PIN bir kez girildi)
@@ -403,6 +403,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-19 | 0.5.2 | Son karar (genel "kişi başı kilit" tam, Kalkan #40'taki gibi): kiosk ağ sınırı (`PIN_AG_SINIRI`, IP başına 15 dakikada 300 yanlış) dolunca doğru PIN yine geçer; yanlış PIN 429 `ag_kilitli` alır ve sicilin `pin_deneme` sayacına yazılır (5. yanlışta sicil kilidi sürer). Ağ sınırı denetimi artık PIN doğrulamasından sonra, yalnız yanlış PIN'de. `tests/son-kararlar-19.test.js` |
 | 2026-12-19 | 0.5.1 | Ek karar: amir bir kişinin PIN kilidini günde en çok 2 kez açar (`AYARLAR.pinAmirGunluk`), üçüncüsü 403 `gunluk_sinir`, yönetici açar. Sayım denetim kaydından (`pin_kilit_acildi`, nesne = kişi, Türkiye günü `gunBasi`); yöneticinin açışı da sayılır, amir hakkı yeniden dolmaz. "Kilitle–aç" döngüsüyle PIN tahmini günde (2 + 1) × 5 = 15 denemeyle sınırlanır. `pinKilitleri` satırında `bugunAcilan`, amire `amirAcabilir`. `tests/ek-kararlar-19.test.js` |
 | 2026-12-19 | 0.5.0 | Kullanıcı kararları: kiosk yanlış PIN sınırı IP başına 300 (`PIN_AG_SINIRI`), kilit sicil başına; kilitli sicil Vardiya ekranında (`pinKilitleri`, kişi satırı: amir kendi vardiyası) ve amir açar (`POST /api/pin-kilidi/<kişi>/ac`, denetim `pin_kilit_acildi`); amir Kalıcı zimmet ekranını salt okunur görür (kişi listesi ve boştaki tabletler yalnız yöneticiye); kişi adına hasarlı/eksik iadede ve kayıp kararında not ve fotoğraf zorunlu (`foto_gerekli`; demoda kayıp için "Boş dolap gözü" görseli), kişinin ekranında `adinaKapanan` (son 30 gün). `tests/kararlar-19.test.js` |
 | 2026-12-18 | 0.4.0 | Ön test kararları: amir kişi satırlarını (belge, engel, eğitim şartı) yalnız kendi vardiyası için görür; hasarı bildiren ekipmanı geri açamaz; forklift ve reach truck için periyodik sağlık raporu (süre kurumun, `SAGLIK_RAPORU_AY`; kurumda geçiş süresi `SAGLIK_GECIS_GUN`, varsayılan 30 gün: başlangıç meta tablosunda `saglik_gecis_baslangic`, geçişte eksik/dolmuş rapor teslimi durdurmaz, uyarı verir, `tests/saglik-gecis.test.js`); vardiya dışı teslim işaretlenir; vardiya değişince araç zimmeti kontrol listesi bekler (`/api/liste`, `zimmet.liste_tarihi`); belgesi 7 gün içinde dolacak operatöre teslimde uyarı (`tests/kararlar.test.js`) |
