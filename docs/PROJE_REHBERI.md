@@ -236,7 +236,7 @@ Dördü sağlanınca durum "Tamamlandı" olur ve site proje sayfası eklenir.
 
 Ayrıntı: [KIYAS.md](KIYAS.md).
 
-- **Dolap sayımı (Snipe-IT "audit" karşılığı):** amir yerinde olanı işaretler; "aranacak" (kimsede değil ama yok) ve
+- **Dolap sayımı (Snipe-IT "audit" karşılığı):** kör sayım: liste gösterilmez, amir her ekipmanı okutur ya da kodunu yazar (20 Aralık 2026; önceki onay kutuları bakmadan işaretlenebiliyordu); "aranacak" (kimsede değil ama yok) ve
   "iade alınmamış" (birinde görünüyor ama dolapta) listeleri çıkar, ekipman geçmişine yazılır. Kullanım dışı ekipman
   eksik sayılmaz (onarımda olabilir).
 - **Kontrol listeleri:** forkliftte hidrolik kaçak ve operatör emniyet kemeri (ÇSGB forklift rehberi), kemerde düşüş

@@ -23,7 +23,7 @@ Defterle tutulan depoda telsizin kaybolduğu vardiya sonradan bulunamaz; sistem 
 
 ```
 Amir → Vardiya ekranı → "Dolap sayımı" → bölge seçer (Ekipman dolabı, Şarj alanı, İSG dolabı)
-  → yerinde olanı işaretler → "Sayımı kaydet"
+  → her ekipmanı okutur ya da kodunu yazar (kör sayım, liste gösterilmez) → "Sayımı kaydet"
 Zimmet karşılaştırır:
   beklenen = bölgedeki ekipman − kimsede olan − kullanım dışı (onarımda olabilir)
   eksik    = beklenen ama işaretlenmemiş   → "aranacak"; son iade eden ve saati yazılır
