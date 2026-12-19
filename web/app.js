@@ -626,14 +626,17 @@ function kayipSatiri(z) {
 }
 
 /**
- * Dolap sayımı: amir dolaptaki ekipmanı tek tek işaretler; sistemin "burada olmalı" dediğiyle karşılaştırılır.
+ * Dolap sayımı, kör sayım (20 Aralık 2026 kararı): liste gösterilmez, her ekipman okutulur ya da kodu elle yazılır.
+ * Eskiden dolaptaki ekipman listesi onay kutularıyla geliyordu: 13 kutuyu bakmadan işaretlemek mümkündü, sayım
+ * göstermelik kalabiliyordu. Şimdi her ekipman için bir okutma (el terminalinin okuyucusu kodu yazıp Enter'a basar)
+ * ya da elle bir kod: kişi ekipmanı görmeden sayıma giremez. Beklenen sayı da kayıttan önce gösterilmez.
  * Sayım kimseyi suçlamaz: eksik "aranacak", fazla "iade alınmamış" demektir. Snipe-IT "audit" karşılığı (docs/KIYAS.md).
  */
 SAYFALAR.sayim = async (main) => {
   const { bolgeler } = await api('sayim');
   let secili = bolgeler[0]?.bolge;
-  // Yarım kalan sayım: bölge ya da ekran değişince işaretler durur. Yalnız o kişinindir (kurumda oturum süresi dolup başkası
-  // girse de); arada teslim edilen ya da durumu değişen ekipmanın işareti düşer ve ekranda söylenir.
+  // Yarım kalan sayım: bölge ya da ekran değişince okutulanlar durur. Yalnız o kişinindir (kurumda oturum süresi dolup
+  // başkası girse de); arada teslim edilen ya da durumu değişen ekipmanın okutması düşer ve ekranda söylenir.
   if (D.sayimTaslak?.kisi !== D.oturum.kisi) D.sayimTaslak = { kisi: D.oturum.kisi, bolge: {} };
   const iz = (e) => `${e.durum}|${e.kimde?.alis ?? ''}`;
   const dusen = {};
@@ -645,16 +648,43 @@ SAYFALAR.sayim = async (main) => {
   const alan = el('div');
   const ciz = () => {
     const b = bolgeler.find((x) => x.bolge === secili);
-    const taslak = D.sayimTaslak.bolge[b.bolge], isaretli = taslak.isaret; // kaydedince boşalır
-    const taslakNotu = [isaretli.size ? __('Yarım sayım: {0} işaret duruyor, son işaret {1}.', [isaretli.size, saat(taslak.zaman)]) : '',
-      dusen[b.bolge].length ? __('İşareti kaldırıldı, arada durumu değişti: {0}.', [dusen[b.bolge].join(', ')]) : ''].filter(Boolean);
+    const taslak = D.sayimTaslak.bolge[b.bolge], okutulan = taslak.isaret; // kaydedince boşalır
+    const taslakNotu = [okutulan.size ? __('Yarım sayım: {0} ekipman okutulmuş, son okutma {1}.', [okutulan.size, saat(taslak.zaman)]) : '',
+      dusen[b.bolge].length ? __('Okutması düştü, arada durumu değişti: {0}.', [dusen[b.bolge].join(', ')]) : ''].filter(Boolean);
     const sayilmaz = (e) => e.durum === 'kullanim_disi' && !e.kimde;
-    const kutular = b.ekipmanlar.map((e) => el('input', { type: 'checkbox', value: e.kod, 'aria-label': __('{0} yerinde', [e.kod]), disabled: sayilmaz(e), checked: !sayilmaz(e) && isaretli.has(e.kod),
-      onchange: (ev) => { if (ev.target.checked) isaretli.set(e.kod, iz(e)); else isaretli.delete(e.kod); taslak.zaman = Date.now(); } }));
+    const not = (e) => e.kimde ? el('span', { class: 'rozet uyari' }, __('{0} üzerinde görünüyor: iade alınmamış çıkar', [e.kimde.ad]))
+      : e.durum === 'kayip' ? el('span', { class: 'rozet kotu' }, __('Kayıp işaretliydi: yerinde bulundu diye yazılır')) : null;
+    const liste = el('ul', { class: 'liste sayim', 'aria-live': 'polite' });
+    const sayac = el('p', { class: 'kucuk soluk' });
+    const yaz = () => {
+      // Son okutulan üstte: okuyucuyla çalışırken ekrana bakmadan son okutma görülür
+      liste.replaceChildren(...[...okutulan.keys()].reverse().map((kod) => { const e = b.ekipmanlar.find((x) => x.kod === kod);
+        return el('li', { 'data-kod': kod }, el('div', { class: 'satir-bas' }, el('b', {}, kod), el('span', { class: 'soluk kucuk' }, e.turAd), not(e),
+          el('button', { type: 'button', class: 'dugme kucuk ikincil sag', 'aria-label': __('{0} okutmasını geri al', [kod]), onclick: () => { okutulan.delete(kod); taslak.zaman = Date.now(); yaz(); } }, __('Geri al')))); }));
+      sayac.textContent = __('{0} ekipman okutuldu.', [okutulan.size]);
+    };
+    const mesaj = el('p', { class: 'okut-mesaj', role: 'status' });
+    const okut = el('input', { class: 'okut', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'done',
+      'aria-label': __('Ekipman kodu: okut ya da yaz'), placeholder: __('Okut ya da kodu yaz, ör. FL-03') });
+    okut.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      const kod = okut.value.trim().toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/\s+/g, '');
+      okut.value = '';
+      if (!kod) return;
+      const e = b.ekipmanlar.find((x) => x.kod === kod);
+      const baska = !e && bolgeler.find((x) => x.ekipmanlar.some((y) => y.kod === kod));
+      if (!e) return void (mesaj.textContent = baska ? __('{0} bu bölgenin değil ({1}); o bölgenin sayımında okut.', [kod, window.__d(baska.bolge)]) : __('{0} tanınmadı: etiketi kontrol et ya da kodu yeniden yaz.', [kod]));
+      if (sayilmaz(e)) return void (mesaj.textContent = __('{0} kullanım dışı (onarımda olabilir): sayıma girmez.', [kod]));
+      if (okutulan.has(kod)) return void (mesaj.textContent = __('{0} zaten okutuldu.', [kod]));
+      okutulan.set(kod, iz(e)); taslak.zaman = Date.now();
+      mesaj.textContent = __('{0} okutuldu.', [kod]);
+      yaz();
+    });
     const hata = hataKutusu(), sonuc = el('div');
     const kaydet = el('button', { class: 'dugme', type: 'button', onclick: () => islem(kaydet, hata, async () => {
-      const r = await api('sayim', { bolge: b.bolge, bulunan: kutular.filter((k) => k.checked).map((k) => k.value) });
-      isaretli.clear();
+      const r = await api('sayim', { bolge: b.bolge, bulunan: [...okutulan.keys()] });
+      okutulan.clear(); yaz();
       sonuc.replaceChildren(el('div', { class: `kart ${r.tamam ? '' : 'uyari-kenar'}` },
         el('h3', {}, r.tamam ? __('{0}: her şey yerinde', [r.id]) : __('{0}: {1} eksik, {2} iade alınmamış', [r.id, r.eksik.length, r.fazla.length])),
         el('p', { class: 'kucuk' }, __('{0} ekipman beklendi, {1} yerinde bulundu.', [r.beklenen, r.bulunan])),
@@ -667,17 +697,18 @@ SAYFALAR.sayim = async (main) => {
     }) }, __('Sayımı kaydet'));
     const son = b.sonSayim;
     alan.replaceChildren(
-      bolum(`${window.__d(b.bolge)} (${b.ekipmanlar.filter((e) => !sayilmaz(e) && e.durum !== 'kayip').length})`, son ? __('Son sayım {0} saat önce, {1}{2}.', [son.saatOnce, son.kim, son.eksik.length ? (' ' + __('· {0} eksik: {1}', [son.eksik.length, son.eksik.join(', ')])) : (' ' + __('· eksik yoktu'))]) : __('Bu bölge henüz sayılmadı.'),
+      bolum(window.__d(b.bolge), son ? __('Son sayım {0} saat önce, {1}{2}.', [son.saatOnce, son.kim, son.eksik.length ? (' ' + __('· {0} eksik: {1}', [son.eksik.length, son.eksik.join(', ')])) : (' ' + __('· eksik yoktu'))]) : __('Bu bölge henüz sayılmadı.'),
         taslakNotu.length ? el('p', { class: 'oneri sayim-taslak' }, taslakNotu.map((x) => el('span', {}, x, ' '))) : null,
-        el('ul', { class: 'liste sayim' }, b.ekipmanlar.map((e, i) => el('li', {}, el('label', { class: 'satir' }, kutular[i], el('b', {}, e.kod), el('span', { class: 'soluk kucuk' }, e.turAd),
-          e.kimde ? el('span', { class: 'rozet uyari' }, __('{0} üzerinde', [e.kimde.ad])) : e.durum === 'kayip' ? el('span', { class: 'rozet kotu' }, __('Kayıp · buradaysa işaretle')) : e.durum !== 'uygun' ? el('span', { class: 'rozet kotu', title: __('Onarımda olabilir; yerinde olmaması eksik sayılmaz') }, __('Kullanım dışı · sayılmaz')) : null)))),
+        el('label', { class: 'alan' }, el('span', {}, __('Ekipman kodu')), okut), mesaj, sayac, liste,
         el('div', { class: 'dugmeler' }, kaydet), hata),
       sonuc);
+    yaz();
+    okut.focus();
   };
   const cipler = el('div', { class: 'cipler', role: 'group', 'aria-label': __('Bölge') }, bolgeler.map((b) => el('button', { type: 'button', class: 'cip', 'aria-pressed': String(b.bolge === secili), 'data-b': b.bolge, onclick: () => {
     secili = b.bolge; for (const c of cipler.children) c.setAttribute('aria-pressed', String(c.dataset.b === secili)); ciz();
   } }, b.bolge)));
-  main.append(sayfaBasi(__('Dolap sayımı'), __('Yerinde olanı işaretle. Kimsenin üzerinde görünmeyen ama yerinde olmayan ekipman "aranacak", birinin üzerinde görünüp yerinde duran ekipman "iade alınmamış" çıkar.'), el('a', { class: 'dugme ikincil', href: '#/vardiya' }, __('Vardiya ekranı'))),
+  main.append(sayfaBasi(__('Dolap sayımı'), __('Kör sayım: her ekipmanı okut ya da kodunu yaz; liste gösterilmez. Kayıttan sonra sistemdekiyle karşılaştırılır: kimsenin üzerinde görünmeyen ama okutulmayan ekipman "aranacak", birinin üzerinde görünüp okutulan ekipman "iade alınmamış" çıkar.'), el('a', { class: 'dugme ikincil', href: '#/vardiya' }, __('Vardiya ekranı'))),
     el('div', { class: 'kart' }, cipler), alan);
   ciz();
 };

@@ -1,0 +1,74 @@
+{
+ "amir/envanter": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 32,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "amir/hasar": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 27,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "amir/sayim": {
+  "dokunus": 14,
+  "alan": 1,
+  "ekran": 1,
+  "sure_ms": 406,
+  "olculemedi": false,
+  "adres_kisayolu": false
+ },
+ "amir/vardiya": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 0,
+  "sure_ms": 114,
+  "olculemedi": true,
+  "adres_kisayolu": false
+ },
+ "calisan/al_iade": {
+  "dokunus": 13,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 884,
+  "olculemedi": false,
+  "adres_kisayolu": false
+ },
+ "calisan/uzerimdekiler": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 18,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "yonetici/belgeler": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 50,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "yonetici/envanter": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 40,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "yonetici/pano": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 0,
+  "sure_ms": 142,
+  "olculemedi": true,
+  "adres_kisayolu": false
+ }
+}
