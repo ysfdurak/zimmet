@@ -54,14 +54,17 @@ with sync_playwright() as p:
             assert not gizli, f"{ad}{yol}: ekran dışında kalan menü kalemi: {gizli}"
             assert sayfa.evaluate("[...document.querySelectorAll('.tablo-sar')].every(t => t.tabIndex === 0)"), f"{ad}{yol}: odaklanamayan kaydırmalı tablo"
             sayfa.screenshot(path=str(cikti / f"{yol.strip('#/').replace('/', '-')}-{ad}.png"), full_page=False)
-        # Kıyas (Aralık 2026): dolap sayımı. Biri işaretlenmez → "aranacak" listesinde çıkar
+        # Kıyas (Aralık 2026): dolap sayımı, kör sayım (20 Aralık 2026). Biri okutulmaz → "aranacak" listesinde çıkar
         sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'amir'})})")
         sayfa.goto(adres + "#/sayim")
         sayfa.reload()
-        sayfa.wait_for_selector(".liste.sayim input[type=checkbox]")
-        kutular = sayfa.query_selector_all(".liste.sayim li:not(:has(.rozet)) input[type=checkbox]")
-        for k in kutular[1:]:
-            k.check()
+        sayfa.wait_for_selector("input.okut")
+        assert sayfa.locator(".liste.sayim input[type=checkbox]").count() == 0, f"{ad}: kör sayımda liste görünüyor"
+        kodlar = sayfa.evaluate("async () => (await (await fetch('api/sayim')).json()).bolgeler[0].ekipmanlar"
+                                ".filter(e => !e.kimde && e.durum === 'uygun').map(e => e.kod)")
+        for kod in kodlar[1:]:
+            sayfa.fill("input.okut", kod)
+            sayfa.press("input.okut", "Enter")
         sayfa.click("button:has-text('Sayımı kaydet')")
         sayfa.wait_for_selector("text=Yerinde değil (aranacak)")
         if ad == "masaustu":

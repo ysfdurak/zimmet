@@ -657,7 +657,8 @@ SAYFALAR.sayim = async (main) => {
     const liste = el('ul', { class: 'liste sayim', 'aria-live': 'polite' });
     const sayac = el('p', { class: 'kucuk soluk' });
     const yaz = () => {
-      liste.replaceChildren(...[...okutulan.keys()].reverse().map((kod) => {   // son okutulan üstte (okuyucuyla bakmadan görülür) const e = b.ekipmanlar.find((x) => x.kod === kod);
+      // Son okutulan üstte: okuyucuyla çalışırken ekrana bakmadan son okutma görülür
+      liste.replaceChildren(...[...okutulan.keys()].reverse().map((kod) => { const e = b.ekipmanlar.find((x) => x.kod === kod);
         return el('li', { 'data-kod': kod }, el('div', { class: 'satir-bas' }, el('b', {}, kod), el('span', { class: 'soluk kucuk' }, e.turAd), not(e),
           el('button', { type: 'button', class: 'dugme kucuk ikincil sag', 'aria-label': __('{0} okutmasını geri al', [kod]), onclick: () => { okutulan.delete(kod); taslak.zaman = Date.now(); yaz(); } }, __('Geri al')))); }));
       sayac.textContent = __('{0} ekipman okutuldu.', [okutulan.size]);
