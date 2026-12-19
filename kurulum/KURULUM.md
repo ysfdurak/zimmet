@@ -57,6 +57,8 @@ vardiya amirinin hesabında vardiya tanımlı olmalı (`tools/kullanici.js amir 
 tanımsız amir Vardiya ve Belgeler ekranında kişi satırı görmez (yalnız kendi vardiyasının çalışanlarını görür). Veritabanı
 göçü kendiliğinden yapılır (yeni sütunlar; eski kayıtlar aynen kalır).
 
+**0.5.2'ye geçerken:** kiosk ağ sınırı (aynı dış IP'den 15 dakikada 300 yanlış PIN) dolunca doğru PIN artık geçer; yalnız yanlış PIN reddedilir ve kişinin sicil sayacına yazılır. Ayar ya da göç yoktur.
+
 **0.5.0'a geçerken:** kişi adına (Vardiya ekranından) hasarlı ya da eksik iade alan ve kayıp kararı veren amirden en az bir fotoğraf istenir (kayıpta arandığı yerin fotoğrafı); kişi bunu kendi "Üzerimdekiler" ekranında görür. Kilitlenen PIN'i amir Vardiya ekranından açar (`tools/kullanici.js pin` yolu da durur). Amir Kalıcı zimmet listesini salt okunur görür. Veritabanı göçü yoktur.
 
 **Kullanıcılar:** `docker exec -it zimmet node tools/kullanici.js ekle ayse@kurum.com "Ayşe Koç" yonetici`. Kiosk: `<APP_URL>#/kiosk?kod=<KIOSK_KODU>`.
