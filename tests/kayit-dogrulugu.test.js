@@ -58,7 +58,7 @@ herSaatte('P02 eski tarihli kontrol yeniyi ezmez; tarih bugünden ileri olamaz',
 
 herSaatte('P03 kalıcı zimmetin teslim notu iadede silinmez', ({ servis }) => {
   const { id } = servis.kaliciVer(YON, { ekipman: 'TB-03', kisi: 'K-AKOC', not: 'Kılıf ve şarj aletiyle' });
-  servis.iade('K-NBOZKURT', 'yonetici', { ekipman: 'TB-03', durum: 'eksik', not: 'Şarj aleti yok' });
+  servis.iade('K-NBOZKURT', 'yonetici', { ekipman: 'TB-03', durum: 'eksik', not: 'Şarj aleti yok', fotolar: ['ekran-catlak'] });
   const t = servis.tutanak(YON, id);
   assert.match(JSON.stringify(t), /Kılıf ve şarj aletiyle/);
   assert.deepEqual([t.teslimNotu, t.iadeNotu], ['Kılıf ve şarj aletiyle', 'Şarj aleti yok']);
@@ -68,14 +68,14 @@ herSaatte('P08 "bulundu" durum sorulmadan sağlam yazmaz; P17 amire doğru yol s
   const z = servis.vardiya(AMIR).acik.find((x) => x.ekipman === 'TS-03');
   assert.throws(() => servis.kayipKarar(AMIR, z.id, { karar: 'bulundu' }), /sağlam, hasarlı/);
   assert.throws(() => servis.iade('K-AKOC', 'calisan', { ekipman: 'TS-03', durum: 'saglam' }), /Vardiya ekranından/);
-  const r = servis.kayipKarar(AMIR, z.id, { karar: 'bulundu', durum: 'hasarli', not: 'Anteni kırık bulundu' });
+  const r = servis.kayipKarar(AMIR, z.id, { karar: 'bulundu', durum: 'hasarli', not: 'Anteni kırık bulundu', fotolar: ['anten-kirik'] });
   assert.deepEqual([r.durum, r.sahibi, servis.ekipman('TS-03', true).durum], ['hasarli', 'Zeynep Polat', 'kullanim_disi']);
 });
 
 herSaatte('P09-P13 kayıp: iade sayılmaz, ayrı sayılır, sayımda görünür ve bulunursa söylenir', ({ servis }) => {
   const once = servis.pano(YON);
   const z = servis.vardiya(AMIR).acik.find((x) => x.ekipman === 'TS-03');
-  servis.kayipKarar(AMIR, z.id, { karar: 'kayip', not: 'Rampa ve dolaplar arandı' });
+  servis.kayipKarar(AMIR, z.id, { karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap'] });
   const p = servis.pano(YON);
   assert.equal(p.gecIade, once.gecIade, 'hiç iade edilmeyen ekipman geç iade değildir');
   assert.deepEqual([p.simdi.kullanimDisi, p.simdi.kayipEkipman], [once.simdi.kullanimDisi, 1]);
@@ -140,12 +140,12 @@ test('eski veritabanı: uygunsuz kontrol ve teslim notu yeni sütunlara taşın�
 
 herSaatte('N9 kayıp ekipmana uygunsuz kontrol girilince kayıp kalır; bulununca kullanım dışına geçer', ({ servis, simdi }) => {
   const z = servis.vardiya(AMIR).acik.find((x) => x.ekipman === 'TS-03');
-  servis.kayipKarar(AMIR, z.id, { karar: 'kayip', not: 'Rampa ve dolaplar arandı' });
+  servis.kayipKarar(AMIR, z.id, { karar: 'kayip', not: 'Rampa ve dolaplar arandı', fotolar: ['bos-dolap'] });
   const kod = bostaForklift(servis);
   const e = hepsiEvet('forklift');
   const alis = servis.teslimAl('K-O04', { ekipman: kod, cevaplar: e });
   assert.equal(alis.tamam, true);
-  servis.kayipKarar(AMIR, alis.id, { karar: 'kayip', not: 'Sahada bulunamadı' });
+  servis.kayipKarar(AMIR, alis.id, { karar: 'kayip', not: 'Sahada bulunamadı', fotolar: ['bos-dolap'] });
   const r = servis.kontrolKaydet(AMIR, kod, { tarih: gun(simdi), uygun: false, not: 'Zincir uzamış' });
   assert.deepEqual([r.durum, r.kontrol.durum, r.durumNotu], ['kayip', 'uygunsuz', 'Sahada bulunamadı']);
   assert.equal(servis.pano(YON).simdi.kayipEkipman, 2);

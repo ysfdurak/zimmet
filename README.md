@@ -17,9 +17,10 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 - **Dolap sayımı (0.2.0):** Amir yerinde olanı işaretler; kimsede görünmeyip yerinde olmayan "aranacak", birinde görünüp dolapta duran "iade alınmamış" çıkar. Kayıp işaretli ekipman da listededir; dolapta bulunursa amire düşer.
 - **Kayıp şüphesi:** İade edilmeden 12 saat geçen vardiyalık zimmet. Amir "bulundu, iade al" (durumunu söyleyerek) ya da "kayıp" der; kayıp, iade sayılmaz.
 - **Periyodik kontrol:** Uygunsuz çıkan ekipmanı yalnız yeni bir uygun kontrol açar, onarım notu yetmez. Geçerli olan en yeni tarihli kontroldür; eski bir kâğıdı sonradan girmek onu ezmez.
-- **Vardiya ekranı:** Sahada ne var, önceki vardiyadan ne kaldı, kim neden alamadı, ne kullanım dışı, kimin belgesi doluyor, hangi kontrol geçti.
+- **Vardiya ekranı:** Sahada ne var, önceki vardiyadan ne kaldı, kim neden alamadı, ne kullanım dışı, kimin belgesi doluyor, hangi kontrol geçti, kimin PIN'i kilitli (amir açar).
+- **Adına iade izli (0.5.0):** Amir başkası adına hasarlı/eksik iade alırken ya da kayıp kararı verirken not ve fotoğraf zorunlu; kişi kendi ekranında "Senin adına alınan iadeler"i görür.
 - **Hasar sicili ve ekipman geçmişi:** Son 60 günde hangi ekipman kaç teslimde kaç kez hasarlı döndü; her ekipmanın hareketleri ve olayları.
-- **Kalıcı zimmet:** Tablet gibi kişiye verilen cihazlar yazdırılabilir tutanakla.
+- **Kalıcı zimmet:** Tablet gibi kişiye verilen cihazlar yazdırılabilir tutanakla. Amir listeyi salt okunur görür.
 - **QR etiketleri:** Her ekipman için yazdırılabilir etiket; okutunca o ekipmanın sayfası açılır.
 - **Pano:** Türe göre kullanım oranı, kapılara göre engeller, haftalık eğilim.
 - **MCP:** Claude vardiya durumunu, envanteri, hasar sicilini ve belgeleri okuyabilir; "Volkan FL-03'ü alabilir mi?" sorusunu kapılara bakarak yanıtlar (salt okuma).

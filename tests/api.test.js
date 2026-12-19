@@ -95,7 +95,7 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.ok(v.engeller.some((g) => g.ekipman === 'FL-02' && g.kapi === 4));
   const ts03 = v.acik.find((z) => z.ekipman === 'TS-03');
   assert.equal((await s.istek(`/api/zimmet/${ts03.id}/kayip`, { govde: { karar: 'kayip', not: '' } })).durum, 400, 'kayıp için not şart');
-  assert.equal((await s.istek(`/api/zimmet/${ts03.id}/kayip`, { govde: { karar: 'kayip', not: 'Rampa ve dolaplar arandı.' } })).veri.durum, 'kayip');
+  assert.equal((await s.istek(`/api/zimmet/${ts03.id}/kayip`, { govde: { karar: 'kayip', not: 'Rampa ve dolaplar arandı.', fotolar: ['bos-dolap'] } })).veri.durum, 'kayip');
   assert.equal((await s.istek('/api/ekipman/TS-03')).veri.durum, 'kayip');
   assert.equal((await s.istek('/api/ekipman/FL-02/durum', { govde: { durum: 'uygun', not: 'kısa' } })).durum, 400);
   assert.equal((await s.istek('/api/ekipman/FL-02/durum', { govde: { durum: 'uygun', not: 'Lastik değişti, denendi.' } })).veri.durum, 'uygun');
@@ -344,8 +344,10 @@ test('sağlık denetimi: sürüm ve çalışma süresi (izleme aracı için)', a
 });
 
 /** Web kancası alıcısı: imzayı doğrular, olayları toplar (kurumun sistemi yerine). */
-test('kurum: tek IP (NAT, ortak kiosk) — doğru PIN sınırsız, yanlış PIN IP başına 30', async (t) => {
-  const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK });
+test('kurum: tek IP (NAT, ortak kiosk) — doğru PIN sınırsız, yanlış PIN IP başına 300 (karar 19 Aralık 2026)', async (t) => {
+  // Kioskun dakikalık işlem sınırı (120) ayrı bir sınırdır: saat her 100 istekte bir dakika ilerletilir.
+  let an = Date.parse('2026-12-18T10:00:00+03:00');
+  const s = await sunucu({ DEMO_MODE: 'false', KIOSK_KODU: KIOSK }, () => an);
   t.after(s.kapat);
   const db = s.app.kurumStore;
   const pin = s.app.parolaOzeti('482913');
@@ -355,8 +357,11 @@ test('kurum: tek IP (NAT, ortak kiosk) — doğru PIN sınırsız, yanlış PIN 
     const r = await s.istek('/api/benim', { govde: { k: KIOSK, sicil: String(30000 + i), pin: '482913' } });
     assert.equal(r.durum, 200, `${i + 1}. kişi`);
   }
-  // Kaba kuvvet: farklı sicillere yanlış PIN (sicil kilidini aşmak için) → 30 yanlıştan sonra IP kapanır.
-  for (let i = 0; i < 30; i++) assert.equal((await s.istek('/api/benim', { govde: { k: KIOSK, sicil: String(30000 + i), pin: '000000' } })).durum, 401);
+  // Kaba kuvvet: farklı sicillere yanlış PIN (sicil kilidini aşmak için, her sicile 5) → 300 yanlıştan sonra IP kapanır.
+  for (let i = 0; i < 300; i++) {
+    if (i % 100 === 0) an += 61_000;   // 15 dakikalık pencerede kalır (toplam ~4 dk)
+    assert.equal((await s.istek('/api/benim', { govde: { k: KIOSK, sicil: String(30000 + (i % 60)), pin: '000000' } })).durum, 401, `${i + 1}. yanlış`);
+  }
   assert.equal((await s.istek('/api/benim', { govde: { k: KIOSK, sicil: '30059', pin: '000000' } })).durum, 429);
 });
 
@@ -393,7 +398,7 @@ test('web kancası: ekipman kullanım dışına düşünce imzalı olay gider (k
   // Kayıp şüphesinden "bulundu" ile hasarlı alınan ekipman da aynı olayı gönderir (N1)
   await s.istek('/api/rol', { govde: { rol: 'amir' } });
   const ts03 = (await s.istek('/api/ekipman/TS-03')).veri.kimde.zimmet;
-  assert.equal((await s.istek(`/api/zimmet/${ts03}/kayip`, { govde: { karar: 'bulundu', durum: 'hasarli', not: 'Anteni kırık bulundu' } })).veri.kullanimDisi, true);
+  assert.equal((await s.istek(`/api/zimmet/${ts03}/kayip`, { govde: { karar: 'bulundu', durum: 'hasarli', not: 'Anteni kırık bulundu', fotolar: ['anten-kirik'] } })).veri.kullanimDisi, true);
   const olaylar = await alici.bekle(3);
   assert.deepEqual(olaylar.map((o) => [o.tur, o.veri.ekipman, o.veri.neden]), [['ekipman_kullanim_disi', 'FL-02', 'kontrol_listesi'], ['ekipman_kullanim_disi', 'FL-03', 'hasarli'], ['ekipman_kullanim_disi', 'TS-03', 'hasarli']]);
   assert.ok(olaylar.every((o) => o.imzaDogru && o.proje === 'zimmet'));

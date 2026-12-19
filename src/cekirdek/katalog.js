@@ -139,6 +139,8 @@ export const SAHNELER = [
   { kod: 'catal-catlak', ad: __n('Çatalda çatlak'), turler: ['forklift', 'reach', 'transpalet'] },
   { kod: 'kemer-yipranmis', ad: __n('Yıpranmış kemer kayışı'), turler: ['kemer'] },
   { kod: 'saglam', ad: __n('Sağlam ekipman') },
+  // Kayıp kararının kanıtı (19 Aralık 2026): arandığı yer. Hasar seçicisinde görünmez (turler boş).
+  { kod: 'bos-dolap', ad: __n('Boş dolap gözü (arandı, yok)'), turler: [] },
 ];
 
 export const turBul = (kod) => TURLER.find((t) => t.kod === kod);

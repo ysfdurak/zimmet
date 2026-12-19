@@ -98,7 +98,7 @@ if (dilDugmesi) {
 const ROL_ANASAYFA = { calisan: '#/kiosk', amir: '#/vardiya', yonetici: '#/pano' };
 const MENU = {
   calisan: [['#/kiosk', __('Ekipman al / iade et')], ['#/benim', __('Üzerimdekiler')]],
-  amir: [['#/vardiya', __('Vardiya')], ['#/kiosk', __('Kiosk')], ['#/envanter', __('Envanter')], ['#/hasar', __('Hasar sicili')], ['#/belgeler', __('Belgeler')]],
+  amir: [['#/vardiya', __('Vardiya')], ['#/kiosk', __('Kiosk')], ['#/envanter', __('Envanter')], ['#/hasar', __('Hasar sicili')], ['#/belgeler', __('Belgeler')], ['#/kalici', __('Kalıcı zimmet')]],
   yonetici: [['#/pano', __('Pano')], ['#/vardiya', __('Vardiya')], ['#/envanter', __('Envanter')], ['#/belgeler', __('Belgeler')], ['#/kalici', __('Kalıcı zimmet')], ['#/denetim', __('Denetim')]],
 };
 
@@ -198,13 +198,13 @@ function fotoSira(fotolar) {
  * Fotoğraf seçici. Demoda hazır sahne görselleri (gerçek fotoğraf yüklenmez); kurumda kameradan ya da dosyadan.
  * Döner: { dugum, al: async () => [kimlik/sahne kodu] }
  */
-function fotoSecici({ etiket = __('Fotoğraf (isteğe bağlı)'), enCok = 3, tur = null } = {}) {
+function fotoSecici({ etiket = __('Fotoğraf (isteğe bağlı)'), enCok = 3, tur = null, sahne = null } = {}) {
   if (D.demo) {
     const secili = new Set();
     const izgara = el('div', { class: 'sahne-sec', role: 'group', 'aria-label': etiket });
     // Seçici yalnız hasarlı ya da eksik iadede açılır: "Sağlam ekipman" görseli (köşesinde yeşil onay işareti) seçili gibi
     // görünüp hasar kaydına çelişkili fotoğraf olarak girebiliyordu (ön test 18 Aralık 2026).
-    for (const s of D.katalog.sahneler.filter((x) => x.kod !== 'saglam' && (!tur || !x.turler || x.turler.includes(tur)))) {
+    for (const s of D.katalog.sahneler.filter((x) => (sahne ? x.kod === sahne : x.kod !== 'saglam' && (!tur || !x.turler || x.turler.includes(tur))))) {
       const b = el('button', { type: 'button', 'aria-pressed': 'false', onclick: () => {
         if (secili.has(s.kod)) secili.delete(s.kod); else if (secili.size < enCok) secili.add(s.kod);
         b.setAttribute('aria-pressed', String(secili.has(s.kod)));
@@ -212,7 +212,7 @@ function fotoSecici({ etiket = __('Fotoğraf (isteğe bağlı)'), enCok = 3, tur
       izgara.append(b);
     }
     return {
-      dugum: el('div', {}, el('label', {}, etiket), el('p', { class: 'ipucu' }, __('Demoda gerçek fotoğraf yüklenmez. Hasara en yakın görseli seç.')), izgara),
+      dugum: el('div', {}, el('label', {}, etiket), el('p', { class: 'ipucu' }, sahne ? __('Demoda gerçek fotoğraf yüklenmez. Görseli seç.') : __('Demoda gerçek fotoğraf yüklenmez. Hasara en yakın görseli seç.')), izgara),
       al: async () => [...secili],
     };
   }
@@ -475,7 +475,10 @@ function iadeFormu(main, e, kim, adina, bulundu) {
   const hata = hataKutusu();
   const not = el('textarea', { maxlength: 400, placeholder: __('Ne oldu? Örnek: Ekran köşesinden çatlak, dokunmatik çalışıyor.') });
   const notKutu = el('div', { class: 'gizli' }, el('label', {}, __('Hasarı ya da eksik parçayı kısaca yaz'), not));
-  const foto = fotoSecici({ etiket: __('Fotoğraf (önerilir)'), tur: e.tur });
+  // Başkası adına hasarlı/eksik iadede fotoğraf zorunlu (karar 19 Aralık 2026); sunucu da reddeder.
+  const sahibiDegil = yetkili && !!e.kimde.kisi && e.kimde.kisi !== benimKod();
+  const adinaIade = adina || sahibiDegil || bulundu;
+  const foto = fotoSecici({ etiket: adinaIade ? __('Fotoğraf (zorunlu: kişi kendi adına yazılan hasarı görecek)') : __('Fotoğraf (önerilir)'), tur: e.tur });
   const fotoKutu = el('div', { class: 'gizli' }, foto.dugum);
   const cipler = el('div', { class: 'cipler', role: 'group', 'aria-label': __('İade durumu') }, Object.entries(D.katalog.iadeDurumlari).map(([k, a]) => el('button', {
     type: 'button', class: 'cip', 'aria-pressed': String(k === s.durum), 'data-k': k, onclick: (ev) => {
@@ -486,12 +489,12 @@ function iadeFormu(main, e, kim, adina, bulundu) {
   }, a)));
   const uyari = el('p', { class: 'oneri gizli' }, __('Hasarlı ya da eksik iade ekipmanı kullanım dışına alır; amir onarımdan sonra geri açar. Dürüst söylemek seni suçlamaz: sicil ekipmana yazılır.'));
   const dugme = el('button', { class: 'dugme', type: 'submit' }, __('{0} iade et', [e.kod]));
-  const sahibiDegil = yetkili && !!e.kimde.kisi && e.kimde.kisi !== benimKod();
   // Çalışana: başkasının üzerindekini iade edemez; sunucu da sicile bakıp reddeder.
   const baskasinda = el('p', { class: 'oneri' }, __('İadeyi ekipmanı alan kişi kendisi yapar. O yoksa amir, Vardiya ekranından onun adına iade alır.'));
   main.append(el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => {
     if (!s.durum) throw new Error(__('Önce ekipmanın durumunu seç: sağlam, hasarlı ya da eksik parça.'));
     const g = { durum: s.durum, not: not.value, fotolar: s.durum === 'saglam' ? [] : await foto.al() };
+    if (adinaIade && s.durum !== 'saglam' && !g.fotolar.length) throw new Error(__('Başkası adına hasarlı ya da eksik iadede en az bir fotoğraf ekle.'));
     const r = bulundu ? await api(`zimmet/${e.kimde.zimmet}/kayip`, { karar: 'bulundu', ...g }) : await api('iade', { ...kim.kimlik(), ekipman: e.kod, ...g });
     main.replaceChildren(main.firstChild, el('section', { class: `kart buyuk-sonuc ${r.kullanimDisi ? 'kotu' : 'iyi'}`, role: 'status' }, el('span', { class: 'im', 'aria-hidden': 'true' }, r.kullanimDisi ? '!' : '✓'),
       el('h2', {}, __('{0} iade alındı · {1}', [e.kod, r.durumAd])),
@@ -520,6 +523,10 @@ SAYFALAR.benim = async (sayfa) => {
           z.kalici ? el('span', { class: 'rozet ana' }, __('Kalıcı · {0}', [z.tutanak])) : z.kayip ? el('span', { class: 'rozet kotu' }, __('Kayıp şüphesi')) : z.listeBekliyor ? el('span', { class: 'rozet uyari' }, __('Vardiya başı kontrol bekliyor')) : null,
           z.kalici ? null : el('a', { class: 'dugme kucuk sag', href: `#/e/${z.ekipman}${kq()}` }, z.listeBekliyor ? __('Kontrolü yap') : __('İade et'))),
         el('div', { class: 'soluk kucuk' }, __('{0}\'den beri ({1})', [tarihSaat(z.alis), sure(Date.now() - z.alis)]))))) : el('p', { class: 'bos' }, __('Üzerinde ekipman yok.'))),
+      b.adinaKapanan?.length ? bolum(__('Senin adına alınan iadeler'), __('Son 30 gün. Katılmıyorsan amirinle ya da depo yöneticisiyle konuş.'),
+        el('ul', { class: 'liste' }, b.adinaKapanan.map((z) => el('li', { class: 'adina-kapanan' }, el('div', { class: 'satir-bas' }, el('b', {}, z.ekipman), el('span', { class: 'rozet kotu' }, z.durumAd), el('span', { class: 'soluk kucuk sag' }, tarihSaat(z.tarih))),
+          el('div', {}, z.durum === 'kayip' ? __('Senin adına kayıp olarak kapatıldı ({0}).', [z.kim]) : z.durum === 'eksik' ? __('Senin adına eksik parçalı iade alındı ({0}).', [z.kim]) : __('Senin adına hasarlı iade alındı ({0}).', [z.kim]), ' ', el('span', { class: 'soluk kucuk' }, __('{0} fotoğraf', [z.foto]))),
+          z.not ? el('div', { class: 'kucuk', translate: 'no' }, z.not) : null)))) : null,
       bolum(__('Belgelerin'), __('Belgesi dolan kişiye o ekipman verilmez. Bitişe 30 gün kala sarı görünür.'),
         el('table', {}, el('tbody', {}, b.belgeler.map((x) => el('tr', { class: 'belge-satir' }, el('td', {}, x.ad),
           el('td', {}, belgeRozet(x), x.bitis ? el('span', { class: 'bitis soluk kucuk' }, tarih(x.bitis)) : null)))))),
@@ -555,6 +562,7 @@ SAYFALAR.vardiya = async (main) => {
     o.engel ? __('son 24 saatte {0} teslim engellendi', [o.engel]) : null,
     o.kullanimDisi ? __('{0} ekipman kullanım dışı', [o.kullanimDisi]) : null,
     o.kayipEkipman ? __('{0} ekipman kayıp', [o.kayipEkipman]) : null,
+    o.pinKilit ? __('{0} kişinin PIN\'i kilitli', [o.pinKilit]) : null,
   ].filter(Boolean);
   main.append(sayfaBasi(__('Vardiya {0} · {1}–{2}', [v.vardiya.no, saat(v.vardiya.bas), saat(v.vardiya.bit)]), __('Şu an sahada ne var, ne eksik, kim neden alamadı.'), el('a', { class: 'dugme ikincil', href: '#/sayim' }, __('Dolap sayımı')), el('a', { class: 'dugme ikincil', href: '#/kiosk' }, __('Kiosku aç'))),
     el('p', { class: 'ozet-cumle' }, cumle.length ? `${cumle.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) : __('Her şey yerinde: kayıp şüphesi, engel ya da kullanım dışı ekipman yok.')),
@@ -562,6 +570,15 @@ SAYFALAR.vardiya = async (main) => {
       [[__('Bu vardiyada sahada'), o.bu, ''], [__('Önceki vardiyadan kalan'), o.onceki, o.onceki ? 'uyari' : ''], [__('Kayıp şüphesi'), o.kayip, o.kayip ? 'kotu' : ''], [__('Engel (24 saat)'), o.engel, o.engel ? 'uyari' : ''], [__('Kullanım dışı'), o.kullanimDisi, o.kullanimDisi ? 'kotu' : ''], [__('Kayıp'), o.kayipEkipman, o.kayipEkipman ? 'kotu' : '']]
         .map(([a, n, s]) => el('div', { class: `sayi ${s}` }, el('b', {}, n), el('span', {}, a)))));
 
+  if (v.pinKilitleri?.length) {
+    main.append(bolum(__('PIN kilidi'), __('Çok sayıda yanlış PIN girilen sicil {0} dakika kilitlenir. Kişiyle konuşup kimliğini doğruladıysan kilidi aç; açılış denetime yazılır.', [D.katalog.ayarlar.pinKilitDk ?? 15]), kapsamNotu(v.kapsam),
+      el('ul', { class: 'liste' }, v.pinKilitleri.map((k) => {
+        const hata = hataKutusu();
+        const ac = el('button', { class: 'dugme kucuk sag', type: 'button' }, __('Kilidi aç'));
+        ac.addEventListener('click', () => islem(ac, hata, async () => { await api(`pin-kilidi/${encodeURIComponent(k.kisi)}/ac`, {}); toast(__('{0}: PIN kilidi açıldı.', [k.ad])); yonlendir(); }));
+        return el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, k.ad), el('span', { class: 'rozet kotu' }, __('PIN kilidi')), el('span', { class: 'soluk kucuk' }, __('{0} dk kaldı', [k.kalanDk])), ac), hata);
+      }))));
+  }
   const kayip = v.acik.filter((z) => z.grup === 'kayip');
   if (kayip.length) {
     main.append(bolum(__('Kayıp şüphesi'), __('İade edilmeden {0} saat geçti. Sahada ara; bulunursa iade al, bulunamazsa kayıp olarak işaretle (ekipman listeden düşer).', [D.katalog.ayarlar.kayipSaat]),
@@ -591,11 +608,14 @@ function kayipSatiri(z) {
   const not = el('input', { type: 'text', maxlength: 300, placeholder: __('Ör. Rampa arandı, amire söylendi.') });
   const bul = el('a', { class: 'dugme kucuk', href: `#/e/${z.ekipman}?adina=1&bulundu=1` }, __('Bulundu, iade al'));
   const kayb = el('button', { class: 'dugme kucuk tehlike', type: 'button' }, __('Kayıp olarak işaretle'));
+  const foto = fotoSecici({ etiket: __('Arandığı yerin fotoğrafı (zorunlu)'), enCok: 2, sahne: 'bos-dolap' });
   const li = el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, z.ekipman), el('span', {}, z.turAd), el('span', {}, z.ad), el('span', { class: 'rozet kotu' }, sure(Date.now() - z.alis)), el('span', { class: 'soluk kucuk' }, __('alış {0}', [tarihSaat(z.alis)]))),
     el('div', { class: 'dugmeler' }, bul),
-    el('label', {}, __('Bulunamadıysa: nerede arandı, kime haber verildi?'), not), el('div', { class: 'dugmeler' }, kayb), hata);
+    el('label', {}, __('Bulunamadıysa: nerede arandı, kime haber verildi?'), not), foto.dugum, el('div', { class: 'dugmeler' }, kayb), hata);
   kayb.addEventListener('click', () => islem(kayb, hata, async () => {
-    await api(`zimmet/${z.id}/kayip`, { karar: 'kayip', not: not.value });
+    const fotolar = await foto.al();
+    if (!fotolar.length) throw new Error(__('Arandığı yerin fotoğrafı zorunlu: kayıp, kişinin adına kapanır.'));
+    await api(`zimmet/${z.id}/kayip`, { karar: 'kayip', not: not.value, fotolar });
     toast(__('{0} kayıp olarak işaretlendi.', [z.ekipman]));
     yonlendir();
   }));
@@ -830,6 +850,7 @@ SAYFALAR.kalici = async (main) => {
   const k = await api('kalici');
   const yonetici = D.oturum.rol === 'yonetici';
   main.append(sayfaBasi(__('Kalıcı zimmet'), __('Tablet gibi kişiye uzun süreli verilen cihazlar. Teslim ve iade tutanakla yapılır.')),
+    ...(k.saltOkunur ? [el('p', { class: 'soluk kucuk' }, __('Salt okunur: kalıcı zimmeti depo yöneticisi verir ve iadesini alır.'))] : []),
     bolum(__('Zimmetli'), null, k.acik.length ? el('ul', { class: 'liste' }, k.acik.map((z) => el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, z.ekipman), el('span', {}, z.ad), el('span', { class: 'rozet ana' }, z.tutanak), el('span', { class: 'soluk kucuk' }, tarih(z.alis)),
       el('span', { class: 'sag dugmeler' }, el('a', { class: 'dugme kucuk ikincil', href: `#/tutanak/${z.id}` }, __('Tutanak')), yonetici ? el('a', { class: 'dugme kucuk ikincil', href: `#/e/${z.ekipman}?adina=1` }, __('İade al')) : null))))) : el('p', { class: 'bos' }, __('Kalıcı zimmet yok.'))));
   if (yonetici) {
@@ -907,7 +928,7 @@ function haftaGrafik(hafta) {
 SAYFALAR.denetim = async (main) => {
   const { kayitlar } = await api('denetim?limit=150');
   const EYLEM = { teslim: __('Teslim'), iade: __('İade'), adina_iade: __('Adına iade'), kullanim_disi: __('Kullanım dışı (kontrol listesi)'), durum_degisti: __('Durum değişti'), kontrol_girildi: __('Periyodik kontrol'), kayip: __('Kayıp'), sayim: __('Dolap sayımı'),
-    egitim_sarti: __('Eğitim şartı kondu'), egitim_verildi: __('Eğitim verildi'), belge_eklendi: __('Belge girildi'), kalici_zimmet: __('Kalıcı zimmet'), sentetik_veri: __('Sentetik veri üretildi'), giris: __('Giriş'), pin_kilit: __('PIN kilidi'), kisi_eklendi: __('Kişi eklendi'), kisi_pasif: __('Kişi pasif'), pin_degisti: __('PIN değişti') };
+    egitim_sarti: __('Eğitim şartı kondu'), egitim_verildi: __('Eğitim verildi'), belge_eklendi: __('Belge girildi'), kalici_zimmet: __('Kalıcı zimmet'), sentetik_veri: __('Sentetik veri üretildi'), giris: __('Giriş'), pin_kilit: __('PIN kilidi'), pin_kilit_acildi: __('PIN kilidi açıldı'), kisi_eklendi: __('Kişi eklendi'), kisi_pasif: __('Kişi pasif'), pin_degisti: __('PIN değişti') };
   main.append(sayfaBasi(__('Denetim kaydı'), __('Kim, ne zaman, ne yaptı. Yalnız eklenir; düzenlenemez, silinemez. Son 150 kayıt.')),
     el('div', { class: 'kart tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, [__('Zaman'), __('Kim'), __('Eylem'), __('Kayıt'), __('Ayrıntı')].map((b) => el('th', {}, b)))),
       el('tbody', {}, kayitlar.map((k) => el('tr', {}, el('td', {}, tarihSaat(k.tarih)), el('td', {}, k.kimAd), el('td', {}, EYLEM[k.eylem] || k.eylem),

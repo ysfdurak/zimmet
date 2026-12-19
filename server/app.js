@@ -94,6 +94,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
    * tek IP'den gelen 1000 sanal kullanıcı tam olarak NAT arkasındaki bir şirketi taklit eder (4 Aralık 2026).
    */
   const hatalar = new Map();
+  const PIN_AG_SINIRI = 300;
   const hataDolu = (anahtar, sinir, pencere) => {
     const k = hatalar.get(anahtar);
     return !!k && simdi() - k.bas <= pencere && k.n >= sinir;
@@ -228,8 +229,10 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   async function kioskKisi(store, oturum, g, kim, req) {
     if (!g.sicil && oturum && oturum.rol !== 'calisan') return oturum.kisi;
     if (!oturum && String(g.k || '') !== config.kioskKodu) throw new KuralHatasi(__('Kiosk bağlantısı geçersiz. Ekipmandaki QR kodu okutun.'), { durum: 403, kod: 'kiosk_kodu' });
-    // IP başına yanlış PIN sınırı (doğru PIN sayılmaz) + sicil başına kilit; ikisi de yük testinde geçerli.
-    if (hataDolu(`pin:${kim}`, 30, 15 * 60_000)) throw new KuralHatasi(__('Bu cihazdan çok fazla yanlış PIN girildi. 15 dakika sonra tekrar deneyin.'), { durum: 429 });
+    // IP başına yanlış PIN sınırı (doğru PIN sayılmaz) + sicil başına kilit; ikisi de yük testinde geçerli. IP sınırı 300
+    // (karar 19 Aralık 2026, B): 30 iken bir kişi 30 yanlış PIN'le bütün kioskları (tek dış IP) 15 dakika durduruyordu; 6 haneli
+    // PIN'i sicil başına 5 denemeyle bulmak pratikte imkânsız, IP sınırı yalnız toplu taramaya karşı.
+    if (hataDolu(`pin:${kim}`, PIN_AG_SINIRI, 15 * 60_000)) throw new KuralHatasi(__('Bu cihazdan çok fazla yanlış PIN girildi. 15 dakika sonra tekrar deneyin.'), { durum: 429 });
     const sicil = String(g.sicil || '').trim(), pin = String(g.pin || '');
     if (!/^\d{3,10}$/.test(sicil) || !/^\d{6}$/.test(pin)) throw new KuralHatasi(__('Sicil numarası ve 6 haneli PIN gerekli.'), { durum: 400, kod: 'pin' });
     const an = simdi();
@@ -466,6 +469,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if ((m = /^\/api\/egitim-sarti\/(\d{1,9})\/verildi$/.exec(path))) return json(res, 200, servis.egitimVerildi(oturum, m[1], g));
     if (path === '/api/kalici') return json(res, 201, servis.kaliciVer(oturum, g));
     if (path === '/api/sayim') return json(res, 201, servis.sayimKaydet(oturum, g));
+    if ((m = /^\/api\/pin-kilidi\/([A-Za-z0-9@._+-]{1,254})\/ac$/.exec(path))) return json(res, 200, servis.pinKilidiAc(oturum, decodeURIComponent(m[1])));
     return json(res, 404, { hata: __('Bulunamadı.') });
   }
 
