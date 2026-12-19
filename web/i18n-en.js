@@ -167,6 +167,7 @@ window.I18N_EN = {
  "Gerçekte ekipmanın üstündeki QR okutulur. Demoda buradan seç.": "In real use you scan the QR on the equipment. In the demo, pick here.",
  "Geçerli": "Valid",
  "Geçerli bir MCP erişim anahtarı gerekli.": "A valid MCP access key is required.",
+ "Bu MCP anahtarının bağlı olduğu kişi yok, pasif ya da çalışan rolünde.": "The person this MCP key is bound to does not exist, is inactive or has the employee role.",
  "Geçersiz adres.": "Invalid address.",
  "Geçiş süresi bitince teslim durur.": "When the transition period ends, handover stops.",
  "Geçmişe yazıldı. Daha yeni tarihli kontrol geçerli kaldı.": "Added to the history. The inspection with the newer date still applies.",

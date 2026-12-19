@@ -33,7 +33,17 @@ export function loadConfig(env = process.env) {
   const yukTestiAnahtari = String(env.YUK_TESTI_ANAHTARI || '').trim() || null;
   if (yukTestiAnahtari && !/^[A-Za-z0-9_-]{32,128}$/.test(yukTestiAnahtari)) errors.push('YUK_TESTI_ANAHTARI: en az 32 harf/rakam/tire olmalı (üretmek için: openssl rand -hex 32).');
   const mcpEnabled = env.MCP_ENABLED === 'true';
-  const mcpAnahtarlari = anahtarlar(env.MCP_ANAHTARLARI, 'MCP_ANAHTARLARI', errors);
+  // MCP anahtarı bir kişiye bağlanır: "K-AKOC=<anahtar>". Araçlar o kişinin rolü ve kapsamıyla okur (amir kendi
+  // vardiyasını, yönetici hepsini). 19 Aralık 2026 MCP turu: bağsız anahtar her zaman yönetici kapsamında okuyordu.
+  // Bağsız anahtar yalnız demoda kabul edilir (vitrin verisi, yönetici gözü).
+  const mcpAnahtarlari = String(env.MCP_ANAHTARLARI || '').split(',').map((x) => x.trim()).filter(Boolean).map((g) => {
+    const i = g.indexOf('=');
+    return i < 0 ? { kisi: null, anahtar: g } : { kisi: g.slice(0, i).trim(), anahtar: g.slice(i + 1).trim() };
+  });
+  anahtarlar(mcpAnahtarlari.map((a) => a.anahtar).join(','), 'MCP_ANAHTARLARI', errors);
+  if (!demo && mcpAnahtarlari.some((a) => !a.kisi)) {
+    errors.push('MCP_ANAHTARLARI: kurum kurulumunda her anahtar bir kişiye bağlı olmalı, ör. MCP_ANAHTARLARI=K-AKOC=<anahtar>. Araçlar o kişinin rolüyle okur (amir kendi vardiyasını görür).');
+  }
   if (mcpEnabled && !mcpAnahtarlari.length) errors.push('MCP_ENABLED=true için MCP_ANAHTARLARI gerekli (anahtarsız MCP kapısı açılmaz).');
 
   // Kurum girişi (OpenID Connect). Boşsa yalnız e-posta + parola. Zimmet'te kişi kaydı sicil ister: OIDC yalnız kimliği
