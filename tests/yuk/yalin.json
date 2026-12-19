@@ -3,7 +3,7 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 1,
-  "sure_ms": 38,
+  "sure_ms": 32,
   "olculemedi": false,
   "adres_kisayolu": true
  },
@@ -11,15 +11,15 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 1,
-  "sure_ms": 24,
+  "sure_ms": 27,
   "olculemedi": false,
   "adres_kisayolu": true
  },
  "amir/sayim": {
   "dokunus": 14,
-  "alan": 13,
+  "alan": 1,
   "ekran": 1,
-  "sure_ms": 748,
+  "sure_ms": 406,
   "olculemedi": false,
   "adres_kisayolu": false
  },
@@ -27,7 +27,7 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 0,
-  "sure_ms": 130,
+  "sure_ms": 114,
   "olculemedi": true,
   "adres_kisayolu": false
  },
@@ -35,7 +35,7 @@
   "dokunus": 13,
   "alan": 0,
   "ekran": 1,
-  "sure_ms": 892,
+  "sure_ms": 884,
   "olculemedi": false,
   "adres_kisayolu": false
  },
@@ -43,7 +43,7 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 1,
-  "sure_ms": 17,
+  "sure_ms": 18,
   "olculemedi": false,
   "adres_kisayolu": true
  },
@@ -51,7 +51,7 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 1,
-  "sure_ms": 58,
+  "sure_ms": 50,
   "olculemedi": false,
   "adres_kisayolu": true
  },
@@ -59,7 +59,7 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 1,
-  "sure_ms": 32,
+  "sure_ms": 40,
   "olculemedi": false,
   "adres_kisayolu": true
  },
@@ -67,7 +67,7 @@
   "dokunus": 0,
   "alan": 0,
   "ekran": 0,
-  "sure_ms": 126,
+  "sure_ms": 142,
   "olculemedi": true,
   "adres_kisayolu": false
  }

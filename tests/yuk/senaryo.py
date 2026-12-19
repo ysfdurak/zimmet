@@ -113,9 +113,14 @@ def hasar(sayfa):
 
 
 def sayim(sayfa):
-    git(sayfa, "#/sayim", ".liste.sayim input[type=checkbox]")
-    for k in sayfa.query_selector_all(".liste.sayim li:not(:has(.rozet)) input[type=checkbox]"):
-        k.check()
+    """Kör sayım (20 Aralık 2026): liste gösterilmez; amir dolaptaki her ekipmanı okutur (okuyucu kodu yazıp Enter'a basar).
+    Hangi kodların dolapta olduğunu senaryo sunucudan alır (sahada amir dolaba bakar)."""
+    git(sayfa, "#/sayim", "input.okut")
+    kodlar = sayfa.evaluate("async () => (await (await fetch('api/sayim')).json()).bolgeler[0].ekipmanlar"
+                            ".filter(e => !e.kimde && ['uygun'].includes(e.durum)).map(e => e.kod)")
+    for kod in kodlar:
+        sayfa.fill("input.okut", kod)
+        sayfa.press("input.okut", "Enter")
     sayfa.click("button:has-text('Sayımı kaydet')")
     sayfa.wait_for_selector("text=Sayım kaydedildi")
 

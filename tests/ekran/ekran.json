@@ -234,7 +234,7 @@
    ]
   },
   {
-   "ad": "Sayımda bölge değişince işaret durur; sayılmayan işaretlenemez; kayıp listede (P13, P15, P16)",
+   "ad": "Kör sayımda bölge değişince okutulan durur; sayılmayan okutulamaz; kayıp okutulunca not düşer (P13, P15, P16; 20 Aralık 2026)",
    "kaynaklar": [
     {
      "ad": "ekran",
@@ -246,16 +246,19 @@
        "bekle": 1200
       },
       {
-       "isaretle": ".liste.sayim input[value=T-01]"
+       "js": "async () => { const okut = k => { const i = document.querySelector('input.okut'); i.value = k; i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); }; okut('T-01'); }"
       },
       {
        "tikla": "button[data-b='Şarj alanı']"
       },
       {
        "tikla": "button[data-b='Ekipman dolabı']"
+      },
+      {
+       "js": "async () => { const okut = k => { const i = document.querySelector('input.okut'); i.value = k; i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); }; okut('T-07'); okut('TS-03'); okut('t-01'); }"
       }
      ],
-     "js": "() => { const k = v => document.querySelector(`.liste.sayim input[value=${v}]`); return k('T-01').checked && k('T-07').disabled && k('TS-03') ? 1 : 0; }"
+     "js": "() => { const l = k => document.querySelector(`.liste.sayim li[data-kod='${k}']`); return l('T-01') && !l('T-07') && l('TS-03')?.querySelector('.rozet.kotu') && document.querySelectorAll('.liste.sayim li').length === 2 && /zaten okutuldu/.test(document.querySelector('.okut-mesaj').innerText) && !document.querySelector('.liste.sayim input[type=checkbox]') ? 1 : 0; }"
     },
     {
      "ad": "beklenen",
@@ -264,7 +267,7 @@
    ]
   },
   {
-   "ad": "Sayım işareti: arada birine teslim edilen ekipmanda düşer, ötekinde durur, kullanıcı değişince boşalır (N4)",
+   "ad": "Kör sayımda okutma: arada birine teslim edilen ekipmanda düşer, ötekinde durur, kullanıcı değişince boşalır (N4)",
    "kaynaklar": [
     {
      "ad": "ekran",
@@ -276,7 +279,7 @@
        "bekle": 1200
       },
       {
-       "js": "async () => { const k = [...document.querySelectorAll('.liste.sayim li')].filter(x => !x.querySelector('.rozet') && /^T-/.test(x.querySelector('b').innerText)).slice(0, 2).map(x => x.querySelector('input')); k.forEach(x => x.click()); window.__k = k.map(x => x.value); }"
+       "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const okut = k => { const i = document.querySelector('input.okut'); i.value = k; i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); }; const b = (await g('sayim')).bolgeler[0]; window.__k = b.ekipmanlar.filter(e => !e.kimde && e.durum === 'uygun' && /^T-/.test(e.kod)).slice(0, 2).map(e => e.kod); window.__k.forEach(okut); }"
       },
       {
        "git": "#/vardiya"
@@ -294,7 +297,7 @@
        "bekle": 700
       }
      ],
-     "js": "async () => { const k = v => document.querySelector(`.liste.sayim input[value=${v}]`); if (k(window.__k[0]).checked || !k(window.__k[1]).checked || !document.querySelector('.sayim-taslak')) return 0; const s = document.querySelector('#rol-kutu select'); s.value = 'yonetici'; s.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 900)); location.hash = '#/sayim'; await new Promise(r => setTimeout(r, 900)); return document.querySelectorAll('.liste.sayim input:checked').length ? 0 : 1; }"
+     "js": "async () => { const l = k => document.querySelector(`.liste.sayim li[data-kod='${k}']`); if (l(window.__k[0]) || !l(window.__k[1]) || !document.querySelector('.sayim-taslak')) return 0; const s = document.querySelector('#rol-kutu select'); s.value = 'yonetici'; s.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 900)); location.hash = '#/sayim'; await new Promise(r => setTimeout(r, 900)); return document.querySelectorAll('.liste.sayim li').length ? 0 : 1; }"
     },
     {
      "ad": "beklenen",
