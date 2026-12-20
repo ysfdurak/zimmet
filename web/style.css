@@ -71,9 +71,9 @@ p { margin: 0 0 .7em; }
 
 /* Ana alan ekranı doldurur: veri gelince altbilgi yukarıdan aşağı kaymaz (60vh'de telefonda CLS 0,07; 20 Aralık 2026 ekran testi kayma) */
 main.sarmal { padding-top: 20px; padding-bottom: 40px; min-height: 100vh; outline: none; }
-/* Telefonda ortak geri bildirim simgesi (geri-bildirim.js, 40 px) üst çubuğa sonradan gelir: yeri baştan ayrılır, dil düğmesi
-   sola, sayfa aşağı kaymaz (CLS 0,065). Simge gelince yer tutucu kalkar. */
-@media (max-width: 899px) { .ust-ic:not(:has([data-geri-bildirim-dugme]))::after { content: ""; width: 40px; height: 40px; } }
+/* Ortak geri bildirim düğmesinin yeri (geri-bildirim.js, olcum.js): düğme beklemeden simge olarak buraya girer, çubukta kayma olmaz
+   (ysfdurak.com/sablonlar/geri-bildirim; 20 Aralık 2026'daki telefon ::after yamasının yerine) */
+[data-geri-bildirim-yer] { display: inline-flex; width: 40px; height: 40px; flex: none; }
 .sayfa-bas { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .sayfa-bas p { margin: 0; color: var(--soluk); }
 
