@@ -950,7 +950,9 @@
   "tr",
   "en"
  ],
+ "kayma": {"bekle": "#icerik .kart h1"},
  "yok": {
+  "iki_sekme": "Kayıtlar sunucuda, her kayıt tek istek; tarayıcıda yalnız dil tercihi tutulur. İki sekmenin birbirini silebileceği ilerleme ya da kayıt yok.",
   "taslak": "Formlar tek adımlık kısa notlar; yenileyince not kaybolması bilinen sınır. Sayım işaretlerinin durması 'esit' bölümünde denetleniyor."
  }
 }
