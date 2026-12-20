@@ -69,7 +69,11 @@ p { margin: 0 0 .7em; }
 .rol-kutu button { background: none; border: 1px solid rgba(255, 255, 255, .35); color: #fff; border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
 .demo-serit { margin: 0; padding: 7px 16px; text-align: center; font-size: .86rem; background: var(--uyari-acik); color: var(--uyari); border-bottom: 1px solid var(--cizgi); }
 
-main.sarmal { padding-top: 20px; padding-bottom: 40px; min-height: 60vh; outline: none; }
+/* Ana alan ekranı doldurur: veri gelince altbilgi yukarıdan aşağı kaymaz (60vh'de telefonda CLS 0,07; 20 Aralık 2026 ekran testi kayma) */
+main.sarmal { padding-top: 20px; padding-bottom: 40px; min-height: 100vh; outline: none; }
+/* Telefonda ortak geri bildirim simgesi (geri-bildirim.js, 40 px) üst çubuğa sonradan gelir: yeri baştan ayrılır, dil düğmesi
+   sola, sayfa aşağı kaymaz (CLS 0,065). Simge gelince yer tutucu kalkar. */
+@media (max-width: 899px) { .ust-ic:not(:has([data-geri-bildirim-dugme]))::after { content: ""; width: 40px; height: 40px; } }
 .sayfa-bas { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .sayfa-bas p { margin: 0; color: var(--soluk); }
 
