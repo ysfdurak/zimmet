@@ -566,7 +566,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   const kapat = () => { alanlar?.kapat(); kurumStore?.close(); };
 
   // İstek dili: arayüz İngilizcede X-Dil: en gönderir; yazma isteği Türkçe çalışır (kayıt tek dilde, ekranda __d())
-  return { handle: (req, res) => dilleCalistir(req, () => handle(req, res)), bakim, kapat, parolaOzeti, kurumStore };
+  return { handle: (req, res) => dilleCalistir(req, () => handle(req, res)), bakim, kapat, parolaOzeti, kurumStore, alanTani: () => alanlar?.tani() ?? null };
 }
 
 /** <meta name="geri-bildirim"> etiketine kurum ayarını ekler; adres yalnız [A-Za-z0-9.@_+-] (config.js süzer). */

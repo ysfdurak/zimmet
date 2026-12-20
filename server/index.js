@@ -5,6 +5,7 @@ import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { getHeapStatistics } from 'node:v8';
 import { loadConfig } from './config.js';
 import { createApp } from './app.js';
+import { ACIK_EN_COK, onbellegeSigmaz } from './alanlar.js';
 
 const log = (msg) => console.log(`${new Date().toISOString()} ${msg}`);
 const config = loadConfig();
@@ -13,6 +14,7 @@ if (config.errors.length) {
   process.exit(1);
 }
 mkdirSync(config.dataDir, { recursive: true });
+if (config.demo && onbellegeSigmaz(config.demoMax)) log(`UYARI: DEMO_MAX=${config.demoMax}, bellekte en çok ${ACIK_EN_COK} demo alanı açık tutulur. Bundan çok ziyaretçi aynı anda etkinken istekler alanı diskten yeniden açar ve yavaşlar (TANI: alan_yeniden_acilis).`);
 const app = createApp({ config, log });
 setInterval(() => app.bakim(), 3600e3).unref();
 app.bakim();
@@ -29,7 +31,8 @@ server.listen({ port: config.port, host: config.host, backlog: 2048 }, () => {
   log(`Zimmet: ${config.appUrl} (dinlenen ${config.host}:${config.port}) · mod: ${config.demo ? `demo (alan ${config.demoSaat} saat, en çok ${config.demoMax})` : 'kurum'} · MCP: ${config.mcpEnabled ? 'açık' : 'kapalı'}${config.yukTestiAnahtari ? ' · UYARI: yük testi anahtarı AÇIK (test bitince .env\'den YUK_TESTI_ANAHTARI satırını sil)' : ''}`);
 });
 
-// Yük testi tanısı (yalnız YUK_TESTI_ANAHTARI açıkken): 5 sn'de bir olay döngüsü gecikmesi, GC süresi, bellek, bağlantı.
+// Yük testi tanısı (yalnız YUK_TESTI_ANAHTARI açıkken): 5 sn'de bir olay döngüsü gecikmesi, GC süresi, bellek, bağlantı;
+// demoda açık / kullanımdaki alan ve 5 sn'de diskten yeniden açılan alan (önbellek yetmiyor mu, duraklamada boşalıyor mu).
 if (config.yukTestiAnahtari) {
   const h = monitorEventLoopDelay({ resolution: 20 }); h.enable();
   let gc = 0, gcEnUzun = 0;
@@ -37,7 +40,8 @@ if (config.yukTestiAnahtari) {
   setInterval(() => {
     const m = process.memoryUsage(), hs = getHeapStatistics();
     server.getConnections((_, baglanti) => {
-      log(`TANI dongu_max=${(h.max / 1e6).toFixed(0)}ms dongu_p99=${(h.percentile(99) / 1e6).toFixed(0)}ms gc=${gc.toFixed(0)}ms gc_en_uzun=${gcEnUzun.toFixed(0)}ms yigin=${(m.heapUsed / 1048576).toFixed(0)}/${(hs.heap_size_limit / 1048576).toFixed(0)}MB rss=${(m.rss / 1048576).toFixed(0)}MB harici=${(m.external / 1048576).toFixed(0)}MB baglanti=${baglanti}`);
+      const at = app.alanTani();
+      log(`TANI dongu_max=${(h.max / 1e6).toFixed(0)}ms dongu_p99=${(h.percentile(99) / 1e6).toFixed(0)}ms gc=${gc.toFixed(0)}ms gc_en_uzun=${gcEnUzun.toFixed(0)}ms yigin=${(m.heapUsed / 1048576).toFixed(0)}/${(hs.heap_size_limit / 1048576).toFixed(0)}MB rss=${(m.rss / 1048576).toFixed(0)}MB harici=${(m.external / 1048576).toFixed(0)}MB baglanti=${baglanti}${at ? ` alan_acik=${at.acik} alan_kullanimda=${at.kullanimda} alan_istek=${at.istek} alan_yeniden_acilis=${at.yenidenAcilis}` : ''}`);
       h.reset(); gc = 0; gcEnUzun = 0;
     });
   }, 5000).unref();

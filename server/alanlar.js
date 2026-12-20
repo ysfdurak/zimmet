@@ -21,12 +21,21 @@ export const ACIK_EN_COK = 200;
 // alan açıp birini kapattığı için bekleyen bağlantılar binlere çıktı, bellek 384 MB konteyner sınırını aştı. Doğrusu sayaç:
 // ac(id, sahip) alanı sahibin (HTTP yanıtı) 'close' olayına kadar kullanımda sayar; fazlası yalnız boştakilerden kapanır.
 // Bellekte açık alan sayısı böylece en çok ACIK_EN_COK + o an süren istek sayısıdır.
+// Önbellek DEMO_MAX'tan küçükse etkin alanlar sığmaz ve istekler alanı diskten yeniden açar (açılış, şema okuma, sorguları
+// yeniden hazırlama). Yerel ölçüm (20 Aralık 2026, 1000 alan): istek başına işlemci 0,55 → 0,90 ms. Açık alan başına bellek
+// ~0,45-0,6 MB olduğu için sınır 384 MB'ta büyütülemiyor; canlıda DEMO_MAX 200 = ACIK_EN_COK, hepsi sığar. Gece yük testi
+// DEMO_MAX=5000 ile 1000 ziyaretçiyi aynı anda açık tutuyordu (19 Aralık, komşu kipi p95 535 ms): sunucu açılışta uyarır,
+// TANI satırı istek ve yeniden açılış sayısını yazar.
+
+/** DEMO_MAX bellekte açık tutulabilen alandan büyük mü? (sunucu açılışta uyarır) */
+export const onbellegeSigmaz = (demoMax) => demoMax > ACIK_EN_COK;
 
 export function alanYoneticisi({ config, simdi = Date.now, log = () => {} }) {
   const demoDir = join(config.dataDir, 'demo');
   mkdirSync(demoDir, { recursive: true });
   const acik = new Map(); // kimlik → { store, son, kullanan }
   const ipSayac = new Map(); // ip özeti → [zamanlar]
+  let istek = 0, yenidenAcilis = 0; // alan isteyen istek ve diskten yeniden açılan alan sayısı (TANI satırı okur ve sıfırlar)
 
   const dosya = (id) => join(demoDir, `${id}.db`);
   function kapatFazla() {
@@ -56,20 +65,31 @@ export function alanYoneticisi({ config, simdi = Date.now, log = () => {} }) {
     ac(id, sahip) {
       if (typeof id !== 'string' || !KIMLIK.test(id)) return null;
       const an = simdi();
+      istek++;
       let a = acik.get(id);
       if (!a) {
         if (!existsSync(dosya(id))) return null;
         a = { store: openStore(dosya(id), { gecici: true }), son: 0, kullanan: 0 };
         acik.set(id, a);
+        yenidenAcilis++;
       }
       if (sahip) {
         a.kullanan++;
         sahip.once('close', () => { a.kullanan--; kapatFazla(); });
       }
-      kapatFazla();
       if (an - a.son > 60_000) { try { utimesSync(dosya(id), new Date(an), new Date(an)); } catch { /* dosya silinmiş olabilir */ } }
+      // Son kullanım kapatmadan önce yazılır: yeni açılan alan (son = 0) en eski sayılıp az önce açıldığı halde kapanmasın.
       a.son = an;
+      kapatFazla();
       return a.store;
+    },
+    /** TANI satırı için: açık ve kullanımdaki alan; son okumadan beri alan isteyen istek ve diskten yeniden açılan alan. */
+    tani() {
+      let kullanimda = 0;
+      for (const a of acik.values()) if (a.kullanan) kullanimda++;
+      const sonuc = { acik: acik.size, kullanimda, istek, yenidenAcilis };
+      istek = 0; yenidenAcilis = 0;
+      return sonuc;
     },
     /** Süresi dolan demo alanlarını siler. Saatlik çağrılır. */
     temizle() {
