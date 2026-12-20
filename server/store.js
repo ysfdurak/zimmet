@@ -41,6 +41,7 @@ const SEMA = `
     alis INTEGER NOT NULL, iade INTEGER, iade_durumu TEXT, iade_notu TEXT, iade_eden TEXT, kalici INTEGER NOT NULL DEFAULT 0, tutanak TEXT, veren TEXT, teslim_notu TEXT, liste_tarihi INTEGER);
   CREATE INDEX IF NOT EXISTS zimmet_acik ON zimmet (iade, ekipman);
   CREATE INDEX IF NOT EXISTS zimmet_kisi ON zimmet (kisi, alis);
+  CREATE INDEX IF NOT EXISTS zimmet_alis ON zimmet (kalici, alis);   -- pano: son 30 gün ve haftalık teslim sayımı
   CREATE TABLE IF NOT EXISTS kontrol_cevabi (zimmet TEXT NOT NULL REFERENCES zimmet(id), madde TEXT NOT NULL, cevap INTEGER NOT NULL, tarih INTEGER);
   CREATE TABLE IF NOT EXISTS engel (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, ekipman TEXT NOT NULL, kisi TEXT NOT NULL, kapi INTEGER NOT NULL, neden TEXT NOT NULL);
@@ -52,9 +53,11 @@ const SEMA = `
   CREATE TABLE IF NOT EXISTS olay (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, ekipman TEXT NOT NULL, tur TEXT NOT NULL, not_metni TEXT, kim TEXT NOT NULL, zimmet TEXT);
   CREATE INDEX IF NOT EXISTS olay_ekipman ON olay (ekipman, tarih);
+  CREATE INDEX IF NOT EXISTS olay_tur ON olay (tur, tarih);          -- pano ve envanter: hasar / eksik / kayıp sayımı
   CREATE TABLE IF NOT EXISTS fotograf (
     id TEXT PRIMARY KEY, sahip_tur TEXT NOT NULL, sahip_id TEXT NOT NULL, sahne TEXT, dosya TEXT, tarih INTEGER NOT NULL, yukleyen TEXT);
   CREATE TABLE IF NOT EXISTS oturum (ozet TEXT PRIMARY KEY, kisi TEXT NOT NULL, bitis INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS oturum_bitis ON oturum (bitis);         -- her girişte süresi geçmiş oturum silme
   CREATE TABLE IF NOT EXISTS pin_deneme (sicil TEXT PRIMARY KEY, sayi INTEGER NOT NULL, son INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS denetim (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, kim TEXT NOT NULL, eylem TEXT NOT NULL, nesne TEXT, ayrinti TEXT);
