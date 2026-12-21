@@ -164,7 +164,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   // --- Parola (kurum) ------------------------------------------------------------------
   const parolaOzeti = (parola) => {
     const tuzP = randomBytes(16);
-    return `scrypt$${tuzP.toString('base64url')}$${scryptSync(parola, tuzP, 64).toString('base64url')}`;
+    return `scrypt$${tuzP.toString('base64url')}$${scryptSync(parola, tuzP, 64).toString('base64url')}`; // olay-dongusu-izinli: yalnız parola konurken (seyrek); doğrulama await scrypt
   };
   // Doğrulama arka iş parçacığında (crypto.scrypt): yük testinde (kurum kipi, 1000 kişi, her teslim ve iadede PIN)
   // eşzamanlı scryptSync olay döngüsünü kilitleyip işlemcinin %92'sini alıyordu; p95 30 sn'ye çıktı (Aralık 2026).
