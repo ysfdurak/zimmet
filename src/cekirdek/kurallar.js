@@ -48,7 +48,12 @@ export function gunOku(v, saat = '12:00:00') {
   return gunGecerli(v) ? Date.parse(`${v}T${saat}+03:00`) : NaN;
 }
 /** 17.12.2026 (kayda ve iletiye giren tarih; Türkiye günü). */
-export const tarihYaz = (t) => gunYaz(trGunu(t));
+const GUN_EN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** Kişinin okuduğu gün: Türkçede 29.11.2026, İngilizce istekte 29 Nov 2026. */
+export const tarihYaz = (t) => {
+  const g = trGunu(t);
+  return globalThis.I18N_DIL?.() === 'en' ? `${GUN_EN.format(new Date(`${g}T12:00:00Z`))} ${g.slice(0, 4)}` : gunYaz(g);
+};
 
 /** Belgenin durumu: yok, doldu, yaklasiyor, gecerli. Bitiş günü belge hâlâ geçerlidir. */
 export function belgeDurumu(belge, simdi, ayar = AYARLAR) {

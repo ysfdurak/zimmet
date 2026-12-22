@@ -463,7 +463,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
         const envanterMi = path.endsWith('envanter.csv');
         const { basliklar, satirlar } = envanterMi ? servis.disaEnvanter(oturum) : servis.disaHasar(oturum);
         const gun = trGunu(simdi());
-        return csvGonder(res, `zimmet-${envanterMi ? 'envanter' : 'hasar-sicili'}-${gun}.csv`, csv(basliklar, satirlar));
+        return csvGonder(res, `zimmet-${globalThis.I18N_DIL?.() === 'en' ? (envanterMi ? 'inventory' : 'damage-log') : envanterMi ? 'envanter' : 'hasar-sicili'}-${gun}.csv`, csv(basliklar, satirlar));
       }
       if (path === '/api/belgeler') return json(res, 200, servis.belgeler(oturum));
       if (path === '/api/kalici') return json(res, 200, servis.kalicilar(oturum));
