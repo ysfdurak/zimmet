@@ -63,7 +63,7 @@ Kurum kurulumu (gerçek veri, sicil + PIN, fotoğraf): [docs/SUNUCU_KURULUMU.md]
 
 ## Belgeler
 
-- [Proje rehberi](docs/PROJE_REHBERI.md): kararlar, mimari, kod turu, testler, mülakat soruları (yaşayan rehber)
+- [Proje rehberi](docs/PROJE.md): kararlar, mimari, kod turu, testler, mülakat soruları (yaşayan rehber)
 - [Sunucu kurulumu](docs/SUNUCU_KURULUMU.md): zimmet.ysfdurak.com ve kurum içi kurulum
 
 ## Doğrulanacaklar
