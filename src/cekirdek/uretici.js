@@ -17,7 +17,7 @@ import { GUN, SAAT, gunBasi, kontrolDurumu, tarihYaz } from './kurallar.js';
 
 export { gunBasi };
 
-export const URETICI_SURUMU = '4'; // 4: periyodik sağlık raporu (forklift, reach truck) · 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
+export const URETICI_SURUMU = '5'; // 5: hafta tatili (kimse yedi gün üst üste çalışmaz) · 4: periyodik sağlık raporu (forklift, reach truck) · 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
 const DK = 60_000;
 const YONETICI = 'K-NBOZKURT';
 
@@ -75,6 +75,9 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
     if (!adaylar.length) return null;
     return adaylar.at(r.tam(0, adaylar.length - 1));
   };
+  // Hafta tatili (İş Kanunu md. 46: yedi günde kesintisiz en az 24 saat): depo yedi gün açık, kişiler dönüşümlü dinlenir.
+  // Gün bugüne göre sayılır; bugün, dün ve önceki gün demo hikâyesindeki kişiler işte olsun diye tatil o üç güne düşmez.
+  const haftaTatili = (kod, d) => d % 7 === 3 + Number(kod.slice(-2)) % 4;
   for (let d = 60; d >= 0; d--) {
     for (const v of VARDIYALAR) {
       const vBas = bugun - d * GUN + v.bas * SAAT, vBit = bugun - d * GUN + v.bit * SAAT;
@@ -82,6 +85,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
       const suanki = vBas <= simdi && simdi < vBit;
       for (const k of operatorler.filter((x) => x.vardiya === v.no)) {
         if (k.kod === 'K-O14' && vBas < okanDonus) continue; // Okan 7 aydır ayrı: bu dönemde hareketi olamaz
+        if (haftaTatili(k.kod, d)) continue;
         if (r.sayi() < 0.08) continue; // izinli
         const alis = vBas + r.tam(2, 25) * DK;
         if (alis + 4 * DK > simdi) continue;
