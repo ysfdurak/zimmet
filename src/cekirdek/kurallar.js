@@ -7,6 +7,7 @@
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
 //   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
 import '../../server/i18n.js';
+import { gunGecerli, gunYaz, trGunu } from './ortak-zaman.js';
 import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul, turBelgeleri, turBul } from './katalog.js';
 
 export const GUN = 86_400_000;
@@ -44,13 +45,10 @@ export const anahtarVar = (sozluk, k) => typeof k === 'string' && Object.hasOwn(
  * çeviriyordu, belge bitişi kullanıcının yazmadığı bir güne kaydoluyordu (ön test 18 Aralık 2026).
  */
 export function gunOku(v, saat = '12:00:00') {
-  const s = String(v ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
-  const t = Date.parse(`${s}T${saat}+03:00`);
-  return Number.isFinite(t) && new Date(t + 3 * SAAT).toISOString().slice(0, 10) === s ? t : NaN;
+  return gunGecerli(v) ? Date.parse(`${v}T${saat}+03:00`) : NaN;
 }
 /** 17.12.2026 (kayda ve iletiye giren tarih; Türkiye günü). */
-export const tarihYaz = (t) => new Date(t + 3 * SAAT).toISOString().slice(0, 10).split('-').reverse().join('.');
+export const tarihYaz = (t) => gunYaz(trGunu(t));
 
 /** Belgenin durumu: yok, doldu, yaklasiyor, gecerli. Bitiş günü belge hâlâ geçerlidir. */
 export function belgeDurumu(belge, simdi, ayar = AYARLAR) {

@@ -21,6 +21,8 @@ import { openStore } from './store.js';
 import { FOTO_SINIRI, fotoTemizle, eskiFotolariTemizle } from './foto.js';
 import { AYARLAR, KISILER, ROLLER, demoPin } from '../src/cekirdek/katalog.js';
 import QRCode from 'qrcode';
+import { anahtarBul, sunulanAnahtar } from './ortak-mcp.js';
+import { trGunu } from '../src/cekirdek/ortak-zaman.js';
 
 const TURLER = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 const GOVDE_SINIRI = 16 * 1024;
@@ -460,7 +462,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (path === '/api/disa/envanter.csv' || path === '/api/disa/hasar.csv') {
         const envanterMi = path.endsWith('envanter.csv');
         const { basliklar, satirlar } = envanterMi ? servis.disaEnvanter(oturum) : servis.disaHasar(oturum);
-        const gun = new Date(simdi() + 3 * 3600e3).toISOString().slice(0, 10);
+        const gun = trGunu(simdi());
         return csvGonder(res, `zimmet-${envanterMi ? 'envanter' : 'hasar-sicili'}-${gun}.csv`, csv(basliklar, satirlar));
       }
       if (path === '/api/belgeler') return json(res, 200, servis.belgeler(oturum));
@@ -517,9 +519,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       }
       if (path === '/mcp' || path.startsWith('/mcp/')) {
         if (!mcp) return json(res, 404, { hata: __('MCP kapısı bu kurulumda kapalı.') });
-        const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || ''));
-        const sunulan = m?.[1] || path.slice('/mcp/'.length);
-        const eslesen = sunulan ? mcpAnahtarlari.find((a) => timingSafeEqual(a.ozet, ozet(sunulan))) : null;
+        const eslesen = anahtarBul(sunulanAnahtar(req, path), mcpAnahtarlari);
         if (!eslesen) return json(res, 401, { hata: __('Geçerli bir MCP erişim anahtarı gerekli.') });
         if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return json(res, 405, { hata: __('Yöntem desteklenmiyor.') }); }
         const okuyucu = mcpOkuyucu(eslesen.kisi);
