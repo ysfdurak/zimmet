@@ -74,7 +74,7 @@ function gocler(db) {
     // Eski sürüm uygunsuz sonucu yalnız olay metnine, kontrolün gerçek tarihini denetim kaydına yazıyordu: hâlâ kullanım
     // dışı olan ekipmanda ikisinden geri kurulur. Olayın tarihi kaydın GİRİLDİĞİ gündür; denetim satırı yoksa (örnek veri) o
     // kullanılır. Sonradan girilen, tarihi daha eski olmayan uygun kontrol uygunsuzluğu kapatır. Uygunsuz çıkıp eski sürümde
-    // onarım notuyla geri açılmış ekipman burada kapatılmaz (kullanıcı kararı bekliyor; docs/PROJE_REHBERI.md §9b).
+    // onarım notuyla geri açılmış ekipman burada kapatılmaz (kullanıcı kararı bekliyor; docs/PROJE.md §9b).
     const ogle = (t) => Math.floor((t + 10_800_000) / 86_400_000) * 86_400_000 + 32_400_000; // o günün Türkiye öğlesi, formdaki gibi
     const kontrolGunu = (o) => {
       const d = db.prepare("SELECT ayrinti FROM denetim WHERE nesne = ? AND eylem = 'kontrol_girildi' AND tarih = ?").get(o.ekipman, o.tarih);
