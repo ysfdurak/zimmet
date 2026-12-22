@@ -78,7 +78,7 @@ function once(t) {
   if (g < 365) return __('{0} ay önce', [Math.round(g / 30)]);
   return __('{0} yıl önce', [Math.round(g / 365)]);
 }
-const isoGun = (t = Date.now()) => new Date(t + 3 * 3_600_000).toISOString().slice(0, 10);
+const isoGun = (t = Date.now()) => OrtakZaman.trGunu(t);
 
 const saat = (t) => (t ? new Date(t).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }) : '–');
 function sure(ms) {
@@ -1060,3 +1060,5 @@ window.addEventListener('hashchange', yonlendir);
 // Gizlilik bağlantısı (Aralık 2026): yalnız canlı demoda (*.ysfdurak.com) görünür; ölçüm de yalnız orada yapılır.
 // Kurum kurulumunda görünmez: kurumun çalışanı ölçülmez, aydınlatmayı kurum kendisi yapar.
 (() => { const g = document.getElementById('gizlilik-baglanti'); if (g && /(^|\.)ysfdurak\.com$/.test(location.hostname)) g.hidden = false; })();
+
+OrtakArayuz.sayiAlaniKoru();   // sayfayı kaydırmak odaktaki sayı alanını değiştirmesin

@@ -9,6 +9,7 @@ import './i18n.js';
 import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBelgeleri, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
 import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
+import { trGunu } from '../src/cekirdek/ortak-zaman.js';
 
 export { KuralHatasi };
 
@@ -447,7 +448,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
 
     /** Dışa aktarma (Excel'de açılan CSV): envanter ve hasar sicili. Okuma yetkisi gerekir. */
     disaEnvanter(oturum) {
-      const gun = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 10) : '');
+      const gun = (ms) => (ms ? trGunu(ms) : '');
       const gunSaat = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '');
       const KONTROL = { gerekmez: __('Gerekmez'), uygunsuz: __('Uygunsuz'), yok: __('Kayıt yok'), gecti: __('Süresi geçti'), yaklasiyor: __('Yaklaşıyor'), zamaninda: __('Zamanında') };
       return {
@@ -457,7 +458,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       };
     },
     disaHasar(oturum) {
-      const gun = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 10) : '');
+      const gun = (ms) => (ms ? trGunu(ms) : '');
       const h = this.hasarSicili(oturum);
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Durum'), __('Hasar/eksik (son {0} gün)', [h.gun]), __('Teslim sayısı'), __('Hasar oranı (%)'), __('Son hasar'), __('Son not')],
