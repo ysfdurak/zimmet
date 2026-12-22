@@ -49,3 +49,21 @@ test('örnek veri kapıları çiğnemez: belge, işe dönüş eğitimi, ayrılı
     }
   }
 });
+
+test('örnek veride kimse yedi gün üst üste çalışmaz (hafta tatili, İş Kanunu md. 46)', () => {
+  const GUN = 86_400_000;
+  for (const [y, a, g] of GUNLER) {
+    const store = openStore(':memory:');
+    alaniDoldur(store, Date.UTC(y, a, g, 9));
+    const gunler = new Map();
+    for (const z of store.all('SELECT kisi, alis FROM zimmet WHERE kalici = 0')) {
+      if (!gunler.has(z.kisi)) gunler.set(z.kisi, new Set());
+      gunler.get(z.kisi).add(Math.floor((z.alis + 3 * 3_600_000) / GUN)); // Türkiye günü
+    }
+    for (const [kisi, s] of gunler) {
+      const d = [...s].sort((x, w) => x - w);
+      let ard = 1;
+      for (let i = 1; i < d.length; i++) { ard = d[i] === d[i - 1] + 1 ? ard + 1 : 1; assert.ok(ard <= 6, `${kisi} ${ard} gün üst üste`); }
+    }
+  }
+});
