@@ -161,7 +161,7 @@ function bolum(baslik, aciklama, ...icerik) {
 }
 /** Excel'e aktarma bağlantısı (CSV; Türkçe Excel'de doğrudan açılır). */
 function disaAktar(yol) {
-  return el('a', { class: 'dugme ikincil', href: yol, download: '' }, __('Excel\'e aktar (CSV)'));
+  return el('a', { class: 'dugme ikincil', href: window.DIL === 'en' ? `${yol}?lang=en` : yol, download: '' }, __('Excel\'e aktar (CSV)'));
 }
 
 function sayfaBasi(baslik, aciklama, ...sag) {
