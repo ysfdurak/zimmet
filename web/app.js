@@ -28,6 +28,8 @@ const NS = 'http://www.w3.org/2000/svg';
 const yuzdeIsareti = (n) => (window.DIL === 'en' ? `${n}%` : `%${n}`);
 
 /** el('li', { class: 'x', onclick: f }, 'metin', çocuk) */
+/** Tarayıcının kendi append/replaceChildren'ı null'ı "null" yazısı olarak basar; el() atlar. Koşullu öğe doğrudan eklenirken süzülür. */
+const dolu = (...x) => x.filter((y) => y != null);
 function el(etiket, ozellik = {}, ...cocuklar) {
   const e = document.createElement(etiket);
   for (const [k, v] of Object.entries(ozellik || {})) {
@@ -407,12 +409,12 @@ function teslimAkisi(main, e, kim) {
       return el('div', { class: 'madde' }, el('span', {}, m), el('span', { class: 'evet-hayir', role: 'group', 'aria-label': m }, ev, ha));
     });
     const hata2 = hataKutusu();
-    kart.replaceChildren(el('h2', {}, __('{0}: {1} için son adım', [on.ad, e.kod])), kapiListesi({ kapi: null }), e.liste.length ? el('div', {}, el('p', { class: 'soluk kucuk' }, __('Ekipmana bakarak her maddeyi cevapla. Hepsi evet olmalı.')), maddeler) : null, uyar,
+    kart.replaceChildren(...dolu(el('h2', {}, __('{0}: {1} için son adım', [on.ad, e.kod])), kapiListesi({ kapi: null }), e.liste.length ? el('div', {}, el('p', { class: 'soluk kucuk' }, __('Ekipmana bakarak her maddeyi cevapla. Hepsi evet olmalı.')), maddeler) : null, uyar,
       el('form', { onsubmit: (ev) => { ev.preventDefault(); islem(gonder, hata2, async () => {
         const r = await api('teslim', { ...kimlik, ekipman: e.kod, cevaplar: cevap });
         if (!r.tamam && r.kapi === 4 && !r.hayirlar.length) throw new Error(r.neden); // eksik cevap: formda kal
         sonucGoster(main, e, r);
-      }); } }, el('div', { class: 'dugmeler' }, gonder)), hata2);
+      }); } }, el('div', { class: 'dugmeler' }, gonder)), hata2));
   }));
 }
 
@@ -518,7 +520,7 @@ SAYFALAR.benim = async (sayfa) => {
   const goster = async () => {
     const b = await api('benim', kim.kimlik());
     icerik.replaceChildren(
-      bolum(__('Üzerindekiler · {0}', [b.kisi.ad]), b.acik.length ? __('Vardiya {0} {1}\'de bitiyor.', [b.vardiya.no, saat(b.vardiya.bit)]) : null,
+      ...dolu(bolum(__('Üzerindekiler · {0}', [b.kisi.ad]), b.acik.length ? __('Vardiya {0} {1}\'de bitiyor.', [b.vardiya.no, saat(b.vardiya.bit)]) : null,
         b.acik.length ? el('ul', { class: 'liste' }, b.acik.map((z) => el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, z.ekipman), el('span', {}, z.turAd),
           z.kalici ? el('span', { class: 'rozet ana' }, __('Kalıcı · {0}', [z.tutanak])) : z.kayip ? el('span', { class: 'rozet kotu' }, __('Kayıp şüphesi')) : z.listeBekliyor ? el('span', { class: 'rozet uyari' }, __('Vardiya başı kontrol bekliyor')) : null,
           z.kalici ? null : el('a', { class: 'dugme kucuk sag', href: `#/e/${z.ekipman}${kq()}` }, z.listeBekliyor ? __('Kontrolü yap') : __('İade et'))),
@@ -531,7 +533,7 @@ SAYFALAR.benim = async (sayfa) => {
         el('table', {}, el('tbody', {}, b.belgeler.map((x) => el('tr', { class: 'belge-satir' }, el('td', {}, x.ad),
           el('td', {}, belgeRozet(x), x.bitis ? el('span', { class: 'bitis soluk kucuk' }, tarih(x.bitis)) : null)))))),
       bolum(__('Son hareketlerin'), __('Yalnız sen ve amirin görür.'), b.son.length ? el('div', { class: 'tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, [__('Ekipman'), __('Alış'), __('İade'), __('Durum')].map((h) => el('th', {}, h)))),
-        el('tbody', {}, b.son.map((z) => el('tr', {}, el('td', {}, z.ekipman), el('td', {}, tarihSaat(z.alis)), el('td', {}, z.iade_durumu === 'kayip' ? '–' : tarihSaat(z.iade)), el('td', {}, z.iade_durumu === 'kayip' ? `${z.durumAd} · ${tarihSaat(z.iade)}` : z.durumAd || '')))))) : el('p', { class: 'bos' }, __('Henüz hareket yok.'))));
+        el('tbody', {}, b.son.map((z) => el('tr', {}, el('td', {}, z.ekipman), el('td', {}, tarihSaat(z.alis)), el('td', {}, z.iade_durumu === 'kayip' ? '–' : tarihSaat(z.iade)), el('td', {}, z.iade_durumu === 'kayip' ? `${z.durumAd} · ${tarihSaat(z.iade)}` : z.durumAd || '')))))) : el('p', { class: 'bos' }, __('Henüz hareket yok.')))));
   };
   main.append(sayfaBasi(__('Üzerimdekiler'), __('Şu an üzerinde ne var, belgelerin ne zaman doluyor.')));
   const dugme = el('button', { class: 'dugme', type: 'submit' }, __('Göster'));
@@ -915,9 +917,9 @@ SAYFALAR.tutanak = async (main, [id]) => {
 SAYFALAR.etiketler = async (main, _p, q) => {
   const { ekipmanlar } = await api('envanter');
   const liste = q.get('kod') ? ekipmanlar.filter((e) => e.kod === q.get('kod')) : ekipmanlar;
-  main.append(sayfaBasi(__('QR etiketleri'), __('Etiketi ekipmanın görünür yerine yapıştır. Okutunca o ekipmanın teslim/iade sayfası açılır.'), el('button', { class: 'dugme', type: 'button', onclick: async () => { await Promise.all([...document.querySelectorAll('.etiket img')].map((i) => i.decode().catch(() => {}))); window.print(); } }, __('Yazdır'))),
+  main.append(...dolu(sayfaBasi(__('QR etiketleri'), __('Etiketi ekipmanın görünür yerine yapıştır. Okutunca o ekipmanın teslim/iade sayfası açılır.'), el('button', { class: 'dugme', type: 'button', onclick: async () => { await Promise.all([...document.querySelectorAll('.etiket img')].map((i) => i.decode().catch(() => {}))); window.print(); } }, __('Yazdır'))),
     D.demo ? el('p', { class: 'oneri yazdirma-gizle' }, __('Demoda etiket demo adresini açar. Kurumda bağlantıya kiosk kodu da girer; etiketi okutan sicil ve PIN\'iyle devam eder.')) : null,
-    el('div', { class: 'etiketler' }, liste.map((e) => el('div', { class: 'etiket' }, el('img', { src: `api/qr/${e.kod}.svg`, alt: __('{0} için QR kod', [e.kod]) }), el('b', {}, e.kod), el('span', {}, e.turAd)))));
+    el('div', { class: 'etiketler' }, liste.map((e) => el('div', { class: 'etiket' }, el('img', { src: `api/qr/${e.kod}.svg`, alt: __('{0} için QR kod', [e.kod]) }), el('b', {}, e.kod), el('span', {}, e.turAd))))));
 };
 
 SAYFALAR.pano = async (main) => {
