@@ -61,7 +61,7 @@ göçü kendiliğinden yapılır (yeni sütunlar; eski kayıtlar aynen kalır).
 
 **0.5.0'a geçerken:** kişi adına (Vardiya ekranından) hasarlı ya da eksik iade alan ve kayıp kararı veren amirden en az bir fotoğraf istenir (kayıpta arandığı yerin fotoğrafı); kişi bunu kendi "Üzerimdekiler" ekranında görür. Kilitlenen PIN'i amir Vardiya ekranından açar (`tools/kullanici.js pin` yolu da durur). Amir Kalıcı zimmet listesini salt okunur görür. Veritabanı göçü yoktur.
 
-**Kullanıcılar:** `docker exec -it zimmet node tools/kullanici.js ekle ayse@kurum.com "Ayşe Koç" yonetici`. Kiosk: `<APP_URL>#/kiosk?kod=<KIOSK_KODU>`.
+**Kullanıcılar:** `docker exec -it zimmet node tools/kullanici.js yonetici 10001 "Ayşe Koç" ayse@kurum.com` (sicil, ad, e-posta; parola sorulur). Vardiya amiri: `… amir 10101 "Ali Demir" ali@kurum.com 1` (sondaki sayı vardiya). Çalışan: `… calisan 20417 "Ali Yılmaz" 1` (PIN sorulur). Kiosk: `<APP_URL>#/kiosk?kod=<KIOSK_KODU>`.
 
 ## 4. HTTPS (ters vekil)
 
@@ -80,7 +80,8 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Soru | Cevap |
 |---|---|
 | Veri nerede? | `/data` Docker biriminde (zimmet.db). |
-| Yedek | Birimi yedekleyin: `docker run --rm -v zimmet_zimmet-data:/v -v $PWD:/y alpine tar czf /y/zimmet-yedek.tgz -C /v .` |
+| Yedek | `docker compose exec zimmet node tools/yedek.mjs al /data/yedek` (çalışırken alınır, kendini denetler, son 14 yedek kalır), sonra sunucu dışına: `docker compose cp zimmet:/data/yedek ./yedek`. Fotoğraflar ayrı dosyadır, onları da alın: `docker compose cp zimmet:/data/foto ./foto`. Çalışan veritabanının dosyasını doğrudan kopyalamayın (`tar`, `cp`): kopya bozuk çıkabilir. |
+| Geri yükleme | `docker compose stop zimmet` → `docker compose run --rm zimmet node tools/yedek.mjs geri-yukle /data/yedek/<dosya>` → `docker compose start zimmet`. Eski veri silinmez, `.eski-<zaman>` adıyla saklanır. |
 | Dışarıya ne gider? | Hiçbir şey. İsteğe bağlı web kancası tanımlanırsa yalnız oraya. |
 | Kap güvenliği | Kök dosya sistemi salt okunur, Linux yetkileri kapalı, yetki yükseltme yok, bellek ve süreç sınırlı (`compose.yml`). |
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |

@@ -79,6 +79,7 @@ if (komut === 'calisan') {
   db.denetim('arac', 'kisi_pasif', String(sicil));
   console.log('Pasif yapıldı (geçmiş kayıtlar duruyor).');
 } else {
+  if (komut) dur(`Bilinmeyen komut: ${komut}. Komutlar: calisan, amir, yonetici, pin, liste, pasif. Ayrıntı dosyanın başında.`);
   console.log('Komutlar: calisan, amir, yonetici, pin, liste, pasif. Ayrıntı dosyanın başında.');
 }
 app.kapat();
