@@ -347,6 +347,11 @@ test('dışa aktarma: envanter ve hasar sicili Excel CSV olarak iner; çalışan
     assert.ok(String(r.veri).replace(/^﻿/, '').startsWith(baslik), `${yol}: başlık`);
     assert.ok(String(r.veri).split('\r\n').length > 3, `${yol}: satırlar`);
   }
+  // İngilizce ekrandan inen dosya: bağlantı dili adreste taşır, ayraç virgül, ad İngilizce
+  const en = await s.istek('/api/disa/envanter.csv?lang=en');
+  const ilk = String(en.veri).replace(/^\ufeff/, '').split('\r\n')[0];
+  assert.ok(!ilk.includes(';') && ilk.split(',').length > 4 && !/[çğışöüİ]/.test(ilk), ilk);
+  assert.match(en.basliklar.get('content-disposition'), /zimmet-inventory-/);
 });
 
 test('sağlık denetimi: sürüm ve çalışma süresi (izleme aracı için)', async (t) => {

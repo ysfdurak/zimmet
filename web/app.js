@@ -62,8 +62,10 @@ function svg(etiket, ozellik = {}, ...cocuklar) {
 
 // --- Biçim -----------------------------------------------------------------------------
 const GUN = 86_400_000;
-const tarih = (t) => (t ? new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric' }) : '–');
-const tarihSaat = (t) => (t ? new Date(t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–');
+// İngilizcede ay adıyla: 02/03/2026'yı ABD'li okur 3 Şubat okur
+const AY_BICIM = window.DIL === 'en' ? 'short' : '2-digit';
+const tarih = (t) => (t ? new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: AY_BICIM, year: 'numeric' }) : '–');
+const tarihSaat = (t) => (t ? new Date(t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: AY_BICIM, hour: '2-digit', minute: '2-digit' }) : '–');
 const tarihSaatYil = (t) => (t ? `${tarih(t)} ${saat(t)}` : '–'); // tutanak gibi saklanan belgede yıl da yazar
 const sayi = (x) => (x == null ? '–' : Number(x).toLocaleString('tr-TR', { maximumFractionDigits: 1 }));
 // Takvim günü farkı (Türkiye), geçen saat değil: dün 15:42'deki olay gece 01:30'da da "dün"dür, önceki günkü "2 gün önce"
@@ -161,7 +163,7 @@ function bolum(baslik, aciklama, ...icerik) {
 }
 /** Excel'e aktarma bağlantısı (CSV; Türkçe Excel'de doğrudan açılır). */
 function disaAktar(yol) {
-  return el('a', { class: 'dugme ikincil', href: yol, download: '' }, __('Excel\'e aktar (CSV)'));
+  return el('a', { class: 'dugme ikincil', href: window.DIL === 'en' ? `${yol}?lang=en` : yol, download: '' }, __('Excel\'e aktar (CSV)'));
 }
 
 function sayfaBasi(baslik, aciklama, ...sag) {
@@ -954,7 +956,7 @@ function haftaGrafik(hafta) {
     const x = sol + i * gen + (gen - w) / 2, hh = y(0) - y(h.teslim);
     const r = svg('path', { d: hh > 4 ? `M${x} ${y(0)} V${y(h.teslim) + 4} q0 -4 4 -4 H${x + w - 4} q4 0 4 4 V${y(0)} Z` : `M${x} ${y(0)} V${y(h.teslim)} H${x + w} V${y(0)} Z`, class: i === hafta.length - 1 ? 's1 suren' : 's1' });
     r.append(svg('title', {}, __('{0} haftası: {1} teslim, {2} engel, {3} hasar', [tarih(h.bas), h.teslim, h.engel, h.hasar])));
-    g.append(r, svg('text', { x: x + w / 2, y: H - 8, 'text-anchor': 'middle' }, new Date(h.bas).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit' })));
+    g.append(r, svg('text', { x: x + w / 2, y: H - 8, 'text-anchor': 'middle' }, new Date(h.bas).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: AY_BICIM })));
   });
   return el('div', {}, g, el('details', {}, el('summary', {}, __('Tablo olarak gör (engel ve hasar dahil)')),
     el('div', { class: 'tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, [__('Hafta'), __('Teslim'), __('Engel'), __('Hasar')].map((x) => el('th', {}, x)))),

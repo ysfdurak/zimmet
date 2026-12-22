@@ -457,7 +457,7 @@
      "bekle": 1200
     }
    ],
-   "indir": "a[href$='envanter.csv']"
+   "indir": "a[href$='envanter.csv'], a[href*='csv?lang=en']"
   },
   {
    "ad": "Hasar CSV",
@@ -469,7 +469,7 @@
      "bekle": 1200
     }
    ],
-   "indir": "a[href$='hasar.csv']"
+   "indir": "a[href$='hasar.csv'], a[href*='csv?lang=en']"
   }
  ],
  "rastgele": [
@@ -731,7 +731,7 @@
    ]
   }
  ],
- "dil_yoksay": [
+ "dil_yoksay": ["\\b\\d{2}[./]\\d{2}\\b", "\\b\\d{1,2} (Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)\\b( \\d{4}\\b)?", 
   "\\d+ (sa|h|dk|min)\\b"
  ],
  "duzen": [
