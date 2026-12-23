@@ -121,7 +121,7 @@ with sync_playwright() as p:
             sayfa.screenshot(path=str(cikti / "pano-en.png"))
         eksik |= set(sayfa.evaluate("i18nEksik()")) | set(sayfa.evaluate(GORUNEN_JS, IZINLI))
     # Belgesi dolmuş kişiyle forklift: sunucudan gelen engel iletisi de İngilizce olmalı
-    sayfa.click("button.cip:has-text('Volkan')")
+    sayfa.click("button.cip:has-text('Dan Roberts')")
     sayfa.locator("main button", has_text="Check out").first.click()
     sayfa.wait_for_selector("text=not checked out")
     sayfa.wait_for_timeout(300)
