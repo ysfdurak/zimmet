@@ -110,7 +110,7 @@ window.I18N_EN = {
  "Durum değişti": "Status changed",
  "Durum notu": "Status note",
  "Durum uygun ya da kullanım dışı olmalı (kayıp kararı açık zimmetten verilir).": "Status must be fit or out of service (the lost decision is made from the open assignment).",
- "Dünden beri iade edilmeyen TS-03 için karar ver; Kemal'in hasarlı iadesi kullanım dışı listende. Amir yalnız kendi vardiyasının (1.) çalışanlarını görür: Volkan'ın engelini depo yöneticisi görür.": "Decide on TS-03, not returned since yesterday; Kemal's damaged return is in your out-of-service list. A supervisor sees only their own shift's (1st) workers: Volkan's block is visible to the warehouse manager.",
+ "Dünden beri iade edilmeyen TS-03 için karar ver; Kemal'in hasarlı iadesi kullanım dışı listende. Amir yalnız kendi vardiyasının (1.) çalışanlarını görür: Volkan'ın engelini depo yöneticisi görür.": "Decide on TS-03, not returned since yesterday; Steve's damaged return is in your out-of-service list. A supervisor sees only their own shift's (1st) workers: Dan's block is visible to the warehouse manager.",
  "Düşüş göstergesi açılmamış (kemer bir düşüşü tutmadı)": "Fall indicator not deployed (the harness has not arrested a fall)",
  "E-posta": "Email",
  "E-posta ya da parola hatalı.": "Wrong email or password.",
