@@ -433,7 +433,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
 
     // --- Oturum gerektirenler (rol denetimi serviste) -------------------------
     if (!oturum) return json(res, 401, { hata: __('Giriş yapmalısınız.'), kod: 'giris' });
-    const foto = /^\/api\/fotograf\/(F-\d{5})$/.exec(path);
+    const foto = /^\/api\/fotograf\/(F-\d{5,9})$/.exec(path);
     if (foto && yontem === 'GET') {
       const f = store.get("SELECT dosya FROM fotograf WHERE id = ? AND dosya IS NOT NULL AND sahip_tur != 'bekleyen'", foto[1]);
       if (!f || !ROLLER[oturum.rol].yetki.includes('oku') || !existsSync(join(fotoDir, f.dosya))) return json(res, 404, { hata: __('Bulunamadı.') });
@@ -470,14 +470,14 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (path === '/api/pano') return json(res, 200, servis.pano(oturum));
       if (path === '/api/denetim') return json(res, 200, servis.denetimKaydi(oturum, q));
       if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/gecmis$/.exec(path))) return json(res, 200, servis.ekipmanDetay(oturum, m[1]));
-      if ((m = /^\/api\/tutanak\/(Z-\d{5})$/.exec(path))) return json(res, 200, servis.tutanak(oturum, m[1]));
+      if ((m = /^\/api\/tutanak\/(Z-\d{5,9})$/.exec(path))) return json(res, 200, servis.tutanak(oturum, m[1]));
       return json(res, 404, { hata: __('Bulunamadı.') });
     }
     if (yontem !== 'POST') return json(res, 405, { hata: __('Yöntem desteklenmiyor.') });
     const g = await readJson(req);
     if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/durum$/.exec(path))) return json(res, 200, servis.durumDegistir(oturum, m[1], g));
     if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/kontrol$/.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
-    if ((m = /^\/api\/zimmet\/(Z-\d{5})\/kayip$/.exec(path))) {
+    if ((m = /^\/api\/zimmet\/(Z-\d{5,9})\/kayip$/.exec(path))) {
       const r = servis.kayipKarar(oturum, m[1], g);
       iadeKancasi(r); // "bulundu" da bir iadedir
       return json(res, 200, r);
