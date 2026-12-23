@@ -7,6 +7,8 @@
 //           Kiosk (ortak tablet ya da ekipmandaki QR) oturum açmaz: her teslim ve iadede sicil + 6 haneli PIN istenir,
 //           ayrıca QR bağlantısındaki KIOSK_KODU gerekir. 5 yanlış PIN'de o sicil 15 dakika kilitlenir.
 import { dilleCalistir } from './i18n.js';
+import { adCevirici, adlariSar } from './adlar-en.mjs';
+import evrenAdlari from '../src/evren/evren.json' with { type: 'json' };
 import { createHash, createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -155,7 +157,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   async function readJson(req) {
     const metin = (await govdeOku(req, GOVDE_SINIRI)).toString('utf8');
     try {
-      const veri = metin ? JSON.parse(metin) : {};
+      const veri = metin ? JSON.parse(req.adlarTr?.(metin) ?? metin) : {};
       if (!veri || typeof veri !== 'object' || Array.isArray(veri)) throw new Error(__('nesne değil'));
       return veri;
     } catch {
@@ -570,7 +572,9 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   const kapat = () => { alanlar?.kapat(); kurumStore?.close(); };
 
   // İstek dili: arayüz İngilizcede X-Dil: en gönderir; yazma isteği Türkçe çalışır (kayıt tek dilde, ekranda __d())
-  return { handle: (req, res) => dilleCalistir(req, () => handle(req, res)), bakim, kapat, parolaOzeti, kurumStore, alanTani: () => alanlar?.tani() ?? null };
+  // İngilizce demoda kişi adları da İngilizcedir (adlar-en.mjs); kurumda adlar gerçek kişidir, dokunulmaz.
+  const adlar = config.demo ? adCevirici(evrenAdlari.kisiler) : null;
+  return { handle: (req, res) => { adlariSar(req, res, adlar); return dilleCalistir(req, () => handle(req, res)); }, bakim, kapat, parolaOzeti, kurumStore, alanTani: () => alanlar?.tani() ?? null };
 }
 
 /** <meta name="geri-bildirim"> etiketine kurum ayarını ekler; adres yalnız [A-Za-z0-9.@_+-] (config.js süzer). */

@@ -571,3 +571,13 @@ test('ön test: "__proto__" gibi girdiler ve takvimde olmayan gün reddedilir; k
   assert.match(belge.veri.hata, /geçersiz/);
   assert.equal((await s.istek('/api/belgeler', { govde: { kisi: 'K-O09', tur: 'forklift', bitis: '2028-02-29' } })).durum, 201, 'artık yıl 29 Şubat geçerli');
 });
+
+test('İngilizce demoda kişi adları İngilizcedir; Türkçe istekte ad değişmez', async (t) => {
+  const s = await sunucu({});
+  t.after(s.kapat);
+  await s.istek('/api/demo', { govde: {} });
+  const al = async (basliklar) => JSON.stringify((await s.istek('/api/oturum', { basliklar })).veri) + JSON.stringify((await s.istek('/api/belgeler', { basliklar })).veri);
+  const tr = await al({}), en = await al({ 'x-dil': 'en' });
+  assert.match(tr, /Kemal Aksoy/); assert.doesNotMatch(tr, /Steve Clark/);
+  assert.match(en, /Steve Clark/); assert.doesNotMatch(en, /Kemal Aksoy/);
+});
