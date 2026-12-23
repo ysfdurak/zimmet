@@ -462,7 +462,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const h = this.hasarSicili(oturum);
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Durum'), __('Hasar/eksik (son {0} gün)', [h.gun]), __('Teslim sayısı'), __('Hasar oranı (%)'), __('Son hasar'), __('Son not')],
-        satirlar: h.satirlar.map((r) => [r.kod, __d(r.ad), __d(r.turAd), __d(r.durumAd), r.hasar, r.teslim, r.oran, gun(r.sonTarih), r.sonNot]),
+        satirlar: h.satirlar.map((r) => [r.kod, __d(r.ad), __d(r.turAd), __d(r.durumAd), r.hasar, r.teslim, r.oran, gun(r.sonTarih), __d(r.sonNot ?? '')]),
       };
     },
 
