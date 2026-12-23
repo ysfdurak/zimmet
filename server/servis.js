@@ -15,7 +15,7 @@ export { KuralHatasi };
 
 const metin = (v, en = 400) => String(v ?? '').trim().slice(0, en);
 const KOD = /^[A-Z]{1,2}-\d{2}$/;
-const ZID = /^Z-\d{5}$/;
+const ZID = /^Z-\d{5,9}$/;
 
 export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy = 12, saglikGecisGun = 0 }) {
   // Periyodik sağlık raporunun önerilen yenileme süresini kurum belirler (SAGLIK_RAPORU_AY); belge girilirken önerilir.
