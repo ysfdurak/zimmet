@@ -44,8 +44,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
   };
   const acikZimmetler = () => store.all('SELECT z.id, z.ekipman, z.kisi, z.alis, z.kalici, z.tutanak, e.tur FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE z.iade IS NULL');
   const acikZimmet = (ekipman) => store.get('SELECT * FROM zimmet WHERE ekipman = ? AND iade IS NULL', ekipman);
-  const belgeleri = (kisi) => store.all('SELECT tur, bitis, belge_no FROM belge WHERE kisi = ? ORDER BY bitis DESC', kisi);
-  const sonBelge = (kisi, tur) => store.get('SELECT tur, bitis, belge_no FROM belge WHERE kisi = ? AND tur = ? ORDER BY bitis DESC LIMIT 1', kisi, tur);
+  // Geçerli belge en uzak bitişli değil, iptal edilmemiş SON kayıttır (ZIM-02, 24 Aralık 2026): yanlış yılla girilen belge (2035),
+  // doğrusu girilse de kapıyı yıllarca açık tutuyordu.
+  const sonBelge = (kisi, tur) => store.get('SELECT tur, bitis, belge_no FROM belge WHERE kisi = ? AND tur = ? AND iptal IS NULL ORDER BY tarih DESC, id DESC LIMIT 1', kisi, tur);
+  /** Kişinin geçerli belgeleri: her türden en çok bir satır (kapı ve yaklaşan uyarısı bunlara bakar). */
+  const belgeleri = (kisi) => belgeTurleri.map((b) => sonBelge(kisi, b.kod)).filter(Boolean);
   const fotolar = (sahipTur, sahipId) => store.all('SELECT id, sahne, dosya, tarih FROM fotograf WHERE sahip_tur = ? AND sahip_id = ? ORDER BY tarih', sahipTur, sahipId)
     .map((f) => ({ id: f.id, tarih: f.tarih, sahne: f.sahne, url: f.sahne ? `sahne/${f.sahne}.svg` : f.dosya ? `api/fotograf/${f.id}` : null, silindi: !f.sahne && !f.dosya }));
 
@@ -628,6 +631,27 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
         store.run('INSERT INTO belge (kisi, tur, baslangic, bitis, belge_no, ekleyen, tarih) VALUES (?, ?, ?, ?, ?, ?, ?)', kisi.kod, tur.kod, gunBasi(an), bitis, no, oturum.kisi, an);
         store.denetim(oturum.kisi, 'belge_eklendi', kisi.kod, { tur: tur.kod, bitis: g.bitis }, an);
         return { tamam: true, kisi: kisi.kod, tur: tur.kod, bitis, ...belgeDurumu({ bitis }, an) };
+      });
+    },
+
+    /**
+     * Belgeyi iptal eder (yönetici, gerekçe zorunlu): yanlış girilmiş ya da geri alınmış belge. O türün iptal edilmemiş bütün kayıtları
+     * birlikte düşer; yoksa son kayıt iptal edilince altındaki yanlış yıllı kayıt geri gelirdi. Doğru belge varsa yeniden girilir.
+     */
+    belgeIptal(oturum, g) {
+      yetki(oturum, 'belge');
+      const kisi = kisiAl(g.kisi), tur = belgeTurleri.find((b) => b.kod === String(g.tur || '')), an = simdi();
+      if (!tur) throw new KuralHatasi(__('Belge türü geçersiz.'));
+      const s = sonBelge(kisi.kod, tur.kod);
+      if (!s) throw new KuralHatasi(__('{0} için iptal edilecek {1} kaydı yok.', [kisi.ad, tur.ad]), { durum: 404 });
+      const gerekce = metin(g.gerekce, 200);
+      if (gerekce.length < 5) throw new KuralHatasi(__('İptal gerekçesini yaz (en az 5 karakter).'));
+      return store.islem(() => {
+        const n = store.run('UPDATE belge SET iptal = ?, iptal_eden = ?, iptal_gerekce = ? WHERE kisi = ? AND tur = ? AND iptal IS NULL', an, oturum.kisi, gerekce, kisi.kod, tur.kod).changes;
+        store.denetim(oturum.kisi, 'belge_iptal', kisi.kod, { tur: tur.kod, bitis: tarihYaz(s.bitis), neden: gerekce, adet: Number(n) }, an);
+        // Belge isteyen ekipman hâlâ üzerindeyse yönetici bilsin: iptal, elindeki aracı kendiliğinden geri almaz.
+        const uzerinde = acikZimmetler().filter((z) => z.kisi === kisi.kod).map((z) => ({ kod: z.ekipman, tur: ekipmanAl(z.ekipman).tur })).filter((z) => turBelgeleri(turBul(z.tur)).includes(tur.kod)).map((z) => z.kod);
+        return { tamam: true, kisi: kisi.kod, ad: kisi.ad, tur: tur.kod, uzerinde };
       });
     },
 

@@ -403,6 +403,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-24 | – | Portföy denetimi: geçerli belge en uzak bitişli değil, iptal edilmemiş son kayıttır; yönetici yanlış ya da geri alınmış belgeyi gerekçeyle iptal eder (kayıt silinmez, üzerindeki araç söylenir). Giriş kilidi hesap başına 10, ağ başına 100; ağ dolunca doğru parola girer (Kalkan ile aynı). |
 | 2026-12-22 | – | Ortak çatının tarih, arayüz ve MCP parçaları bağlandı. Odaktaki sayı alanı tekerlekle değişmez; gün hesapları tek yerden gelir. |
 | 2026-12-19 | 0.5.2 | Son karar (genel "kişi başı kilit" tam, Kalkan #40'taki gibi): kiosk ağ sınırı (`PIN_AG_SINIRI`, IP başına 15 dakikada 300 yanlış) dolunca doğru PIN yine geçer; yanlış PIN 429 `ag_kilitli` alır ve sicilin `pin_deneme` sayacına yazılır (5. yanlışta sicil kilidi sürer). Ağ sınırı denetimi artık PIN doğrulamasından sonra, yalnız yanlış PIN'de. `tests/son-kararlar-19.test.js` |
 | 2026-12-19 | 0.5.1 | Ek karar: amir bir kişinin PIN kilidini günde en çok 2 kez açar (`AYARLAR.pinAmirGunluk`), üçüncüsü 403 `gunluk_sinir`, yönetici açar. Sayım denetim kaydından (`pin_kilit_acildi`, nesne = kişi, Türkiye günü `gunBasi`); yöneticinin açışı da sayılır, amir hakkı yeniden dolmaz. "Kilitle–aç" döngüsüyle PIN tahmini günde (2 + 1) × 5 = 15 denemeyle sınırlanır. `pinKilitleri` satırında `bugunAcilan`, amire `amirAcabilir`. `tests/ek-kararlar-19.test.js` |
