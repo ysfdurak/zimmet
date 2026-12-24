@@ -51,16 +51,21 @@ test('ayar: SAGLIK_GECIS_GUN kurumda varsayılan 30, 0 = hemen zorunlu, demoda h
 });
 
 /** MCP kapısını verilen servisle açar; araç çağrısının JSON sonucunu döner. */
-async function mcpCagir(servis, name, args = {}) {
+async function mcpCagir(servis, name, args = {}, ham = false) {
   const mcp = createMcpHandler({ servis: () => servis, demo: false });
   const srv = createServer(async (req, res) => { let g = ''; for await (const p of req) g += p; await mcp.handle(req, res, JSON.parse(g), { rol: 'yonetici', kisi: 'K-NBOZKURT', ad: 'Yönetici' }); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const r = await fetch(`http://127.0.0.1:${srv.address().port}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
-    return JSON.parse((await r.json()).result.content[0].text);
+    const y = (await r.json()).result; return ham ? y : JSON.parse(y.content[0].text);
   } finally { srv.close(); }
 }
+
+test('MCP: tanınmayan alan reddedilir ve geçerli alanlar söylenir (24 Aralık 2026)', async () => {
+  const { MCP_ARAC_ADLARI } = await import('../server/mcp.js');
+  for (const name of MCP_ARAC_ADLARI) { const y = await mcpCagir({}, name, { boyle_bir_alan_yok: 1 }, true); assert.match(JSON.stringify(y), /boyle_bir_alan_yok.*Geçerli alanlar/, name); }
+});
 
 test('geçiş içinde: sağlık raporu eksik ya da dolmuş operatöre forklift verilir, sonuçta uyarı; amir listesi, belgeler ve MCP işaretli', async () => {
   const a = alan();
