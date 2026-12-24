@@ -61,7 +61,7 @@ window.I18N_EN = {
  "Bitiş tarihi 10 yıldan uzun olamaz.": "Expiry date cannot be more than 10 years away.",
  "Bitiş tarihi geçersiz; takvimde olan bir gün yaz (YYYY-AA-GG).": "End date is not valid; enter a real calendar day (YYYY-MM-DD).",
  "Bitiş tarihi geçmişte olamaz.": "Expiry date cannot be in the past.",
- "Bitiş tarihi türün kurum kuralına göre önerilir; belgedeki tarihi gir. Eski kayıt silinmez, en yeni geçerlidir.": "The expiry date is suggested from the type's company rule; enter the date on the certificate. Old records are not deleted; the newest is valid.",
+ "Bitiş tarihi türün kurum kuralına göre önerilir; belgedeki tarihi gir. Eski kayıt silinmez, son girilen geçerlidir.": "The expiry date is suggested from the type's company rule; enter the date on the certificate. Old records are not deleted; the newest is valid.",
  "Bitiş: {0}": "Expires: {0}",
  "Boş bırakırsan işlem {0} adına yapılır.": "If you leave it empty, the action is done for {0}.",
  "Boşta": "Available",
@@ -718,5 +718,17 @@ window.I18N_EN = {
  "Vardiya başı kontrolde \"Korna ve geri vites ikazı çalışıyor\" maddesi hayır.": "Start-of-shift check: \"Horn and reversing alarm work\" answered no.",
  "Periyodik kontrol uygunsuz: fren balatası sınırda, korna yetersiz. Onarım bekleniyor.": "Periodic inspection failed: brake pads at the limit, horn too weak. Waiting for repair.",
  "Periyodik kontrol uygun ({0}, rapor {1}, güvenli e-imza).": "Periodic inspection passed ({0}, report {1}, secure e-signature).",
- "Periyodik kontrol uygun ({0}, rapor {1}, ıslak imza).": "Periodic inspection passed ({0}, report {1}, wet signature)."
+ "Periyodik kontrol uygun ({0}, rapor {1}, ıslak imza).": "Periodic inspection passed ({0}, report {1}, wet signature).",
+ "{0} için iptal edilecek {1} kaydı yok.": "{0} has no {1} record to cancel.",
+ "İptal gerekçesini yaz (en az 5 karakter).": "Enter the reason for the cancellation (at least 5 characters).",
+ "Bu hesap için çok fazla yanlış parola denendi; hesap 15 dakika kilitli. Sen denemediysen yöneticiye haber ver.": "Too many wrong passwords were tried for this account; it is locked for 15 minutes. If it was not you, tell the manager.",
+ "Bu ağdan çok fazla yanlış deneme yapıldı. Doğru parolayla girebilirsin; yanlış denemeler 15 dakika sayılır.": "Too many wrong attempts came from this network. You can still sign in with the correct password; wrong attempts are counted for 15 minutes.",
+ "Ör. Bitiş yılı yanlış girildi": "E.g. the expiry year was entered wrong",
+ "Belgeyi iptal et": "Cancel the certificate",
+ "Belge iptal edildi. {0} hâlâ {1} üzerinde: iade almayı unutma.": "Certificate cancelled. {0} still has {1}: remember to take it back.",
+ "Belge iptal edildi.": "Certificate cancelled.",
+ "Belge iptali": "Cancel a certificate",
+ "Yanlış girilen ya da geri alınan belge için. Kayıt silinmez; kişi yeni belge girilene kadar o belgeyi isteyen ekipmanı alamaz.": "For a certificate entered by mistake or withdrawn. The record is kept; until a new certificate is entered, the person cannot take equipment that needs it.",
+ "Belge iptal edildi": "Certificate cancelled",
+ "Hesap kilitlendi (çok yanlış parola)": "Account locked (too many wrong passwords)"
 };

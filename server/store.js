@@ -98,6 +98,8 @@ function gocler(db) {
     db.exec('UPDATE zimmet SET teslim_notu = iade_notu, iade_notu = NULL WHERE kalici = 1 AND iade IS NULL');
   }
   // 0.4.0: vardiya sınırını aşan araç zimmetinde yeniden kontrol listesi (liste_tarihi; NULL ise alış anı geçerlidir)
+  // 24 Aralık 2026 (ZIM-02): iptal edilen belge silinmez, kapıda sayılmaz.
+  if (!sutunlar('belge').has('iptal')) db.exec('ALTER TABLE belge ADD COLUMN iptal INTEGER; ALTER TABLE belge ADD COLUMN iptal_eden TEXT; ALTER TABLE belge ADD COLUMN iptal_gerekce TEXT');
   if (!sutunlar('zimmet').has('liste_tarihi')) db.exec('ALTER TABLE zimmet ADD COLUMN liste_tarihi INTEGER');
   if (!sutunlar('kontrol_cevabi').has('tarih')) db.exec('ALTER TABLE kontrol_cevabi ADD COLUMN tarih INTEGER');
   // 0.3.3: meslek hastalığı sonrası işe dönüş (yönetmelik RG 02.04.2026; ikincil kaynaklara göre m. 19). SQLite CHECK

@@ -849,8 +849,19 @@ SAYFALAR.belgeler = async (main) => {
     const hata = hataKutusu();
     const dugme = el('button', { class: 'dugme', type: 'submit' }, __('Belgeyi kaydet'));
     main.append(el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => { await api('belgeler', { kisi: kisi.value, tur: tur.value, bitis: bitis.value, belgeNo: no.value }); toast(__('Belge kaydedildi.')); yonlendir(); }); } },
-      el('h2', {}, __('Belge gir ya da yenile')), el('p', { class: 'soluk kucuk' }, __('Bitiş tarihi türün kurum kuralına göre önerilir; belgedeki tarihi gir. Eski kayıt silinmez, en yeni geçerlidir.')),
+      el('h2', {}, __('Belge gir ya da yenile')), el('p', { class: 'soluk kucuk' }, __('Bitiş tarihi türün kurum kuralına göre önerilir; belgedeki tarihi gir. Eski kayıt silinmez, son girilen geçerlidir.')),
       el('div', { class: 'ucluk' }, el('label', {}, __('Kişi'), kisi), el('label', {}, __('Belge'), tur), el('label', {}, __('Bitiş'), bitis)), el('label', {}, __('Belge numarası'), no), el('div', { class: 'dugmeler' }, dugme), hata));
+    // Yanlış girilen ya da geri alınan belge (ZIM-02): gerekçeyle iptal; kişi o ekipmanı yeni belge girilene kadar alamaz.
+    const iKisi = kisiSecimi(b.kisiler.map((k) => [k.kod, k.ad]));
+    const iTur = el('select', {}, b.turler.map((t) => el('option', { value: t.kod }, t.ad)));
+    const iNeden = el('input', { type: 'text', maxlength: 200, placeholder: __('Ör. Bitiş yılı yanlış girildi') });
+    const iHata = hataKutusu();
+    const iDugme = el('button', { class: 'dugme ikincil', type: 'submit' }, __('Belgeyi iptal et'));
+    main.append(el('form', { class: 'kart', onsubmit: (ev) => { ev.preventDefault(); islem(iDugme, iHata, async () => {
+      const r = await api('belgeler/iptal', { kisi: iKisi.value, tur: iTur.value, gerekce: iNeden.value });
+      toast(r.uzerinde.length ? __('Belge iptal edildi. {0} hâlâ {1} üzerinde: iade almayı unutma.', [r.ad, r.uzerinde.join(', ')]) : __('Belge iptal edildi.')); yonlendir(); }); } },
+    el('h2', {}, __('Belge iptali')), el('p', { class: 'soluk kucuk' }, __('Yanlış girilen ya da geri alınan belge için. Kayıt silinmez; kişi yeni belge girilene kadar o belgeyi isteyen ekipmanı alamaz.')),
+    el('div', { class: 'ucluk' }, el('label', {}, __('Kişi'), iKisi), el('label', {}, __('Belge'), iTur), el('label', {}, __('Gerekçe'), iNeden)), el('div', { class: 'dugmeler' }, iDugme), iHata));
   }
   main.append(egitimSartlariBolumu(b, yonetici));
 };
@@ -966,7 +977,7 @@ function haftaGrafik(hafta) {
 SAYFALAR.denetim = async (main) => {
   const { kayitlar } = await api('denetim?limit=150');
   const EYLEM = { teslim: __('Teslim'), iade: __('İade'), adina_iade: __('Adına iade'), kullanim_disi: __('Kullanım dışı (kontrol listesi)'), durum_degisti: __('Durum değişti'), kontrol_girildi: __('Periyodik kontrol'), kayip: __('Kayıp'), sayim: __('Dolap sayımı'),
-    egitim_sarti: __('Eğitim şartı kondu'), egitim_verildi: __('Eğitim verildi'), belge_eklendi: __('Belge girildi'), kalici_zimmet: __('Kalıcı zimmet'), sentetik_veri: __('Sentetik veri üretildi'), giris: __('Giriş'), pin_kilit: __('PIN kilidi'), pin_kilit_acildi: __('PIN kilidi açıldı'), kisi_eklendi: __('Kişi eklendi'), kisi_pasif: __('Kişi pasif'), pin_degisti: __('PIN değişti') };
+    egitim_sarti: __('Eğitim şartı kondu'), egitim_verildi: __('Eğitim verildi'), belge_eklendi: __('Belge girildi'), belge_iptal: __('Belge iptal edildi'), hesap_kilitlendi: __('Hesap kilitlendi (çok yanlış parola)'), kalici_zimmet: __('Kalıcı zimmet'), sentetik_veri: __('Sentetik veri üretildi'), giris: __('Giriş'), pin_kilit: __('PIN kilidi'), pin_kilit_acildi: __('PIN kilidi açıldı'), kisi_eklendi: __('Kişi eklendi'), kisi_pasif: __('Kişi pasif'), pin_degisti: __('PIN değişti') };
   const AYRINTI = { zimmet: __('zimmet'), engel: __('engellenen teslim'), belge: __('belge'), durum: __('durum'), kalanGun: __('kalan gün'), sahibi: __('sahibi'), neden: __('neden'), maddeler: __('maddeler'), not: __('not'),
     onceki: __('önceki'), yeni: __('yeni'), sonuc: __('sonuç'), rapor: __('rapor'), uygun: __('uygun'), bolge: __('bölge'), beklenen: __('beklenen'), eksik: __('eksik'), fazla: __('fazla'), kayipBulunan: __('bulunan kayıp'),
     kisi: __('kişi'), konu: __('konu'), sebep: __('sebep'), tarih: __('tarih'), tur: __('tür'), tutanak: __('tutanak'), baslangic: __('başlangıç'), bitis: __('bitiş'), bugun: __('bugün'), deneme: __('deneme') };

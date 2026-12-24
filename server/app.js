@@ -106,6 +106,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
    */
   const hatalar = new Map();
   const PIN_AG_SINIRI = 300;
+  const GIRIS_HESAP_SINIRI = 10, GIRIS_AG_SINIRI = 100;   // 15 dakikada yanlış parola (karar 19 Aralık 2026; burada 24 Aralık)
   const hataDolu = (anahtar, sinir, pencere) => {
     const k = hatalar.get(anahtar);
     return !!k && simdi() - k.bas <= pencere && k.n >= sinir;
@@ -308,18 +309,30 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     }
     if (path === '/api/giris' && yontem === 'POST') {
       if (config.demo) return json(res, 404, { hata: __('Bulunamadı.') });
-      // Ağ (IP) başına 10, hesap başına 10 yanlış. Parola özeti arka planda hesaplandığı için sınır doğrulamadan SONRA bir
-      // daha sorulur: aynı anda gönderilen onlarca denemenin hepsi ilk soruda sayacı boş görüyordu (güvenlik turu, 17 Aralık 2026).
+      // Hesap başına 10, ağ (IP) başına 100 yanlış / 15 dk; ağ sınırı dolunca DOĞRU parola yine girer (Kalkan'daki 19 Aralık 2026
+      // kararı, ZIM-05). Depoda herkes aynı dış IP'den çıkar: ağ sınırı 10 iken bir kişi 10 denemeyle bütün amirleri 15 dakika
+      // dışarıda bırakıyordu. Kaba kuvveti hesap sınırı durdurur. Ağ kilidindeki yanlışlar da hesap sayacına yazılır: yoksa
+      // "429 = yanlış, 200 = doğru" farkı sınırsız tahmin olurdu. Parola özeti arka planda hesaplandığı için sınır doğrulamadan
+      // SONRA bir daha sorulur (aynı anda gönderilen onlarca deneme; güvenlik turu, 17 Aralık 2026).
       const g = await readJson(req);
-      const hesap = `giris-hesap:${String(g.eposta || '').trim().toLowerCase().slice(0, 254)}`;
-      const dolu = () => hataDolu(`giris:${kim}`, 10, 15 * 60_000) || hataDolu(hesap, 10, 15 * 60_000);
-      const cokDeneme = () => json(res, 429, { hata: __('Çok fazla yanlış deneme. 15 dakika sonra tekrar deneyin.') });
-      if (dolu()) return cokDeneme();
-      const k = kurumStore.get("SELECT * FROM kisi WHERE eposta = ? AND aktif = 1 AND rol != 'calisan'", String(g.eposta || '').trim().toLowerCase());
+      const eposta = String(g.eposta || '').trim().toLowerCase().slice(0, 254);
+      const hesap = `giris-hesap:${eposta}`;
+      const PENCERE = 15 * 60_000;
+      const hesapDolu = () => hataDolu(hesap, GIRIS_HESAP_SINIRI, PENCERE);
+      const hesapKilitli = () => json(res, 429, { hata: __('Bu hesap için çok fazla yanlış parola denendi; hesap 15 dakika kilitli. Sen denemediysen yöneticiye haber ver.'), kod: 'hesap_kilitli' });
+      if (hesapDolu()) return hesapKilitli();
+      const k = kurumStore.get("SELECT * FROM kisi WHERE eposta = ? AND aktif = 1 AND rol != 'calisan'", eposta);
       // Kullanıcı yoksa da aynı süreyi harca (var olan e-postaları zamanlamayla ayırt etmek zorlaşsın).
       const dogru = k?.parola ? await parolaDogru(g.parola, k.parola) : (await parolaDogru(String(g.parola), SAHTE_OZET), false);
-      if (dolu()) return cokDeneme();
-      if (!dogru) { hataSay(`giris:${kim}`, 15 * 60_000); hataSay(hesap, 15 * 60_000); return json(res, 401, { hata: __('E-posta ya da parola hatalı.') }); }
+      if (hesapDolu()) return hesapKilitli();
+      if (!dogru) {
+        const agKilitli = hataDolu(`giris:${kim}`, GIRIS_AG_SINIRI, PENCERE);
+        hataSay(`giris:${kim}`, PENCERE); hataSay(hesap, PENCERE);
+        // Kilit bu denemeyle başladıysa bir kez denetime yazılır (yalnız var olan hesap: olmayan e-postalar kaydı doldurmasın).
+        if (k && hatalar.get(hesap)?.n === GIRIS_HESAP_SINIRI) kurumStore.denetim('sistem', 'hesap_kilitlendi', k.kod, { deneme: GIRIS_HESAP_SINIRI }, simdi());
+        if (agKilitli) return json(res, 429, { hata: __('Bu ağdan çok fazla yanlış deneme yapıldı. Doğru parolayla girebilirsin; yanlış denemeler 15 dakika sayılır.'), kod: 'ag_kilitli' });
+        return json(res, 401, { hata: __('E-posta ya da parola hatalı.') });
+      }
       oturumAc(res, k, 'parola');
       return json(res, 200, { tamam: true });
     }
@@ -485,6 +498,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       return json(res, 200, r);
     }
     if (path === '/api/belgeler') return json(res, 201, servis.belgeEkle(oturum, g));
+    if (path === '/api/belgeler/iptal') return json(res, 200, servis.belgeIptal(oturum, g));
     if (path === '/api/egitim-sarti') return json(res, 201, servis.egitimSartiEkle(oturum, g));
     if ((m = /^\/api\/egitim-sarti\/(\d{1,9})\/verildi$/.exec(path))) return json(res, 200, servis.egitimVerildi(oturum, m[1], g));
     if (path === '/api/kalici') return json(res, 201, servis.kaliciVer(oturum, g));
