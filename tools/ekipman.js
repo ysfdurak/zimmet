@@ -3,11 +3,11 @@
 //   node tools/ekipman.js ekle FL-09 forklift "Forklift 9" "Şarj alanı" [son-kontrol-tarihi YYYY-AA-GG]
 //   node tools/ekipman.js liste
 //   node tools/ekipman.js turler
-// Kod biçimi: 1-2 büyük harf, tire, 2 rakam (T-01, TS-03, FL-07). Ekipman silinmez; hurdaya çıkan "kullanım dışı" bırakılır
+// Kod biçimi: büyük harf, rakam ve tire, en çok 20 karakter (T-01, T-100, EL-2024-0153). Ekipman silinmez; hurdaya çıkan "kullanım dışı" bırakılır
 // (geçmişi ve hasar sicili kalsın). Docker'da: sudo docker exec -it zimmet node tools/ekipman.js …
 import { loadConfig } from '../server/config.js';
 import { createApp } from '../server/app.js';
-import { TURLER, turBul } from '../src/cekirdek/katalog.js';
+import { TURLER, kodGecerli, turBul } from '../src/cekirdek/katalog.js';
 
 const config = loadConfig({ ...process.env, DEMO_MODE: 'false', KIOSK_KODU: process.env.KIOSK_KODU || 'aracaracaracarac' });
 const app = createApp({ config });
@@ -16,7 +16,7 @@ const [komut, kod, tur, ad, bolge, sonKontrol] = process.argv.slice(2);
 const dur = (m) => { console.error(m); app.kapat(); process.exit(1); };
 
 if (komut === 'ekle') {
-  if (!/^[A-Z]{1,2}-\d{2}$/.test(String(kod || '')) || !turBul(tur) || !ad) dur('Kullanım: node tools/ekipman.js ekle <KOD> <tür> "<ad>" ["<yer>"] [son-kontrol YYYY-AA-GG]   (türler: node tools/ekipman.js turler)');
+  if (!kodGecerli(kod) || !turBul(tur) || !ad) dur('Kullanım: node tools/ekipman.js ekle <KOD> <tür> "<ad>" ["<yer>"] [son-kontrol YYYY-AA-GG]   (türler: node tools/ekipman.js turler)');
   const t = sonKontrol ? Date.parse(`${sonKontrol}T12:00:00+03:00`) : null;
   if (sonKontrol && !Number.isFinite(t)) dur('Son kontrol tarihi YYYY-AA-GG olmalı.');
   if (turBul(tur).periyotAy && !t) console.warn('Uyarı: bu tür periyodik kontrol ister; tarih girilmezse kioskta 1. kapıda durur.');

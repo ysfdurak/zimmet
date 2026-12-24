@@ -23,9 +23,12 @@ const YONETICI = 'K-NBOZKURT';
 
 /** Bir anın vardiyası ve o vardiyanın başlangıcı. */
 export function vardiyaOf(t) {
-  const g = gunBasi(t), saat = Math.floor((t - g) / SAAT);
-  const v = VARDIYALAR.find((x) => saat >= x.bas && saat < x.bit);
-  return { no: v.no, bas: g + v.bas * SAAT, bit: g + v.bit * SAAT };
+  const bugun = gunBasi(t);
+  for (const g of [bugun, bugun - GUN]) { // gece yarısını aşan vardiya dün başlamış olabilir
+    const v = VARDIYALAR.find((x) => t >= g + Math.round(x.bas * SAAT) && t < g + Math.round(x.bit * SAAT));
+    if (v) return { no: v.no, bas: g + Math.round(v.bas * SAAT), bit: g + Math.round(v.bit * SAAT) };
+  }
+  throw new Error('Vardiya bulunamadı'); // vardiyalar günü tam kaplar (vardiyaAyarla)
 }
 
 /**

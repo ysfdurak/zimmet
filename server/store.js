@@ -42,6 +42,7 @@ const SEMA = `
   CREATE INDEX IF NOT EXISTS zimmet_acik ON zimmet (iade, ekipman);
   CREATE INDEX IF NOT EXISTS zimmet_kisi ON zimmet (kisi, alis);
   CREATE INDEX IF NOT EXISTS zimmet_alis ON zimmet (kalici, alis);   -- pano: son 30 gün ve haftalık teslim sayımı
+  CREATE INDEX IF NOT EXISTS zimmet_ekipman ON zimmet (ekipman, alis);   -- hasar sicili: ekipman başına teslim sayısı (ZIM-04)
   CREATE TABLE IF NOT EXISTS kontrol_cevabi (zimmet TEXT NOT NULL REFERENCES zimmet(id), madde TEXT NOT NULL, cevap INTEGER NOT NULL, tarih INTEGER);
   CREATE TABLE IF NOT EXISTS engel (
     id INTEGER PRIMARY KEY AUTOINCREMENT, tarih INTEGER NOT NULL, ekipman TEXT NOT NULL, kisi TEXT NOT NULL, kapi INTEGER NOT NULL, neden TEXT NOT NULL);

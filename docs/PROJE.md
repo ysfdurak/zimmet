@@ -252,7 +252,7 @@ düzenli aralıkla görünür kılar.
 - **V1.1:** Personel kartı (NFC/barkod) ile kimlik, Nabız'a "kullanım dışı → arıza kaydı" bağı, kiosk ızgarasında tür süzgeci, GET'lerde kiosk kodunu başlıkla gönderme.
 - Eski sürümde uygunsuz çıkıp onarım notuyla geri açılmış ekipmanı göç kapatmaz; yükseltmeden sonra son kontrolü uygunsuz olan ekipman elle gözden geçirilmeli (karar bekliyor).
 - Telsiz ve terminalde seri numarası, garanti ve servis geçmişi yok (yalnız olaylar).
-- Vardiya saatleri sabit (08-16-24); farklı vardiya düzeni `katalog.js → VARDIYALAR`.
+- Vardiya saatleri kurumda `VARDIYA_SAATLERI` ile verilir (0.6.0); demo 08-16-24'tür, örnek veri öyle üretilir. Haftanın günlerine göre değişen düzen yoktur.
 - Kalıcı zimmet tutanağı ıslak imza için yazdırılır; e-imza yok.
 - Arayüz Türkçe ve İngilizce (bkz. 9d).
 
@@ -403,6 +403,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-24 | 0.6.0 | ZIM-01: QR'da adres yazar ama okuyucu alanı yalnız çıplak kod bekliyordu, uygulamanın kendi etiketi sayımda "tanınmadı" oluyordu; `okunanKod` kodu adresten ayırır (klavye dili farklı okuyucuda da), kiosk sayfasına odakta duran okutma alanı eklendi. ZIM-03: kod kuralı tek yerde (`katalog.js → KOD_BICIMI`), 99 ekipman sınırı kalktı. ZIM-04: hasar sicili için `zimmet (ekipman, alis)` dizini. Vardiya saatleri ayarlanır oldu. Ders: testte elle yazılan "T-01" değil, etiketin gerçek içeriği okutulmalıydı. |
 | 2026-12-24 | – | Portföy denetimi: geçerli belge en uzak bitişli değil, iptal edilmemiş son kayıttır; yönetici yanlış ya da geri alınmış belgeyi gerekçeyle iptal eder (kayıt silinmez, üzerindeki araç söylenir). Giriş kilidi hesap başına 10, ağ başına 100; ağ dolunca doğru parola girer (Kalkan ile aynı). |
 | 2026-12-22 | – | Ortak çatının tarih, arayüz ve MCP parçaları bağlandı. Odaktaki sayı alanı tekerlekle değişmez; gün hesapları tek yerden gelir. |
 | 2026-12-19 | 0.5.2 | Son karar (genel "kişi başı kilit" tam, Kalkan #40'taki gibi): kiosk ağ sınırı (`PIN_AG_SINIRI`, IP başına 15 dakikada 300 yanlış) dolunca doğru PIN yine geçer; yanlış PIN 429 `ag_kilitli` alır ve sicilin `pin_deneme` sayacına yazılır (5. yanlışta sicil kilidi sürer). Ağ sınırı denetimi artık PIN doğrulamasından sonra, yalnız yanlış PIN'de. `tests/son-kararlar-19.test.js` |

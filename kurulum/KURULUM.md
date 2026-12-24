@@ -42,6 +42,8 @@ curl -s http://127.0.0.1:8080/healthz
 | `APP_URL` | HTTPS adres (ör. `https://zimmet.kurum.local/`) |
 | `KIOSK_KODU` | 12-64 harf/rakam; kiosk QR bağlantısına girer: `openssl rand -hex 16` |
 | `OIDC_*` | İsteğe bağlı: kurum hesabıyla giriş |
+| `VARDIYA_SAATLERI` | İsteğe bağlı: vardiyaların başlangıcı, 1. vardiyadan başlayarak (`07:00,15:00,23:00`; iki vardiyada `08:00,20:00`). Boşsa 08-16-24. Vardiya sonu, "önceki vardiyadan kalan" ve vardiya başı kontrol listesi buna göre işler |
+| `DAKIKALIK_ISTEK` | Aynı dış IP'den dakikada en çok istek (varsayılan 2000: vardiya başında bütün kiosklar tek IP'den görünür) |
 | `SAGLIK_RAPORU_AY` | İsteğe bağlı (varsayılan 12): periyodik sağlık raporu girilirken önerilen yenileme süresi, ay. Süreyi kurum (işyeri hekimi) belirler |
 | `SAGLIK_GECIS_GUN` | İsteğe bağlı (varsayılan 30, 0-365): sağlık raporu geçiş süresi, gün. Kural kurumda ilk devreye girdiği günden (yükseltme ya da yeni kurulum günü) bu kadar gün, raporu eksik ya da süresi dolmuş operatöre forklift ve reach truck **verilir, uyarı çıkar**; süre bitince verilmez. `0` = hemen zorunlu |
 
@@ -56,6 +58,8 @@ günü değişmez, bitiş yeniden hesaplanır). Ayrıca:
 vardiya amirinin hesabında vardiya tanımlı olmalı (`tools/kullanici.js amir <sicil> "<ad>" <e-posta> <vardiya>`); vardiyası
 tanımsız amir Vardiya ve Belgeler ekranında kişi satırı görmez (yalnız kendi vardiyasının çalışanlarını görür). Veritabanı
 göçü kendiliğinden yapılır (yeni sütunlar; eski kayıtlar aynen kalır).
+
+**0.6.0'a geçerken:** `.env` dosyanızda `DAKIKALIK_ISTEK=300` yazıyorsa `2000` yapın; vardiyanız 08-16-24 değilse `VARDIYA_SAATLERI` satırını ekleyin. Basılı QR etiketleri aynen çalışır.
 
 **0.5.2'ye geçerken:** kiosk ağ sınırı (aynı dış IP'den 15 dakikada 300 yanlış PIN) dolunca doğru PIN artık geçer; yalnız yanlış PIN reddedilir ve kişinin sicil sayacına yazılır. Ayar ya da göç yoktur.
 
@@ -72,7 +76,8 @@ zimmet.kurum.local {
 }
 ```
 
-nginx'te `proxy_pass http://127.0.0.1:8080;` ile `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https;`
+nginx'te `proxy_pass http://127.0.0.1:8080;` ile `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-For $remote_addr;`
 satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Secure` olur).
 
 ## 5. BT için: veri nerede, dışarıya ne gider?

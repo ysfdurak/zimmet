@@ -164,6 +164,14 @@ with sync_playwright() as p:
     bag.set_offline(False)
     assert not hoyrat_hata, f"bağlantısız rol kartı: {hoyrat_hata}"
     assert "Bağlantı yok" in sayfa.locator("body").inner_text(), "bağlantısız rol kartı kullanıcıya söylenmedi"
+    # Okuyucu (24 Aralık 2026, ZIM-01): el terminali etiketteki adresi yazıp Enter'a basar; alan odakta olmasa da açılır.
+    sayfa.goto(adres + "#/kiosk")
+    sayfa.reload()
+    sayfa.wait_for_selector("input.okut")
+    sayfa.click("main h1")
+    sayfa.keyboard.type("https://zimmet.kurum.test/#/e/T-02?k=duman1234test5678")
+    sayfa.keyboard.press("Enter")
+    sayfa.wait_for_function("location.hash.startsWith('#/e/T-02')", timeout=5000)
     bag.close()
     tarayici.close()
     if hatalar:

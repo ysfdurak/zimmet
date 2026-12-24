@@ -730,5 +730,8 @@ window.I18N_EN = {
  "Belge iptali": "Cancel a certificate",
  "Yanlış girilen ya da geri alınan belge için. Kayıt silinmez; kişi yeni belge girilene kadar o belgeyi isteyen ekipmanı alamaz.": "For a certificate entered by mistake or withdrawn. The record is kept; until a new certificate is entered, the person cannot take equipment that needs it.",
  "Belge iptal edildi": "Certificate cancelled",
- "Hesap kilitlendi (çok yanlış parola)": "Account locked (too many wrong passwords)"
+ "Hesap kilitlendi (çok yanlış parola)": "Account locked (too many wrong passwords)",
+ "Etiketi okut": "Scan the label",
+ "Okuyucuyla etiketi okut": "Scan the label with the reader",
+ "{0} tanınmadı: etiketi kontrol et ya da ekipmanın kutusuna dokun.": "{0} was not recognised: check the label or tap the equipment's tile."
 };

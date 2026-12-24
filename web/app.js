@@ -324,10 +324,36 @@ function kurumGirisi() {
     el('p', { class: 'ipucu' }, __('ya da e-posta ve parola ile:'))];
 }
 
+/**
+ * Okuyucunun yazdığından ekipman kodu. QR etiketinde adres vardır (…/#/e/T-01?k=…); el terminali ya da barkod okuyucu onu
+ * olduğu gibi yazar. Yalnız çıplak kod beklenince uygulamanın kendi etiketi "tanınmadı" oluyordu (ZIM-01, 24 Aralık 2026).
+ * Okuyucunun klavye dili farklıysa işaretler bozulur ("T-01" → "T*01"); bu yüzden harf ve rakam dışı ne varsa ayraç sayılır.
+ * @returns {string} listedeki kod; bulunamazsa okunan metin
+ */
+function okunanKod(metin, kodlar) {
+  const t = String(metin).trim().toLocaleUpperCase('tr').replace(/İ/g, 'I');
+  if (kodlar.includes(t.replace(/\s+/g, ''))) return t.replace(/\s+/g, '');
+  const sade = (x) => `-${x.replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-`, s = sade(t);
+  return [...kodlar].sort((a, b) => b.length - a.length).find((k) => s === sade(k) || s.includes(`-E${sade(k)}`)) ?? (/\/E\/([A-Z0-9-]+)/.exec(t)?.[1] ?? t.replace(/\s+/g, '').split('?')[0].slice(0, 60)); // adresteki kiosk kodu ekrana yazılmasın
+}
+
 /** Kiosk: ekipman ızgarası (QR okutmanın demo karşılığı; kurumda ortak tablette de açılır). */
 SAYFALAR.kiosk = async (main) => {
   const { ekipmanlar } = await api(`kiosk${kq()}`);
   main.append(sayfaBasi(__('Ekipman al / iade et'), D.demo ? __('Gerçekte ekipmanın üstündeki QR okutulur. Demoda buradan seç.') : __('Ekipmanın kutusuna dokun ya da üstündeki QR\'ı okut.')));
+  // Okuyucu alanı: odakta durur, okutulan etiketi açar. inputmode=none: ortak tablette ekran klavyesi açılmasın.
+  const mesaj = el('p', { class: 'okut-mesaj', role: 'status' });
+  const okut = el('input', { class: 'okut', 'data-odak': '1', type: 'text', inputmode: 'none', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': __('Etiketi okut'), placeholder: __('Okuyucuyla etiketi okut') });
+  okut.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    const kod = okunanKod(okut.value, ekipmanlar.map((e) => e.kod));
+    okut.value = '';
+    if (!kod) return;
+    if (ekipmanlar.some((e) => e.kod === kod)) location.hash = `#/e/${encodeURIComponent(kod)}${kq()}`;
+    else mesaj.textContent = __('{0} tanınmadı: etiketi kontrol et ya da ekipmanın kutusuna dokun.', [kod]);
+  });
+  main.append(okut, mesaj);
   const kutular = el('div');
   const ciz = () => {
     kutular.replaceChildren();
@@ -673,7 +699,7 @@ SAYFALAR.sayim = async (main) => {
     okut.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter') return;
       ev.preventDefault();
-      const kod = okut.value.trim().toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/\s+/g, '');
+      const kod = okunanKod(okut.value, bolgeler.flatMap((x) => x.ekipmanlar.map((y) => y.kod)));
       okut.value = '';
       if (!kod) return;
       const e = b.ekipmanlar.find((x) => x.kod === kod);
@@ -984,7 +1010,7 @@ SAYFALAR.denetim = async (main) => {
   main.append(sayfaBasi(__('Denetim kaydı'), __('Kim, ne zaman, ne yaptı. Yalnız eklenir; düzenlenemez, silinemez. Son 150 kayıt.')),
     el('div', { class: 'kart tablo-sar' }, el('table', {}, el('thead', {}, el('tr', {}, [__('Zaman'), __('Kim'), __('Eylem'), __('Kayıt'), __('Ayrıntı')].map((b) => el('th', {}, b)))),
       el('tbody', {}, kayitlar.map((k) => el('tr', {}, el('td', {}, tarihSaat(k.tarih)), el('td', {}, k.kimAd), el('td', {}, EYLEM[k.eylem] || k.eylem),
-        el('td', {}, k.nesne && /^[A-Z]{1,2}-\d{2}$/.test(k.nesne) ? el('a', { href: `#/ekipman/${k.nesne}` }, k.nesne) : k.nesne || ''),
+        el('td', {}, k.ekipmanMi ? el('a', { href: `#/ekipman/${k.nesne}` }, k.nesne) : k.nesne || ''),
         el('td', { class: 'kucuk soluk' }, k.ayrinti ? Object.entries(k.ayrinti).filter(([, v]) => v != null).map(([a, v]) => `${AYRINTI[a] || a}: ${window.__d(String(v))}`).join(' · ') : '')))))));
 };
 
@@ -1033,6 +1059,9 @@ function isaretle() {
 // Kurumda giriş yapmadan açılan sayfalar: başlangıç (giriş), ekipman QR sayfası, kiosk ve "üzerimdekiler" (sicil + PIN ile).
 const ACIK_SAYFALAR = ['', 'e', 'kiosk', 'benim'];
 let sira = 0;
+// Boş yere dokununca okuyucu alanı odağı kaybeder; okuyucunun ilk karakteri yine ona yazılsın.
+document.addEventListener('keydown', (e) => { if (!document.activeElement?.matches('input, textarea, select, button, a') && e.key.length === 1 && !e.ctrlKey && !e.metaKey) document.querySelector('[data-odak]')?.focus({ preventScroll: true }); });
+
 async function yonlendir() {
   const benim = ++sira;
   const [yol, sorgu] = location.hash.replace(/^#\/?/, '').split('?');
@@ -1060,6 +1089,7 @@ async function yonlendir() {
     t.setAttribute('aria-label', t.closest('section')?.querySelector('h2')?.textContent || __('Tablo'));
   }
   isaretle();
+  main.querySelector('[data-odak]')?.focus({ preventScroll: true }); // sayfa bağlanmadan verilen odak kaybolur
   if (location.hostname === 'zimmet.ysfdurak.com') window.olcumKuyruk.push(['ekran', ad || 'baslangic']);
   window.scrollTo(0, 0);
 }
