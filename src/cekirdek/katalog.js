@@ -61,12 +61,13 @@ export const EKIPMANLAR = [
 /**
  * Kişiler ortak evrenden gelir (src/evren/evren.json, kaynak ysfdurak.com/sablonlar/evren): Gebze'nin operatörleri,
  * vardiya amirleri ve depo müdürü; kodlar Arıza Defteri ve Kalkan ile aynı. Sicil numarası kiosk girişi içindir ve bu
- * servise özgüdür: operatör 10201'den, amir 10101'den, müdür 10001.
+ * servise özgüdür: operatör 10201'den, amir 10101'den, İSG uzmanı 10011, müdür 10001.
  */
 const evrenden = (rol) => evren.kisiler.filter((k) => k.depo === 'GBZ' && k.rol === rol);
 export const KISILER = [
   ...evrenden('operator').map((k, i) => ({ kod: k.kod, sicil: String(10201 + i), ad: k.ad, rol: 'calisan', vardiya: k.vardiya })),
   ...evrenden('vardiya_amiri').map((k, i) => ({ kod: k.kod, sicil: String(10101 + i), ad: k.ad, rol: 'amir', vardiya: k.vardiya })),
+  ...['K-ESAHIN'].map((kod) => evren.kisiler.find((k) => k.kod === kod)).map((k) => ({ kod: k.kod, sicil: '10011', ad: k.ad, rol: 'isg', vardiya: null })),
   ...['K-NBOZKURT'].map((kod) => evren.kisiler.find((k) => k.kod === kod)).map((k) => ({ kod: k.kod, sicil: '10001', ad: k.ad, rol: 'yonetici', vardiya: null })),
 ];
 
@@ -86,6 +87,9 @@ export const DEMO_KIMLIKLER = [
 export const ROLLER = {
   calisan: { ad: __n('Çalışan'), yetki: ['teslim', 'benim'] },
   amir: { ad: __n('Vardiya amiri'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim'] },
+  // Kullanım dışı aracı yalnız İSG uzmanı yeniden kullanıma açar (saha kararı, 25 Aralık 2026). Yönetici de açamaz: onay rütbeye
+  // değil uzmanlığa bağlıdır. Kişiyi değerlendiren satırları (belge, engel) görmez (servis.js → kisiKapsami).
+  isg: { ad: __n('İSG uzmanı'), yetki: ['teslim', 'benim', 'oku', 'durum_degistir', 'isg_onayi'] },
   yonetici: { ad: __n('Depo yöneticisi'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'belge', 'kalici', 'denetim'] },
 };
 

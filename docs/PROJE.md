@@ -7,7 +7,7 @@ Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (Gi
 | | |
 | --- | --- |
 | **Ne** | Paylaşımlı depo ekipmanının vardiyalık teslim ve iadesi: dört kapılı teslim, durumuyla iade, kayıp şüphesi, belge ve periyodik kontrol, hasar sicili, kalıcı zimmet tutanağı, QR etiketleri |
-| **Kimin için** | Depo: çalışan (kiosk/QR), vardiya amiri, depo yöneticisi |
+| **Kimin için** | Depo: çalışan (kiosk/QR), vardiya amiri, İSG uzmanı, depo yöneticisi |
 | **Canlı adres** | https://zimmet.ysfdurak.com (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
 | **Depo** | github.com/ysfdurak/zimmet (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
 | **Durum** | Yayında, sürüm 0.7.0. Gerçek bir depoda pilot henüz yok (ölçütler: §9) |
@@ -76,7 +76,7 @@ Kontrol listesi (hepsi evet/hayır) → POST /api/teslim (aynı kimlik, PIN bir 
 stateDiagram-v2
   [*] --> uygun
   uygun --> kullanim_disi: hasarlı/eksik iade · kontrolde "hayır" · amir · periyodik kontrol uygunsuz
-  kullanim_disi --> uygun: amir geri açar (gerekçe; periyodik kontrol geçerli olmalı, son kontrol uygunsuzsa yeni uygun kontrol girilmeli)
+  kullanim_disi --> uygun: araçta İSG uzmanı, ötekilerde amir geri açar (gerekçe; periyodik kontrol geçerli olmalı, son kontrol uygunsuzsa yeni uygun kontrol girilmeli)
   uygun --> kayip: amir kayıp şüphesine "kayıp" der
   kayip --> uygun: bulundu (amir, gerekçe)
 ```
@@ -403,7 +403,7 @@ menüsünde, deneme bandı tek satır. Rol ve Çıkış çubukta kaldı: ortak t
 C: Bilinçli olarak değil. Hasar sicili ekipmana bağlı; panoda kişi sıralaması yok; MCP talimatı bile asistandan kişileri hasara göre sıralamamasını istiyor. Kişiye göre sıralama yapsaydım insanlar hasarı saklardı ve sicil boşalırdı; o zaman çatlak terminal yine bir sonraki kişiye geçerdi. Kimin neyi aldığı ekipmanın geçmişinde duruyor; bir olay incelemesinde oradan bakılır.
 
 **S: Kontrol listesine "hayır" diyen ekipmanı neden doğrudan kapatıyorsun? Yanlışlıkla basılabilir.**
-C: Yanlışlıkla kapatmanın bedeli: amir gerekçe yazıp bir dakikada geri açar. Yanlışlıkla açık bırakmanın bedeli: freni zayıf forkliftle biri yaralanır. Asimetrik risk, temkinli tarafı seçtim. Ekran da "hayır" seçildiğinde bunun ekipmanı kapatacağını önceden söylüyor.
+C: Yanlışlıkla kapatmanın bedeli: araçta İSG uzmanı, öteki ekipmanda amir gerekçe yazıp geri açar. Yanlışlıkla açık bırakmanın bedeli: freni zayıf forkliftle biri yaralanır. Asimetrik risk, temkinli tarafı seçtim. Ekran da "hayır" seçildiğinde bunun ekipmanı kapatacağını önceden söylüyor.
 
 **S: 6 haneli PIN güvenli mi?**
 C: Tek başına değil; tasarım katmanlı. Girişsiz sayfaya ulaşmak için QR'daki kiosk kodu gerekiyor; sicil başına 5 yanlışta 15 dakika kilit var; aynı ağdan 15 dakikada 300 yanlıştan sonra yalnız doğru PIN geçer; PIN veritabanında scrypt özetiyle duruyor. Bir saldırganın bir sicil için saatte en çok 20 deneme hakkı var, 10⁶ olasılıkta bu pratikte imkânsız. Kolay PIN'ler (123456, 111111) araçta reddediliyor.
@@ -448,6 +448,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-25 | 0.8.0 | Saha kararı: hasarlı forkliftin yeniden kullanımına İSG uzmanı karar verir. `isg` rolü ve `isg_onayi` yetkisi; `durumDegistir` kullanım dışı araçta başka role 403 `isg_onayi` döner (yönetici dahil). Rol kişi satırı görmez. Yan bulgu: kontrolde arızalı çıkan araç kayıp yazılıp "bulundu" denince arıza silinip uygun oluyordu; artık kullanım dışına döner. `tests/isg-onayi.test.js` |
 | 2026-12-24 | 0.7.0 | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (189 → 55 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.js`, `tests/statik.test.js`). |
 | 2026-12-24 | 0.7.0 | Çift gönderilen teslim doğru yanıt alır; ZIM-07 telefonda üst bölüm; ZIM-09 README'de dil çelişkisi (bkz. 9f). |
 | 2026-12-24 | 0.6.1 | DIY-02 türdeşi: istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır; tek bağlantı adres değiştirerek sınırı aşamaz (`server/gercek-ip.js` → `sinirAnahtari`, `tests/gercek-ip.test.js`). |

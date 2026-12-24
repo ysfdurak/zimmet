@@ -51,7 +51,7 @@ export function loadConfig(env = process.env) {
   const oidc = oidcAyari(env);
   errors.push(...oidc.hatalar);
   if (oidc.acik && demo) errors.push('OIDC_ISSUER yalnız kurum kurulumunda kullanılır (DEMO_MODE=false).');
-  for (const [, rol] of oidc.esleme ?? []) if (!['amir', 'yonetici'].includes(rol)) errors.push(`OIDC_ROLLER: "${rol}" giriş yapabilen bir rol değil (amir, yonetici).`);
+  for (const [, rol] of oidc.esleme ?? []) if (!['amir', 'isg', 'yonetici'].includes(rol)) errors.push(`OIDC_ROLLER: "${rol}" giriş yapabilen bir rol değil (amir, isg, yonetici).`);
 
   // Vardiya başlangıçları, 1. vardiyadan başlayarak: VARDIYA_SAATLERI=07:00,15:00,23:00 (12 saatlik düzende iki saat)
   const vardiyaBaslari = String(env.VARDIYA_SAATLERI || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(x); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : NaN; });

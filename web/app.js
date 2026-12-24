@@ -99,10 +99,11 @@ if (dilDugmesi) {
   dilDugmesi.addEventListener('click', () => window.dilDegistir(window.DIL === 'en' ? 'tr' : 'en'));
 }
 
-const ROL_ANASAYFA = { calisan: '#/kiosk', amir: '#/vardiya', yonetici: '#/pano' };
+const ROL_ANASAYFA = { calisan: '#/kiosk', amir: '#/vardiya', isg: '#/onay', yonetici: '#/pano' };
 const MENU = {
   calisan: [['#/kiosk', __('Ekipman al / iade et')], ['#/benim', __('Üzerimdekiler')]],
   amir: [['#/vardiya', __('Vardiya')], ['#/kiosk', __('Kiosk')], ['#/envanter', __('Envanter')], ['#/hasar', __('Hasar sicili')], ['#/belgeler', __('Belgeler')], ['#/kalici', __('Kalıcı zimmet')]],
+  isg: [['#/onay', __('Araç onayı')], ['#/envanter', __('Envanter')], ['#/hasar', __('Hasar sicili')], ['#/kiosk', __('Kiosk')]],
   yonetici: [['#/pano', __('Pano')], ['#/vardiya', __('Vardiya')], ['#/envanter', __('Envanter')], ['#/belgeler', __('Belgeler')], ['#/kalici', __('Kalıcı zimmet')], ['#/denetim', __('Denetim')]],
 };
 
@@ -281,10 +282,11 @@ SAYFALAR[''] = async (main) => {
     return;
   }
   if (!D.demo && !D.oturum) return girisSayfasi(main);
-  main.append(sayfaBasi(__('Kimin gözünden bakmak istersin?'), __('Rolü istediğin an üstten değiştirebilirsin. Aynı ekipmana üç farklı iş açısından bakılır.')));
+  main.append(sayfaBasi(__('Kimin gözünden bakmak istersin?'), __('Rolü istediğin an üstten değiştirebilirsin. Aynı ekipmana dört farklı iş açısından bakılır.')));
   const ROL_ACIKLAMA = {
     calisan: [__('Çalışan (kiosk)'), __('Ekipmanı al, kontrol listesini cevapla, vardiya sonunda iade et. Kendi üzerindekileri ve belgelerini gör.')],
-    amir: [__('Vardiya amiri'), __('Şu an sahada ne var, kim neden alamadı, ne iade edilmedi. Kullanım dışı ekipmanı onarınca geri aç.')],
+    amir: [__('Vardiya amiri'), __('Şu an sahada ne var, kim neden alamadı, ne iade edilmedi. Onarılan ekipmanı geri aç; araçları İSG uzmanı açar.')],
+    isg: [__('İSG uzmanı'), __('Kullanım dışına düşen forklift, reach truck ve transpaletler. Onarımdan sonra kontrol et, uygunsa yeniden kullanıma aç.')],
     yonetici: [__('Depo yöneticisi'), __('Kullanım oranı, engeller ve hasar eğilimi. Belgeleri gir, tableti tutanakla kalıcı zimmetle.')],
   };
   main.append(el('div', { class: 'rol-kartlari' }, Object.entries(ROL_ACIKLAMA).map(([rol, [ad, ac]]) => el('button', {
@@ -406,7 +408,7 @@ function kapiListesi(sonuc) {
   }));
 }
 const NE_YAP = {
-  1: __('Aynı türden boşta olan başka bir ekipman seç. Arızalıysa amirin onarımdan sonra geri açar.'),
+  1: __('Aynı türden boşta olan başka bir ekipman seç. Arızalıysa onarılınca yeniden açılır.'),
   2: __('Belgen yenilenene kadar bu ekipmanı alamazsın. Amirine haber ver; eğitim birimi yenileme tarihini girer.'),
   3: __('Önce üzerindekini iade et (Üzerimdekiler). Başkasının eşyası sende kaldıysa amirine söyle.'),
   4: __('Ekipman kullanım dışına alındı ve amirin listesine düştü. Aynı türden başka birini seç.'),
@@ -517,7 +519,7 @@ function iadeFormu(main, e, kim, adina, bulundu) {
       uyari.classList.toggle('gizli', k === 'saglam');
     },
   }, a)));
-  const uyari = el('p', { class: 'oneri gizli' }, __('Hasarlı ya da eksik iade ekipmanı kullanım dışına alır; amir onarımdan sonra geri açar. Dürüst söylemek seni suçlamaz: sicil ekipmana yazılır.'));
+  const uyari = el('p', { class: 'oneri gizli' }, __('Hasarlı ya da eksik iade ekipmanı kullanım dışına alır; onarımdan sonra aracı İSG uzmanı, öteki ekipmanı amir geri açar. Dürüst söylemek seni suçlamaz: sicil ekipmana yazılır.'));
   const dugme = el('button', { class: 'dugme', type: 'submit' }, __('{0} iade et', [e.kod]));
   // Çalışana: başkasının üzerindekini iade edemez; sunucu da sicile bakıp reddeder.
   const baskasinda = el('p', { class: 'oneri' }, __('İadeyi ekipmanı alan kişi kendisi yapar. O yoksa amir, Vardiya ekranından onun adına iade alır.'));
@@ -630,7 +632,7 @@ SAYFALAR.vardiya = async (main) => {
         el('tbody', {}, v.acik.filter((z) => z.grup === 'bu').map((z) => el('tr', {}, el('td', {}, el('a', { href: `#/ekipman/${z.ekipman}` }, z.ekipman), ' ', el('span', { class: 'soluk kucuk' }, z.turAd)), el('td', {}, z.ad, ...zimmetIsaretleri(z)), el('td', {}, saat(z.alis)), el('td', {}, el('a', { href: `#/e/${z.ekipman}?adina=1`, 'aria-label': __('{0}: adına iade al', [z.ekipman]) }, __('Adına al'))))))))
         : el('p', { class: 'bos' }, __('Bu vardiyada henüz teslim yok.')))),
     el('div', {},
-      bolum(__('Kullanım dışı ve kayıp'), __('Onarım bitince ekipmanı açıp gerekçeyle geri aç.'), v.kullanimDisi.length ? el('ul', { class: 'liste' }, v.kullanimDisi.map((e) => el('li', {}, el('div', { class: 'satir-bas' }, el('a', { href: `#/ekipman/${e.kod}` }, el('b', {}, e.kod)), el('span', { class: 'rozet kotu' }, e.durumAd), e.sayimda ? el('span', { class: 'rozet uyari' }, __('Sayımda yerinde bulundu')) : null, el('span', { class: 'soluk kucuk sag' }, e.tarih ? once(e.tarih) : '')),
+      bolum(__('Kullanım dışı ve kayıp'), __('Onarım bitince ekipmanı açıp gerekçeyle geri aç. Araçları İSG uzmanı açar.'), v.kullanimDisi.length ? el('ul', { class: 'liste' }, v.kullanimDisi.map((e) => el('li', {}, el('div', { class: 'satir-bas' }, el('a', { href: `#/ekipman/${e.kod}` }, el('b', {}, e.kod)), el('span', { class: 'rozet kotu' }, e.durumAd), e.isgBekliyor ? el('span', { class: 'rozet uyari' }, __('İSG onayı bekliyor')) : null, e.sayimda ? el('span', { class: 'rozet uyari' }, __('Sayımda yerinde bulundu')) : null, el('span', { class: 'soluk kucuk sag' }, e.tarih ? once(e.tarih) : '')),
         el('div', { class: 'kucuk', translate: 'no' }, window.__d(e.not || ''))))) : el('p', { class: 'bos' }, __('Yok.'))),
       bolum(__('Belgesi dolan ya da yaklaşan'), __('Belgesi dolan kişiye o ekipman verilmez; önceden planla.'), kapsamNotu(v.kapsam), gecisNotu(v.saglikGecisi), v.belgeUyari.length ? el('ul', { class: 'liste' }, v.belgeUyari.map((b) => el('li', {}, el('div', { class: 'satir-bas' }, el('b', {}, b.ad), belgeRozet(b)), el('div', { class: 'soluk kucuk' }, b.bitis ? __('{0} · {1}. vardiya · bitiş {2}', [b.belgeAd, b.vardiya, tarih(b.bitis)]) : __('{0} · {1}. vardiya · kayıt yok', [b.belgeAd, b.vardiya]))))) : el('p', { class: 'bos' }, __('Yok.'))),
       bolum(__('Periyodik kontrol'), __('Süresi geçen ya da uygunsuz çıkan ekipman teslim edilmez (1. kapı).'), v.kontrolUyari.length ? el('ul', { class: 'liste' }, v.kontrolUyari.map((k) => el('li', {}, el('div', { class: 'satir-bas' }, el('a', { href: `#/ekipman/${k.kod}` }, el('b', {}, k.kod)), kontrolRozet(k))))) : el('p', { class: 'bos' }, __('Hepsi zamanında.'))))));
@@ -743,6 +745,13 @@ SAYFALAR.sayim = async (main) => {
   ciz();
 };
 
+/** İSG uzmanının ekranı: kullanım dışına düşmüş, onayını bekleyen araçlar. */
+SAYFALAR.onay = async (main) => {
+  const bekleyen = (await api('envanter')).ekipmanlar.filter((e) => e.isgBekliyor);
+  main.append(sayfaBasi(__('Araç onayı'), __('Kullanım dışındaki aracı onarımdan sonra kontrol et; uygunsa yeniden kullanıma aç. Senin onayın olmadan kimse alamaz.')),
+    bolum(__('Onayını bekleyen araçlar ({0})', [bekleyen.length]), null, bekleyen.length ? el('ul', { class: 'liste' }, bekleyen.map((e) => el('li', {}, el('div', { class: 'satir-bas' }, el('a', { href: `#/ekipman/${e.kod}` }, el('b', {}, e.kod)), el('span', { class: 'soluk kucuk' }, e.turAd), kontrolRozet(e.kontrol)),
+      el('div', { class: 'kucuk', translate: 'no' }, window.__d(e.durumNotu || ''))))) : el('p', { class: 'bos' }, __('Onay bekleyen araç yok.'))));
+};
 SAYFALAR.envanter = async (main) => {
   const { ekipmanlar } = await api('envanter');
   const s = { tur: '', sorun: false };
@@ -766,7 +775,7 @@ SAYFALAR.ekipman = async (sayfa, [kod]) => {
   sayfa.append(main);
   const yukle = async () => {
     const e = await api(`ekipman/${encodeURIComponent(kod)}/gecmis`);
-    const yetkili = ['amir', 'yonetici'].includes(D.oturum.rol);
+    const yetkili = ['amir', 'isg', 'yonetici'].includes(D.oturum.rol);
     const OLAY = { hasar: __('Hasarlı iade'), eksik: __('Eksik parça'), kullanim_disi: __('Kullanım dışı'), geri_acildi: __('Geri açıldı'), kayip: __('Kayıp'), bulundu: __('Bulundu'), kontrol: __('Periyodik kontrol'), sayim_eksik: __('Sayımda yoktu'), sayim_fazla: __('Sayımda yerindeydi, iade alınmamış'), sayim_kayip: __('Sayımda yerinde bulundu') };
     main.replaceChildren(...[
       el('section', { class: 'kart' }, el('div', { class: 'ekipman-bas' }, el('span', { class: 'kod' }, e.kod), el('div', {}, el('b', {}, e.ad), el('div', { class: 'soluk kucuk' }, `${e.turAd} · ${e.bolge}`)), durumRozet(e)),
@@ -802,6 +811,8 @@ function hareketTablosu(liste) {
 }
 
 function durumFormu(e, yenile) {
+  // Kullanım dışı aracı yalnız İSG uzmanı açar (sunucu da reddeder): öteki roller form yerine kimi beklediğini görür
+  if (e.isgBekliyor && D.oturum.rol !== 'isg') return el('section', { class: 'kart' }, el('h2', {}, __('İSG onayı bekliyor')), el('p', {}, __('Onarımdan sonra aracı İSG uzmanı kontrol eder ve yeniden kullanıma açar.')));
   const hedef = e.durum === 'uygun' ? 'kullanim_disi' : 'uygun';
   const not = el('input', { type: 'text', maxlength: 300, placeholder: hedef === 'uygun' ? __('Ne yapıldı? Ör. Ekran değişti, servis kontrol etti.') : __('Neden? Ör. Fren sesi geliyor, servise gidecek.') });
   const hata = hataKutusu();

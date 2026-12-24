@@ -60,6 +60,11 @@ vardiya amirinin hesabında vardiya tanımlı olmalı (`tools/kullanici.js amir 
 tanımsız amir Vardiya ve Belgeler ekranında kişi satırı görmez (yalnız kendi vardiyasının çalışanlarını görür). Veritabanı
 göçü kendiliğinden yapılır (yeni sütunlar; eski kayıtlar aynen kalır).
 
+**0.8.0'a geçerken (önemli):** kullanım dışına düşen forklift, reach truck ve akülü transpaleti artık yalnız **İSG uzmanı** rolü geri açar;
+amir ve yönetici açamaz. Güncellemeden önce en az bir kişi ekleyin, yoksa kullanım dışı araç açılamaz:
+`docker exec -it zimmet node tools/kullanici.js isg 10011 "Elif Şahin" elif@kurum.com` (parola sorulur). Kurum hesabıyla girişte
+`OIDC_ROLLER` içine `<grup>=isg` eklenir. Terminal, telsiz ve kemerde kural değişmedi. Veritabanı göçü yoktur.
+
 **0.6.0'a geçerken:** `.env` dosyanızda `DAKIKALIK_ISTEK=300` yazıyorsa `2000` yapın; vardiyanız 08-16-24 değilse `VARDIYA_SAATLERI` satırını ekleyin. Basılı QR etiketleri aynen çalışır.
 
 **0.5.2'ye geçerken:** kiosk ağ sınırı (aynı dış IP'den 15 dakikada 300 yanlış PIN) dolunca doğru PIN artık geçer; yalnız yanlış PIN reddedilir ve kişinin sicil sayacına yazılır. Ayar ya da göç yoktur.

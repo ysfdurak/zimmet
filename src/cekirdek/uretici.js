@@ -17,7 +17,7 @@ import { GUN, SAAT, gunBasi, kontrolDurumu, tarihYaz } from './kurallar.js';
 
 export { gunBasi };
 
-export const URETICI_SURUMU = '5'; // 5: hafta tatili (kimse yedi gün üst üste çalışmaz) · 4: periyodik sağlık raporu (forklift, reach truck) · 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
+export const URETICI_SURUMU = '6'; // 6: onarılan aracı İSG uzmanı açar; 5: hafta tatili (kimse yedi gün üst üste çalışmaz) · 4: periyodik sağlık raporu (forklift, reach truck) · 3: eğitim şartı açık kişide belgeli ekipman yok, uygunsuz kontrol ayrı, kontroller olaylarda
 const DK = 60_000;
 const YONETICI = 'K-NBOZKURT';
 
@@ -137,7 +137,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
     for (let i = zimmetler.length - 1; i >= 0; i--) { const x = zimmetler[i]; if (x.ekipman === kod && x.alis > z.alis && x.alis < onarim + 10 * DK) zimmetler.splice(i, 1); }
     olaylar.push({ tarih: z.iade, ekipman: kod, tur: durum === 'eksik' ? 'eksik' : 'hasar', not, kim: z.kisi, zimmetRef: z });
     olaylar.push({ tarih: z.iade + 1, ekipman: kod, tur: 'kullanim_disi', not: `${durum === 'eksik' ? 'Eksik parça' : 'Hasarlı'} iade: otomatik kullanım dışı.`, kim: 'sistem' });
-    olaylar.push({ tarih: onarim, ekipman: kod, tur: 'geri_acildi', not: 'Parça değişti, denendi.', kim: ['K-AKOC', 'K-TOZTURK', 'K-SARSLAN'][d % 3] });
+    olaylar.push({ tarih: onarim, ekipman: kod, tur: 'geri_acildi', not: 'Parça değişti, denendi.', kim: turBul(ekipman.get(kod).tur).arac ? 'K-ESAHIN' : ['K-AKOC', 'K-TOZTURK', 'K-SARSLAN'][d % 3] });
     if (sahne) fotolar.push({ sahip: z, sahne, tarih: z.iade });
   }
 
@@ -185,7 +185,7 @@ export function alaniDoldur(store, simdi = Date.now(), tohum = 'zimmet-v1') {
   const fl05 = bugun - 22 * GUN + 8 * SAAT + 14 * DK;
   engeller.push({ tarih: fl05, ekipman: 'FL-05', kisi: 'K-O02', kapi: 4, neden: 'Kontrolde hayır denen madde: "Korna ve geri vites ikazı çalışıyor". Ekipman kullanım dışına alındı, amire bildirildi.' });
   olaylar.push({ tarih: fl05 + DK, ekipman: 'FL-05', tur: 'kullanim_disi', not: 'Vardiya başı kontrolde "Korna ve geri vites ikazı çalışıyor" maddesi hayır.', kim: 'sistem' });
-  olaylar.push({ tarih: fl05 + 5 * SAAT, ekipman: 'FL-05', tur: 'geri_acildi', not: 'Korna sigortası değişti, denendi.', kim: 'K-AKOC' });
+  olaylar.push({ tarih: fl05 + 5 * SAAT, ekipman: 'FL-05', tur: 'geri_acildi', not: 'Korna sigortası değişti, denendi.', kim: 'K-ESAHIN' });
   // FL-05 kullanım dışıyken alınmış olmasın
   for (let i = zimmetler.length - 1; i >= 0; i--) { const z = zimmetler[i]; if (z.ekipman === 'FL-05' && z.alis >= fl05 && z.alis < fl05 + 5 * SAAT) zimmetler.splice(i, 1); }
 
