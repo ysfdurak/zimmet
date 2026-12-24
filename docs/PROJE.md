@@ -448,6 +448,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-24 | 0.7.0 | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (189 → 55 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.js`, `tests/statik.test.js`). |
 | 2026-12-24 | 0.7.0 | Çift gönderilen teslim doğru yanıt alır; ZIM-07 telefonda üst bölüm; ZIM-09 README'de dil çelişkisi (bkz. 9f). |
 | 2026-12-24 | 0.6.1 | DIY-02 türdeşi: istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır; tek bağlantı adres değiştirerek sınırı aşamaz (`server/gercek-ip.js` → `sinirAnahtari`, `tests/gercek-ip.test.js`). |
 | 2026-12-24 | 0.6.1 | ZIM-06: fotoğraf sınırı ağ başına 30 yerine cihaz ya da girişli kişi başına 60, kiosk toplamı 600 (§9e). ZIM-10: sekme adı sayfayı söyler. ZIM-08: örnek hasar notlarının İngilizcesi zaten eklenmişti (#70), her not artık testte. MCP talimatı kurumda kurgusal şirketi anlatmaz. |
