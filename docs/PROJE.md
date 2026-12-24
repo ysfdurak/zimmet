@@ -434,6 +434,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-24 | 0.6.1 | DIY-02 türdeşi: istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır; tek bağlantı adres değiştirerek sınırı aşamaz (`server/gercek-ip.js` → `sinirAnahtari`, `tests/gercek-ip.test.js`). |
 | 2026-12-24 | 0.6.1 | ZIM-06: fotoğraf sınırı ağ başına 30 yerine cihaz ya da girişli kişi başına 60, kiosk toplamı 600 (§9e). ZIM-10: sekme adı sayfayı söyler. ZIM-08: örnek hasar notlarının İngilizcesi zaten eklenmişti (#70), her not artık testte. MCP talimatı kurumda kurgusal şirketi anlatmaz. |
 | 2026-12-24 | 0.6.0 | ZIM-01: QR'da adres yazar ama okuyucu alanı yalnız çıplak kod bekliyordu, uygulamanın kendi etiketi sayımda "tanınmadı" oluyordu; `okunanKod` kodu adresten ayırır (klavye dili farklı okuyucuda da), kiosk sayfasına odakta duran okutma alanı eklendi. ZIM-03: kod kuralı tek yerde (`katalog.js → KOD_BICIMI`), 99 ekipman sınırı kalktı. ZIM-04: hasar sicili için `zimmet (ekipman, alis)` dizini. Vardiya saatleri ayarlanır oldu. Ders: testte elle yazılan "T-01" değil, etiketin gerçek içeriği okutulmalıydı. |
 | 2026-12-24 | – | Portföy denetimi: geçerli belge en uzak bitişli değil, iptal edilmemiş son kayıttır; yönetici yanlış ya da geri alınmış belgeyi gerekçeyle iptal eder (kayıt silinmez, üzerindeki araç söylenir). Giriş kilidi hesap başına 10, ağ başına 100; ağ dolunca doğru parola girer (Kalkan ile aynı). |
