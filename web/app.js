@@ -1028,6 +1028,15 @@ async function oturumYenile() {
   ustBar();
 }
 
+// Telefonda dil ve geri bildirim küçük menüdedir: üst bölüm her işlemde kaydırma istiyordu (ZIM-07, 24 Aralık 2026). Geniş
+// ekranda düğme görünmez, ikisi çubuktadır (style.css). Dışarı dokununca ve Esc'te kapanır.
+function ustMenu(acik) {
+  $('ust-menu').classList.toggle('acik', acik);
+  $('menu-dugme').setAttribute('aria-expanded', String(acik));
+}
+document.addEventListener('click', (e) => { if (e.target.closest('#menu-dugme')) ustMenu(!$('ust-menu').classList.contains('acik')); else if (!e.target.closest('#ust-menu')) ustMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('ust-menu').classList.contains('acik')) { ustMenu(false); $('menu-dugme').focus(); } });
+
 function ustBar() {
   const menu = $('menu'), kutu = $('rol-kutu');
   menu.replaceChildren(); kutu.replaceChildren();

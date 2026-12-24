@@ -173,9 +173,23 @@ tr.tikla { cursor: pointer; }
 .alt-bilgi { display: flex; gap: 14px; flex-wrap: wrap; color: var(--soluk); font-size: .84rem; padding-bottom: 30px; }
 .yukleniyor { color: var(--soluk); }
 details > summary { cursor: pointer; color: var(--ana); font-weight: 600; }
+/* Dil ve geri bildirim: geniş ekranda çubukta, telefonda "⋯" menüsünde (ZIM-07) */
+.ust-menu { display: contents; }
+#menu-dugme { display: none; }
+.demo-serit .kisa { display: none; }
 @media (max-width: 760px) {
-  .ust-ic { gap: 6px 10px; }
-  .rol-kutu { margin-left: auto; }
+  .ust-ic { gap: 0 10px; position: relative; padding-top: 2px; padding-bottom: 2px; }
+  .rol-kutu { margin-left: auto; min-width: 0; }
+  .rol-kutu select { max-width: 44vw; min-height: 40px; }
+  #menu-dugme { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex: none; margin-right: -8px; background: none; border: 0; border-radius: 8px; color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+  /* Kapalıyken yalnız görünmez (display değil): geri bildirim düğmesi yerinde hazır bekler, ortak ekran testi onu bulur; klavyeyle odaklanmaz. */
+  .ust-menu { visibility: hidden; display: flex; align-items: center; gap: 12px; position: absolute; z-index: 8; top: 50px; right: 12px; padding: 10px 12px; background: var(--ana); border: 1px solid rgba(255, 255, 255, .35); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+  .ust-menu.acik { visibility: visible; }
+  .ust-menu .dil-dugmesi { min-height: 48px; padding: 0 18px; font-size: .95rem; }
+  .ust-menu [data-geri-bildirim-yer] { zoom: 1.2; }
+  .demo-serit .uzun { display: none; }
+  .demo-serit .kisa { display: inline; }
+  .demo-serit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rol-kutu > span:first-child { display: none; }
   /* Denetim 2026-12-02: telefonda kayan menü, yöneticinin 6 kaleminden 2'sini görünmez bırakıyordu; satır kırar */
   .menu { order: 3; flex: 1 0 100%; flex-wrap: wrap; margin: 0 -16px; padding: 0 12px 4px; }

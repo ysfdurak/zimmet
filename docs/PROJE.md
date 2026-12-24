@@ -10,7 +10,7 @@ Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (Gi
 | **Kimin için** | Depo: çalışan (kiosk/QR), vardiya amiri, depo yöneticisi |
 | **Canlı adres** | https://zimmet.ysfdurak.com (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
 | **Depo** | github.com/ysfdurak/zimmet (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
-| **Durum** | Yayında, sürüm 0.6.1. Gerçek bir depoda pilot henüz yok (ölçütler: §9) |
+| **Durum** | Yayında, sürüm 0.7.0. Gerçek bir depoda pilot henüz yok (ölçütler: §9) |
 | **Kapsam belgesi** | "Zimmet — Kapsam belgesi" (Claude Docs) |
 | **Aşama** | Portföy 2. aşama: sunucu var, ücretli API yok |
 | **Kardeş projeler** | Kalkan (FL-07 fren hikâyesi ve kişi kodları ortak), Arıza Defteri, Nabız (V1.1'de kullanım dışı ekipman → arıza kaydı) |
@@ -383,6 +383,20 @@ const paylar = oturum?.kisi ? [[`foto:k:${oturum.kisi}`, config.saatlikFoto]]   
 
 **Kendini sına:** Yeni kurulan kiosk ilk saatinde yükleme yapabilir mi? (Evet; "tanınmayan" payından yer. Bir saat sonra kendi payına geçer.)
 
+## 9f. İki kez basılan teslim ve telefonda yer (0.7.0, 24 Aralık 2026)
+
+**Teslim iki kez gönderilince.** Aynı teslim yeniden gönderildi (yanıt kayboldu, kişi yeniden bastı). Ekipman kişinin
+üzerindeydi ama ekran "teslim edilmedi: zaten sende" diyor, amirin "kim neden alamadı" listesine bir engel düşüyordu.
+Zimmet iki kez yazılmıyordu; yanlış olan söylenen sözdü.
+
+- Kişinin son 10 dakikadaki kendi teslimi aynı yanıtla döner (`tekrar: true`), ikinci kayıt ve engel yazılmaz.
+- Neden istek kimliği (idempotency) değil? Teslimin doğal kimliği var: bu ekipman, bu kişi, açık zimmet. Ek alan gerekmedi.
+- Kurallar gevşemez: PIN yine istenir, başkasının denemesi engeldir, listede "hayır" varsa tekrar sayılmaz.
+- Test: `tests/kalan-24.test.js`.
+
+**Telefonda üst bölüm.** 360 px'te içerik çalışanda 201, amirde 239 px'ten başlıyordu; şimdi 120 ve 157. Dil ve geri bildirim "⋯"
+menüsünde, deneme bandı tek satır. Rol ve Çıkış çubukta kaldı: ortak telefonda en çok basılan düğme Çıkış'tır.
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -434,6 +448,8 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-24 | 0.7.0 | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (189 → 55 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.js`, `tests/statik.test.js`). |
+| 2026-12-24 | 0.7.0 | Çift gönderilen teslim doğru yanıt alır; ZIM-07 telefonda üst bölüm; ZIM-09 README'de dil çelişkisi (bkz. 9f). |
 | 2026-12-24 | 0.6.1 | DIY-02 türdeşi: istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır; tek bağlantı adres değiştirerek sınırı aşamaz (`server/gercek-ip.js` → `sinirAnahtari`, `tests/gercek-ip.test.js`). |
 | 2026-12-24 | 0.6.1 | ZIM-06: fotoğraf sınırı ağ başına 30 yerine cihaz ya da girişli kişi başına 60, kiosk toplamı 600 (§9e). ZIM-10: sekme adı sayfayı söyler. ZIM-08: örnek hasar notlarının İngilizcesi zaten eklenmişti (#70), her not artık testte. MCP talimatı kurumda kurgusal şirketi anlatmaz. |
 | 2026-12-24 | 0.6.0 | ZIM-01: QR'da adres yazar ama okuyucu alanı yalnız çıplak kod bekliyordu, uygulamanın kendi etiketi sayımda "tanınmadı" oluyordu; `okunanKod` kodu adresten ayırır (klavye dili farklı okuyucuda da), kiosk sayfasına odakta duran okutma alanı eklendi. ZIM-03: kod kuralı tek yerde (`katalog.js → KOD_BICIMI`), 99 ekipman sınırı kalktı. ZIM-04: hasar sicili için `zimmet (ekipman, alis)` dizini. Vardiya saatleri ayarlanır oldu. Ders: testte elle yazılan "T-01" değil, etiketin gerçek içeriği okutulmalıydı. |

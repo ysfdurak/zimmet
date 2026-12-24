@@ -150,6 +150,17 @@ with sync_playwright() as p:
         sayfa.wait_for_selector("main h1, main .kod")
         sayfa.wait_for_timeout(300)
         assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"uzun gerekçe {yol}: yatay taşma"
+    # ZIM-07 (24 Aralık 2026): telefonda üst bölüm 210-250 px'ti; dil ve geri bildirim menüde, deneme bandı tek satır
+    sayfa.set_viewport_size({"width": 360, "height": 640})
+    ust = sayfa.evaluate("document.querySelector('main').getBoundingClientRect().top + scrollY")
+    assert ust <= 165, f"telefonda içerik {ust:.0f} px'te başlıyor"
+    assert not sayfa.locator("#dil").is_visible()
+    sayfa.click("#menu-dugme")
+    assert sayfa.locator("#dil").is_visible() and sayfa.evaluate("document.querySelector('#dil').offsetHeight >= 48")
+    assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    sayfa.keyboard.press("Escape")
+    assert not sayfa.locator("#dil").is_visible()
+    sayfa.set_viewport_size({"width": 390, "height": 844})
     bag.set_offline(True)
     sayfa.select_option("#rol-kutu select", "yonetici")
     sayfa.wait_for_timeout(500)
