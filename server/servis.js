@@ -134,8 +134,20 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     }
   };
 
-  function kapilar(kisi, e, cevaplar) {
-    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: acikZimmetler(), cevaplar, simdi: simdi(), egitimSartlari: acikEgitimSartlari(kisi.kod), gecis: gecisKapisi() });
+  function kapilar(kisi, e, cevaplar, { haric = null } = {}) {
+    return teslimKapilari({ ekipman: e, tur: turBul(e.tur), kisi: { kod: kisi.kod, ad: kisi.ad }, belgeler: belgeleri(kisi.kod), acikZimmetler: haric ? acikZimmetler().filter((z) => z.id !== haric) : acikZimmetler(), cevaplar, simdi: simdi(), egitimSartlari: acikEgitimSartlari(kisi.kod), gecis: gecisKapisi() });
+  }
+
+  /** Aynı teslimin yeniden gönderilmesi sayılan süre: PIN'i yeniden girip denemeye yeter, vardiya içi yeni teslimle karışmaz. */
+  const TEKRAR_MS = 10 * 60_000;
+  /** Teslim yanıtı: ilk gönderimde ve tekrarında aynı (vardiya sonu ve belge uyarıları teslim anına göre). */
+  function teslimYaniti({ id, alis }, kisi, e, gecisEksik) {
+    // Belgesi yakında dolacak operatöre tek satır uyarı (teslimi durdurmaz; 18 Aralık 2026 kararı)
+    const yb = yaklasanBelge(turBul(e.tur), belgeleri(kisi.kod), alis);
+    const yUyari = yb ? (yb.kalanGun === 0 ? __('{0} bugün doluyor; amirine söyle.', [yb.ad]) : __('{0} {1} gün sonra doluyor; amirine söyle.', [yb.ad, yb.kalanGun])) : null;
+    // uyarilar: her biri ayrı satır (arayüz her cümleyi katalogdan çevirir); uyari: hepsi tek metinde (eski istemciler)
+    const uyarilar = [gecisEksik ? gecisUyarisi(gecisEksik) : null, yUyari].filter(Boolean);
+    return { tamam: true, id, ekipman: e.kod, ad: kisi.ad, alis, vardiyaBitis: vardiyaOf(alis).bit, uyari: uyarilar.join(' ') || null, uyarilar, gecis: gecisEksik || null };
   }
 
   const api = {
@@ -160,7 +172,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     teslimOn(kisiKod, ekipKod) {
       const kisi = kisiAl(kisiKod), e = ekipmanAl(ekipKod);
       const s = kapilar(kisi, e, null);
-      if (!s.gecti) store.islem(() => engelYaz(kisi.kod, e.kod, s.kapi, s.neden, simdi()));
+      // "Zaten sende" engel değildir: amirin "kim neden alamadı" listesine yazılmaz
+      if (!s.gecti && acikZimmet(e.kod)?.kisi !== kisi.kod) store.islem(() => engelYaz(kisi.kod, e.kod, s.kapi, s.neden, simdi()));
       return { ...s, ekipman: e.kod, kisi: kisi.kod, ad: kisi.ad, liste: turBul(e.tur).liste };
     },
 
@@ -173,9 +186,16 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       for (const m of tur.liste) if (typeof g.cevaplar?.[m] === 'boolean') cevaplar[m] = g.cevaplar[m];
       const an = simdi();
       return store.islem(() => {
+        // Yanıtı kaybolan ya da iki kez basılan teslim (24 Aralık 2026): ekipman kişinin üzerindeyken ekran "teslim edilmedi" diyor,
+        // amirin listesine engel düşüyordu. Kişinin az önceki kendi teslimi aynen döner, ikinci kayıt yazılmaz.
+        const var_ = acikZimmet(e.kod);
+        const kendi = var_ && var_.kisi === kisi.kod && !var_.kalici;
+        if (kendi && an - var_.alis < TEKRAR_MS && !Object.values(cevaplar).includes(false)) {
+          return { ...teslimYaniti(var_, kisi, e, kapilar(kisi, e, cevaplar, { haric: var_.id }).gecisEksik), tekrar: true };
+        }
         const s = kapilar(kisi, e, cevaplar);
         if (!s.gecti) {
-          if (!s.eksik) engelYaz(kisi.kod, e.kod, s.kapi, s.neden, an);
+          if (!s.eksik && !kendi) engelYaz(kisi.kod, e.kod, s.kapi, s.neden, an);
           if (s.kapi === 4 && s.hayirlar?.length) {
             const not = __('Vardiya başı kontrolde hayır: {0}', [s.hayirlar.join('; ')]);
             store.run("UPDATE ekipman SET durum = 'kullanim_disi', durum_notu = ? WHERE kod = ?", metin(not), e.kod);
@@ -188,15 +208,9 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
         store.run('INSERT INTO zimmet (id, ekipman, kisi, alis, kalici) VALUES (?, ?, ?, ?, 0)', id, e.kod, kisi.kod, an);
         for (const m of tur.liste) store.run('INSERT INTO kontrol_cevabi (zimmet, madde, cevap) VALUES (?, ?, 1)', id, m);
         store.denetim(kisi.kod, 'teslim', e.kod, { zimmet: id }, an);
-        const v = vardiyaOf(an);
-        // Belgesi yakında dolacak operatöre tek satır uyarı (teslimi durdurmaz; 18 Aralık 2026 kararı)
-        const yb = yaklasanBelge(tur, belgeleri(kisi.kod), an);
-        const yUyari = yb ? (yb.kalanGun === 0 ? __('{0} bugün doluyor; amirine söyle.', [yb.ad]) : __('{0} {1} gün sonra doluyor; amirine söyle.', [yb.ad, yb.kalanGun])) : null;
         // Geçiş süresinde sağlık raporu eksik ya da dolmuş: teslim oldu, uyarı çıkar ve denetim kaydına yazılır
         if (s.gecisEksik) store.denetim(kisi.kod, 'gecis_teslim', e.kod, { zimmet: id, belge: s.gecisEksik.tur, durum: s.gecisEksik.durum, kalanGun: s.gecisEksik.kalanGun }, an);
-        // uyarilar: her biri ayrı satır (arayüz her cümleyi katalogdan çevirir); uyari: hepsi tek metinde (eski istemciler)
-        const uyarilar = [s.gecisEksik ? gecisUyarisi(s.gecisEksik) : null, yUyari].filter(Boolean);
-        return { tamam: true, id, ekipman: e.kod, ad: kisi.ad, alis: an, vardiyaBitis: v.bit, uyari: uyarilar.join(' ') || null, uyarilar, gecis: s.gecisEksik || null };
+        return teslimYaniti({ id, alis: an }, kisi, e, s.gecisEksik);
       });
     },
 

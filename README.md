@@ -2,7 +2,7 @@
 
 **Paylaşımlı depo ekipmanı: kimde, sağlam mı, alabilir mi?** El terminali, telsiz, forklift ve reach truck anahtarı, akülü transpalet, yüksekte çalışma kemeri vardiyada elden ele geçer. Defterle tutulduğunda telsiz kaybolur, çatlak ekranlı terminal bir sonrakine geçer, belgesi dolmuş operatör forklifte biner. Zimmet'te çalışan ekipmandaki QR'ı okutur, sicil ve PIN'iyle alır, vardiya sonunda durumunu söyleyerek iade eder.
 
-Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** verisiyle açılır. Ticari olmayan bir portföy projesidir. Arayüz Türkçedir.
+Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** verisiyle açılır. Ticari olmayan bir portföy projesidir. Arayüz Türkçe ve İngilizce.
 
 > Zimmet kişiyi izlemek için değil, ekipmanın kimde ve sağlam olduğunu bilmek için tutulur. Hasar sicili ekipmana bağlıdır; kişiye göre sıralama yoktur.
 
@@ -27,7 +27,7 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 
 
 ## Dil / Language
-Arayüz Türkçe ve İngilizce: üstteki düğme ya da adreste `?lang=en`. The app is available in English: use the button
+Dil: üstteki düğme (telefonda "⋯" menüsü) ya da adreste `?lang=en`. The app is available in English: use the button
 in the header or add `?lang=en` to the address.
 
 Anahtar tabanlı çeviri (Aralık 2026; ortak kaynak ysfdurak.com/araclar/i18n): her arayüz metni kodda
