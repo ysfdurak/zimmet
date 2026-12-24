@@ -733,5 +733,6 @@ window.I18N_EN = {
  "Hesap kilitlendi (çok yanlış parola)": "Account locked (too many wrong passwords)",
  "Etiketi okut": "Scan the label",
  "Okuyucuyla etiketi okut": "Scan the label with the reader",
- "{0} tanınmadı: etiketi kontrol et ya da ekipmanın kutusuna dokun.": "{0} was not recognised: check the label or tap the equipment's tile."
+ "{0} tanınmadı: etiketi kontrol et ya da ekipmanın kutusuna dokun.": "{0} was not recognised: check the label or tap the equipment's tile.",
+ "Bu saat içinde çok sayıda fotoğraf yüklendi. Amir kendi hesabıyla girip iadeyi fotoğrafıyla yapabilir.": "Too many photos were uploaded this hour. The supervisor can sign in and complete the return with photos."
 };

@@ -48,6 +48,7 @@ with sync_playwright() as p:
             sayfa.wait_for_selector("main h1, main .kod")
             ilk = (sayfa.query_selector("main h1") or sayfa.query_selector("main .kod")).inner_text()
             assert baslik in ilk, f"{ad}{yol}: başlık yok ({ilk})"
+            sayfa.wait_for_function("b => document.title.includes(b) && document.title.endsWith(' · Zimmet')", arg=baslik, timeout=5000)  # sekme adı sayfayı söyler (ZIM-10)
             assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"{ad}{yol}: yatay taşma"
             # Denetim 2026-12-02: menünün her kalemi ekranda görünür; yana kayan tablolar klavyeyle odaklanabilir
             gizli = sayfa.evaluate("[...document.querySelectorAll('#menu a')].filter(a => a.getBoundingClientRect().right > innerWidth + 1).map(a => a.innerText)")

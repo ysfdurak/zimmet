@@ -10,7 +10,7 @@ Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (Gi
 | **Kimin için** | Depo: çalışan (kiosk/QR), vardiya amiri, depo yöneticisi |
 | **Canlı adres** | https://zimmet.ysfdurak.com (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
 | **Depo** | github.com/ysfdurak/zimmet (doğrulandı 1 Aralık 2026; güncel durum: `DURUM.md`) |
-| **Durum** | 0.1.0: V1 bitti, yerelde commit'li |
+| **Durum** | Yayında, sürüm 0.6.1. Gerçek bir depoda pilot henüz yok (ölçütler: §9) |
 | **Kapsam belgesi** | "Zimmet — Kapsam belgesi" (Claude Docs) |
 | **Aşama** | Portföy 2. aşama: sunucu var, ücretli API yok |
 | **Kardeş projeler** | Kalkan (FL-07 fren hikâyesi ve kişi kodları ortak), Arıza Defteri, Nabız (V1.1'de kullanım dışı ekipman → arıza kaydı) |
@@ -106,6 +106,7 @@ Zimmetli olmak ayrı bir durum değil: açık zimmet (`iade IS NULL`) olan "uygu
 | `server/app.js` | HTTP: oturum (demo çerezi / kurum oturumu), **kioskKisi** (sicil + PIN + kilit; kurumda ayrıca kiosk kodu; istekteki kişi kodu kimlik sayılmaz), Origin denetimi, hız sınırları, QR SVG, güvenlik başlıkları. Kural içermez. |
 | `server/mcp.js` | 7 salt okuma aracı; talimat metni asistandan kişileri hasara göre sıralamamasını ister. |
 | `tools/kullanici.js`, `tools/ekipman.js` | Kurum kurulumunda kişi ve ekipman yönetimi; PIN/parola ekrana yazılmaz. |
+| `VARDIYA_SAATLERI` ayarı | Kurumun vardiya başlangıçları `server/config.js`'te okunur, `katalog.js → vardiyaAyarla` uygular. |
 | `web/app.js` | Sayfalar (`SAYFALAR.kiosk`, `.e`, `.vardiya`, `.pano`…). `kimAlani()` demo/kurum farkını tek yerde saklar. `innerHTML` yok. |
 
 **Şöyle daha iyi olur:** `web/app.js` ~700 satır. Kiosk (çalışan) ve yönetim (amir/yönetici) sayfaları ayrı ES modüllerine bölünebilir; kiosk tabletine yalnız kiosk modülü yüklenir.
@@ -120,7 +121,7 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 
 ## 7. Testler
 
-`npm test` + tarayıcı duman testi + ekran testleri (CI'da).
+`npm test` (24 Aralık 2026'da 30 test dosyası) + tarayıcı duman testi + ekran testleri (CI'da).
 
 | Test dosyası | Neyi korur |
 | --- | --- |
@@ -130,6 +131,9 @@ Konteyner sertleştirmesi (compose): salt okunur kök, `/tmp` tmpfs, `cap_drop: 
 | `kayit-dogrulugu.test.js` | Günün üç saatinde (01:30, 14:00, 23:50): uygunsuz kontrol onarım notuyla açılmaz, eski kontrol yeniyi ezmez, teslim notu iadede silinmez, kayıp iade sayılmaz, CSV ile ekran aynı durum adını yazar, gün sayıları takvimden; eski veritabanının göçü |
 | `meslek-hastaligi.test.js` | Meslek hastalığı sebebi 2. kapıyı kapatır; CHECK kısıtı katalogla aynı; eski dosyanın göçünde şartlar, id'ler, sayaç ve dizin korunur |
 | `veri-kurallari.test.js` | Örnek veri uygulamanın kapılarını çiğneyemez: belgesi olmayan, eğitim bekleyen ya da ayrılıktaki kişide hareket yok; deneme turunun üç adımı her saatte yazdığı kapıda durur (üç gün, yarım saat arayla) |
+| `buyume.test.js` | 1.500 ekipman ve 150.000 teslimde hasar sicili bekletmez; uzun kodlar, etiketteki adres, vardiya saatleri |
+| `denetim-24.test.js`, `denetim-24b.test.js` | Belge iptali ve son kayıt kuralı, hesap başına giriş kilidi; fotoğraf sınırı cihaz ve kişi başına; örnek notların İngilizcesi |
+| `durum-belgesi.test.js` | `DURUM.md` geride kalmış bir sürümü "sonraki adım" diye göstermez |
 | `tests/ekran/` (ekran testleri) | Aynı sayı her ekranda aynı mı, TR/EN eşit mi, geçersiz giriş, boş form, CSV, rastgele iş sırasında kurallar, 360 ve 1366 px'te düzen |
 | `tests/tarayici/duman_test.py` | 8 sayfa üç görünümde (masaüstü, koyu, telefon), kioskta bir teslim ve iade; konsol hatası, CSP ihlali, yatay taşma yok |
 
@@ -352,6 +356,33 @@ metni sözlükten çeviriyordu; çoğul ("1 blocks"), cümle bütünlüğü ve e
 
 **Mülakat:** "Hasar notunu neden çevirmiyorsunuz?" → Not kişinin kendi cümlesidir, kanıttır; çevirmek anlamını değiştirebilir.
 
+## 9e. Paylaşılan ağda sınır koymak (0.6.1, 24 Aralık 2026)
+
+**Neden var.** Hasarlı iade en az bir fotoğraf ister. Fotoğraf yüklemede kötüye kullanıma karşı "bir IP'den saatte 30" sınırı
+vardı. Ama depoda bütün tabletler ve telefonlar internete **tek IP'den** çıkar. Vardiya değişiminde 30 fotoğraf dolunca ya da
+etiketteki kiosk kodunu bilen biri kasten doldurunca, giriş yapmış amir bile bir saat hasarlı iade alamıyordu.
+
+**Kavram.** Sınır "kimi" sayıyor? Yanlış birimi sayan sınır, korumak istediğin insanı durdurur. Rampadaki tek kapıya "günde 30
+kişi" yazmak gibi: 31. kişi mavi yakalı da olsa giremez.
+
+**İçeride ne oluyor.** `server/app.js → fotoSiniri` üç pay tutar:
+
+```js
+const paylar = oturum?.kisi ? [[`foto:k:${oturum.kisi}`, config.saatlikFoto]]          // girişli: yalnız kendi payı
+  : [[`foto:ag:${kim}`, config.saatlikFotoAg],                                         // kioskların toplamı (600)
+     ...(cihaz ? [[`foto:c:${cihaz.no}`, config.saatlikFoto]] : []),                   // cihaz başına (60)
+     ...(cihaz?.tanidik ? [] : [[`foto:yeni:${kim}`, Math.floor(config.saatlikFotoAg / 2)]])]; // tanınmayan: toplamın yarısı
+```
+
+- **Cihaz nasıl tanınır?** İlk açılışta rastgele ve imzalı bir çerez verilir. Bir saatten eskiyse "tanınan cihaz" sayılır; böylece
+  her yüklemeden önce çerezini atan biri en çok ağ payının yarısını doldurur, kioskların payı kalır. Çerez hiçbir kayda yazılmaz.
+- **Yer önce ayrılır:** pay, dosya okunmadan düşülür (aynı anda başlayan yüklemeler sınırı aşmasın), dosya bozuk çıkarsa geri verilir.
+- **Elenen yollar:** sınırı 30'dan 300'e çıkarmak (kasten dolduran için fark etmez), fotoğraf zorunluluğunu kaldırmak (hasarın kanıtı
+  kaybolur), yalnız çerezi saymak (çerez silinir).
+- Aynı çözüm Kalkan'da vardı, Zimmet'e taşınmamıştı. Ders: bir projede bulunan hata, aynı kalıbı kullanan ötekinde aynı gün aranır.
+
+**Kendini sına:** Yeni kurulan kiosk ilk saatinde yükleme yapabilir mi? (Evet; "tanınmayan" payından yer. Bir saat sonra kendi payına geçer.)
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -361,7 +392,7 @@ C: Bilinçli olarak değil. Hasar sicili ekipmana bağlı; panoda kişi sıralam
 C: Yanlışlıkla kapatmanın bedeli: amir gerekçe yazıp bir dakikada geri açar. Yanlışlıkla açık bırakmanın bedeli: freni zayıf forkliftle biri yaralanır. Asimetrik risk, temkinli tarafı seçtim. Ekran da "hayır" seçildiğinde bunun ekipmanı kapatacağını önceden söylüyor.
 
 **S: 6 haneli PIN güvenli mi?**
-C: Tek başına değil; tasarım katmanlı. Girişsiz sayfaya ulaşmak için QR'daki kiosk kodu gerekiyor; sicil başına 5 yanlışta 15 dakika kilit var; cihaz başına 15 dakikada 30 deneme sınırı var; PIN veritabanında scrypt özetiyle duruyor. Bir saldırganın bir sicil için saatte en çok 20 deneme hakkı var, 10⁶ olasılıkta bu pratikte imkânsız. Kolay PIN'ler (123456, 111111) araçta reddediliyor.
+C: Tek başına değil; tasarım katmanlı. Girişsiz sayfaya ulaşmak için QR'daki kiosk kodu gerekiyor; sicil başına 5 yanlışta 15 dakika kilit var; aynı ağdan 15 dakikada 300 yanlıştan sonra yalnız doğru PIN geçer; PIN veritabanında scrypt özetiyle duruyor. Bir saldırganın bir sicil için saatte en çok 20 deneme hakkı var, 10⁶ olasılıkta bu pratikte imkânsız. Kolay PIN'ler (123456, 111111) araçta reddediliyor.
 
 **S: İki kişi aynı anda aynı forkliftı almaya çalışırsa?**
 C: Kapılar kayıt işleminin içinde yeniden denetleniyor ve SQLite `BEGIN IMMEDIATE` ile yazma kilidini sırayla veriyor. İlk gelen alır; ikincisi 1. kapıda "şu an başkasında" ile durur.
@@ -403,6 +434,8 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2026-12-24 | 0.6.1 | DIY-02 türdeşi: istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır; tek bağlantı adres değiştirerek sınırı aşamaz (`server/gercek-ip.js` → `sinirAnahtari`, `tests/gercek-ip.test.js`). |
+| 2026-12-24 | 0.6.1 | ZIM-06: fotoğraf sınırı ağ başına 30 yerine cihaz ya da girişli kişi başına 60, kiosk toplamı 600 (§9e). ZIM-10: sekme adı sayfayı söyler. ZIM-08: örnek hasar notlarının İngilizcesi zaten eklenmişti (#70), her not artık testte. MCP talimatı kurumda kurgusal şirketi anlatmaz. |
 | 2026-12-24 | 0.6.0 | ZIM-01: QR'da adres yazar ama okuyucu alanı yalnız çıplak kod bekliyordu, uygulamanın kendi etiketi sayımda "tanınmadı" oluyordu; `okunanKod` kodu adresten ayırır (klavye dili farklı okuyucuda da), kiosk sayfasına odakta duran okutma alanı eklendi. ZIM-03: kod kuralı tek yerde (`katalog.js → KOD_BICIMI`), 99 ekipman sınırı kalktı. ZIM-04: hasar sicili için `zimmet (ekipman, alis)` dizini. Vardiya saatleri ayarlanır oldu. Ders: testte elle yazılan "T-01" değil, etiketin gerçek içeriği okutulmalıydı. |
 | 2026-12-24 | – | Portföy denetimi: geçerli belge en uzak bitişli değil, iptal edilmemiş son kayıttır; yönetici yanlış ya da geri alınmış belgeyi gerekçeyle iptal eder (kayıt silinmez, üzerindeki araç söylenir). Giriş kilidi hesap başına 10, ağ başına 100; ağ dolunca doğru parola girer (Kalkan ile aynı). |
 | 2026-12-22 | – | Ortak çatının tarih, arayüz ve MCP parçaları bağlandı. Odaktaki sayı alanı tekerlekle değişmez; gün hesapları tek yerden gelir. |
