@@ -9,6 +9,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from 'zod';
+import { KOD_BICIMI } from '../src/cekirdek/katalog.js';
 import { KuralHatasi } from '../src/cekirdek/kurallar.js';
 
 // Katı girdi: tanınmayan alan sessizce atılmaz, geçerli alanlarla birlikte söylenir. Yanlış yazılan ayar yok sayılınca
@@ -16,7 +17,7 @@ import { KuralHatasi } from '../src/cekirdek/kurallar.js';
 const kati = (sekil) => z.strictObject(sekil, { error: (i) => (i.code === 'unrecognized_keys' ? `Tanınmayan alan / unknown field: ${i.keys.join(', ')}. Geçerli alanlar / valid fields: ${Object.keys(sekil).join(', ') || '-'}` : undefined) });
 
 const OKUMA = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
-const KOD = z.string().regex(/^[A-Z]{1,2}-\d{2}$/).describe('Ekipman kodu, ör. FL-03, T-07, TS-03, YK-02.');
+const KOD = z.string().regex(new RegExp(`^${KOD_BICIMI}$`)).describe('Ekipman kodu, ör. FL-03, T-07, TS-03, YK-02.');
 
 export const MCP_ARAC_ADLARI = ['vardiya_durumu', 'envanter', 'ekipman_gecmisi', 'hasar_sicili', 'belge_durumu', 'teslim_kontrolu', 'pano_ozeti'];
 

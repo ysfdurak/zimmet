@@ -288,3 +288,6 @@ input[type=number], input.pin { width: 100%; font: inherit; color: inherit; back
 /* Dil düğmesi (ceviri.js) */
 .dil-dugmesi { font: inherit; font-size: 0.82rem; padding: 0.2rem 0.6rem; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
 .dil-dugmesi:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* Kioskta okuyucu alanı ve sonucu */
+.okut { max-width: 340px; }
+.okut-mesaj { margin: 6px 0 0; min-height: 1.4em; }

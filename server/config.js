@@ -53,6 +53,11 @@ export function loadConfig(env = process.env) {
   if (oidc.acik && demo) errors.push('OIDC_ISSUER yalnız kurum kurulumunda kullanılır (DEMO_MODE=false).');
   for (const [, rol] of oidc.esleme ?? []) if (!['amir', 'yonetici'].includes(rol)) errors.push(`OIDC_ROLLER: "${rol}" giriş yapabilen bir rol değil (amir, yonetici).`);
 
+  // Vardiya başlangıçları, 1. vardiyadan başlayarak: VARDIYA_SAATLERI=07:00,15:00,23:00 (12 saatlik düzende iki saat)
+  const vardiyaBaslari = String(env.VARDIYA_SAATLERI || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(x); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : NaN; });
+  if (vardiyaBaslari.some(Number.isNaN) || vardiyaBaslari.length === 1 || vardiyaBaslari.length > 3 || new Set(vardiyaBaslari).size !== vardiyaBaslari.length) errors.push('VARDIYA_SAATLERI 2 ya da 3 farklı saat olmalı, ör. 07:00,15:00,23:00 (boşsa 08:00,16:00,00:00).');
+  else if (vardiyaBaslari.length && demo) errors.push('VARDIYA_SAATLERI yalnız kurum kurulumunda kullanılır (DEMO_MODE=false).');
+
   const dataDir = resolve(env.DATA_DIR || join(kok, 'tmp', 'data'));
   // Web kancası: olaylar kurumun kendi sistemine (Teams/Power Automate, ERP ara katmanı) imzalı JSON olarak gider. Boşsa kapalı.
   const kanca = kancaAyari(env);
@@ -68,6 +73,7 @@ export function loadConfig(env = process.env) {
     // Kurum kurulumunda "Geri bildirim ver" (ağ isteği yok): kurumun adresine yönlendirir ya da kapatır (.env.example).
     geriBildirim: { adres: String(env.ZIMMET_GERI_BILDIRIM_ADRES || '').trim().replace(/[^A-Za-z0-9.@_+-]/g, ''), kapali: env.ZIMMET_GERI_BILDIRIM === 'kapali' },
     demo,
+    vardiyaBaslari,
     // Demo: her ziyaretçiye ayrı, sentetik verili alan. Son kullanımdan bu kadar saat sonra silinir.
     demoSaat: sayi(env.DEMO_TTL_HOURS, 24, 1, 168),
     demoMax: sayi(env.DEMO_MAX, 200, 1, 5000),

@@ -21,7 +21,7 @@ import { OidcHatasi, STATE_CEREZI, adrestenState, oidcOlustur, rolBul } from './
 import { kancaOlustur } from './kanca.js';
 import { openStore } from './store.js';
 import { FOTO_SINIRI, fotoTemizle, eskiFotolariTemizle } from './foto.js';
-import { AYARLAR, KISILER, ROLLER, demoPin } from '../src/cekirdek/katalog.js';
+import { AYARLAR, KISILER, KOD_BICIMI, ROLLER, demoPin, vardiyaAyarla } from '../src/cekirdek/katalog.js';
 import QRCode from 'qrcode';
 import { anahtarBul, sunulanAnahtar } from './ortak-mcp.js';
 import { trGunu } from '../src/cekirdek/ortak-zaman.js';
@@ -34,12 +34,17 @@ const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', yonetici: 'K-NBOZKURT' };
 
 const SURUM = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
+/** Ekipman adresleri: kod kuralı katalogdan gelir (KOD_BICIMI). */
+const YOL = Object.fromEntries(Object.entries({ ekipman: '/api/ekipman/(KOD)', qr: '/api/qr/(KOD)\\.svg', gecmis: '/api/ekipman/(KOD)/gecmis', durum: '/api/ekipman/(KOD)/durum', kontrol: '/api/ekipman/(KOD)/kontrol' })
+  .map(([ad, y]) => [ad, new RegExp(`^${y.replace('KOD', KOD_BICIMI)}$`)]));
+
 export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = globalThis.fetch }) {
   const BASLANGIC = simdi();
   const ozet = (v) => createHash('sha256').update(String(v)).digest();
   const mcpAnahtarlari = config.mcpAnahtarlari.map((a) => ({ kisi: a.kisi, ozet: ozet(a.anahtar) }));
   const appOrigin = new URL(config.appUrl).origin;
   const tuz = randomBytes(16).toString('hex'); // IP özeti için; yeniden başlatınca değişir (IP hiçbir yere yazılmaz)
+  vardiyaAyarla(config.vardiyaBaslari ?? []);
   const alanlar = config.demo ? alanYoneticisi({ config, simdi, log }) : null;
   const kurumStore = config.demo ? null : openStore(join(config.dataDir, 'zimmet.db'));
   // Web kancası (KANCA_URL): ekipman kullanım dışına düşünce kurumun sistemine (bakım iş emri, Teams).
@@ -403,7 +408,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
 
     // --- Kiosk: ekipman kartı, teslim, iade, benim ekranım ----------------------
     let m;
-    if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})$/.exec(path)) && yontem === 'GET') {
+    if ((m = YOL.ekipman.exec(path)) && yontem === 'GET') {
       if (!kioskAcik) return json(res, 403, { hata: __('Kiosk bağlantısı geçersiz. Ekipmandaki QR kodu okutun.'), kod: 'kiosk_kodu' });
       return json(res, 200, servis.ekipman(m[1], tam));
     }
@@ -457,7 +462,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       res.setHeader('Cache-Control', 'private, max-age=3600');
       return res.end(readFileSync(join(fotoDir, f.dosya)));
     }
-    if ((m = /^\/api\/qr\/([A-Z]{1,2}-\d{2})\.svg$/.exec(path)) && yontem === 'GET') {
+    if ((m = YOL.qr.exec(path)) && yontem === 'GET') {
       if (!ROLLER[oturum.rol].yetki.includes('oku')) return json(res, 403, { hata: __('Bu işlem için yetkin yok.') });
       servis.ekipman(m[1], true); // yoksa 404
       // QR, ekipmanın kiosk sayfasını açar. Kurumda bağlantıya KIOSK_KODU girer (etiketi okutan sicil + PIN ile devam eder).
@@ -484,14 +489,14 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (path === '/api/kalici') return json(res, 200, servis.kalicilar(oturum));
       if (path === '/api/pano') return json(res, 200, servis.pano(oturum));
       if (path === '/api/denetim') return json(res, 200, servis.denetimKaydi(oturum, q));
-      if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/gecmis$/.exec(path))) return json(res, 200, servis.ekipmanDetay(oturum, m[1]));
+      if ((m = YOL.gecmis.exec(path))) return json(res, 200, servis.ekipmanDetay(oturum, m[1]));
       if ((m = /^\/api\/tutanak\/(Z-\d{5,9})$/.exec(path))) return json(res, 200, servis.tutanak(oturum, m[1]));
       return json(res, 404, { hata: __('Bulunamadı.') });
     }
     if (yontem !== 'POST') return json(res, 405, { hata: __('Yöntem desteklenmiyor.') });
     const g = await readJson(req);
-    if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/durum$/.exec(path))) return json(res, 200, servis.durumDegistir(oturum, m[1], g));
-    if ((m = /^\/api\/ekipman\/([A-Z]{1,2}-\d{2})\/kontrol$/.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
+    if ((m = YOL.durum.exec(path))) return json(res, 200, servis.durumDegistir(oturum, m[1], g));
+    if ((m = YOL.kontrol.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
     if ((m = /^\/api\/zimmet\/(Z-\d{5,9})\/kayip$/.exec(path))) {
       const r = servis.kayipKarar(oturum, m[1], g);
       iadeKancasi(r); // "bulundu" da bir iadedir

@@ -6,7 +6,7 @@
 //   kisi   : teslim alan ya da iade eden çalışan. Kioskta her işlemde ayrıca doğrulanır (demoda listeden seçilir,
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
-import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, turBelgeleri, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
+import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, kodGecerli, turBelgeleri, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
 import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 import { trGunu } from '../src/cekirdek/ortak-zaman.js';
@@ -14,7 +14,6 @@ import { trGunu } from '../src/cekirdek/ortak-zaman.js';
 export { KuralHatasi };
 
 const metin = (v, en = 400) => String(v ?? '').trim().slice(0, en);
-const KOD = /^[A-Z]{1,2}-\d{2}$/;
 const ZID = /^Z-\d{5,9}$/;
 
 export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy = 12, saglikGecisGun = 0 }) {
@@ -32,7 +31,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
   };
   const kisiAdi = (kod) => store.get('SELECT ad FROM kisi WHERE kod = ?', kod)?.ad || (kod === 'sistem' ? __('Sistem') : kod);
   const ekipmanAl = (kod) => {
-    if (!KOD.test(String(kod || ''))) throw new KuralHatasi(__('Ekipman kodu geçersiz.'), { durum: 404, kod: 'yok' });
+    if (!kodGecerli(kod)) throw new KuralHatasi(__('Ekipman kodu geçersiz.'), { durum: 404, kod: 'yok' });
     const e = store.get('SELECT * FROM ekipman WHERE kod = ?', kod);
     if (!e) throw new KuralHatasi(__('{0} kayıtlı değil.', [kod]), { durum: 404, kod: 'yok' });
     return e;
@@ -388,7 +387,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const bolge = String(g.bolge || '');
       const bolgedeki = store.all('SELECT kod, tur, durum FROM ekipman WHERE bolge = ? ORDER BY kod', bolge).filter((e) => !turBul(e.tur).kalici);
       if (!bolgedeki.length) throw new KuralHatasi(__('Sayılacak bölge bulunamadı.'), { durum: 404, kod: 'yok' });
-      if (!Array.isArray(g.bulunan) || g.bulunan.length > 200) throw new KuralHatasi(__('Bulunan ekipman listesi gerekli.'));
+      if (!Array.isArray(g.bulunan) || g.bulunan.length > 5000) throw new KuralHatasi(__('Bulunan ekipman listesi gerekli.'));
       const gecerli = new Set(bolgedeki.map((e) => e.kod));
       const bulunan = new Set(g.bulunan.map(String).filter((k) => gecerli.has(k)));
       const acik = new Set(store.all('SELECT ekipman FROM zimmet WHERE iade IS NULL').map((z) => z.ekipman));
@@ -727,7 +726,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     denetimKaydi(oturum, q = {}) {
       yetki(oturum, 'denetim');
       const limit = Math.min(500, Math.max(1, Number(q.limit) || 150));
-      return { kayitlar: store.all('SELECT * FROM denetim ORDER BY id DESC LIMIT ?', limit).map((k) => ({ ...k, kimAd: kisiAdi(k.kim), ayrinti: k.ayrinti ? JSON.parse(k.ayrinti) : null })) };
+      return { kayitlar: store.all('SELECT * FROM denetim ORDER BY id DESC LIMIT ?', limit).map((k) => ({ ...k, ekipmanMi: !!k.nesne && !!store.get('SELECT 1 AS v FROM ekipman WHERE kod = ?', k.nesne), kimAd: kisiAdi(k.kim), ayrinti: k.ayrinti ? JSON.parse(k.ayrinti) : null })) };
     },
 
     /** MCP ve "alabilir mi?" sorusu için: kapılara bakar, hiçbir şey yazmaz. */

@@ -94,6 +94,25 @@ export const VARDIYALAR = [
   { no: 1, bas: 8, bit: 16 }, { no: 2, bas: 16, bit: 24 }, { no: 3, bas: 0, bit: 8 },
 ];
 
+/**
+ * Kurumun vardiya saatleri (VARDIYA_SAATLERI=07:00,15:00,23:00): her saat bir vardiyanın başı, sıradaki vardiya başlayınca
+ * biter. Saatler kodda sabitken 07-15-23 çalışan depoda "önceki vardiyadan kalan" ve vardiya sonu bir saat kayıktı
+ * (AD-08'in türdeşi, 24 Aralık 2026). Demo her zaman 08-16-24'tür (örnek veri öyle üretilir).
+ * @param {number[]} baslar saat olarak (7.5 = 07:30); boşsa varsayılan
+ */
+export function vardiyaAyarla(baslar = []) {
+  const l = baslar.length ? baslar : [8, 16, 0];
+  const sirali = [...l].sort((a, b) => a - b);
+  VARDIYALAR.splice(0, VARDIYALAR.length, ...l.map((bas, i) => { const sonra = sirali[(sirali.indexOf(bas) + 1) % sirali.length]; return { no: i + 1, bas, bit: sonra > bas ? sonra : sonra + 24 }; }));
+}
+
+/**
+ * Ekipman kodu: harf, rakam ve tire, en çok 20 karakter (Kalkan ile aynı). Adres, sayım, QR ve komut satırı aynı kuralı
+ * okur: "1-2 harf + 2 rakam" kuralı bir seriyi 99 ekipmanla sınırlıyordu, T-100 kaydedilemiyordu (ZIM-03).
+ */
+export const KOD_BICIMI = '[A-Z0-9][A-Z0-9-]{0,19}';
+export const kodGecerli = (kod) => new RegExp(`^${KOD_BICIMI}$`).test(String(kod ?? ''));
+
 /** Eşikler. Sahadan gelmeyen sayılar ekranda "varsayılan" diye gösterilir. */
 export const AYARLAR = {
   kayipSaat: 12, // iade edilmeden bu kadar saat geçen vardiyalık zimmet "kayıp şüphesi" olur
