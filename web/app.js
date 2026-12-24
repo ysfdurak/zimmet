@@ -1059,6 +1059,7 @@ function isaretle() {
 // Kurumda giriş yapmadan açılan sayfalar: başlangıç (giriş), ekipman QR sayfası, kiosk ve "üzerimdekiler" (sicil + PIN ile).
 const ACIK_SAYFALAR = ['', 'e', 'kiosk', 'benim'];
 let sira = 0;
+const ANA_BASLIK = document.title;
 // Boş yere dokununca okuyucu alanı odağı kaybeder; okuyucunun ilk karakteri yine ona yazılsın.
 document.addEventListener('keydown', (e) => { if (!document.activeElement?.matches('input, textarea, select, button, a') && e.key.length === 1 && !e.ctrlKey && !e.metaKey) document.querySelector('[data-odak]')?.focus({ preventScroll: true }); });
 
@@ -1083,6 +1084,9 @@ async function yonlendir() {
   }
   if (benim !== sira) return;
   main.replaceChildren(...yeni.childNodes);
+  // Sekme adı sayfayı söyler: birden çok sekmede ve ekran okuyucuda nerede olunduğu anlaşılsın (ZIM-10, 24 Aralık 2026)
+  const bas = main.querySelector('h1') ?? main.querySelector('.kod');
+  document.title = bas && ad ? [bas.textContent, 'Zimmet'].join(' · ') : ANA_BASLIK;
   // Yana kayan tablolar klavyeyle de kaydırılabilsin (WCAG: odaklanabilir kaydırma alanı)
   for (const t of main.querySelectorAll('.tablo-sar:not([tabindex])')) {
     t.tabIndex = 0; t.setAttribute('role', 'region');

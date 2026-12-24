@@ -81,6 +81,9 @@ export function loadConfig(env = process.env) {
     kioskKodu,
     oturumSaat: sayi(env.OTURUM_SAAT, 12, 1, 72),
     dakikalikIstek: sayi(env.DAKIKALIK_ISTEK, 300, 10, 5000), // kurumda herkes aynı NAT IP'sinden gelebilir
+    // Saatlik fotoğraf sınırı (ZIM-06): cihaz (ya da girişli kişi) başına ve aynı dış IP'den gelen girişsiz yüklemelerin toplamı.
+    saatlikFoto: sayi(env.SAATLIK_FOTO, 60, 1, 5000),
+    saatlikFotoAg: sayi(env.SAATLIK_FOTO_AG, 600, 1, 20000),
     // Fotoğraf saklama (kurum): bu kadar günden eski hasar fotoğrafları (ekipman yeniden uygunsa) silinir. 0 = silme.
     fotoSaklamaGun: sayi(env.FOTO_SAKLAMA_GUN, 365, 0, 3650),
     // Periyodik sağlık raporunun önerilen yenileme süresi (ay). Mevzuat maddesi doğrulanamadı: kurum (işyeri hekimi) belirler.

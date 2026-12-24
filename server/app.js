@@ -104,6 +104,35 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   }
 
   /**
+   * Fotoğraf sınırı (ZIM-06, 24 Aralık 2026; Kalkan'daki üç katlı sınırın aynısı). Bütün depo tek dış IP'den çıkar: ağ başına
+   * saatte 30 fotoğraf, vardiya değişiminde ya da etiketteki kodu bilen biri doldurunca fotoğrafı zorunlu hasarlı iadeyi bütün
+   * depoda durduruyordu. Girişli kişi yalnız kendi payından yer, ağ payına takılmaz. Girişsiz yükleme (kiosk) cihaz ve ağ
+   * payından yer; tanınmayan cihaz (çerezsiz ya da çerezi bir saatten yeni) ağ payının en çok yarısını doldurabilir.
+   * Yer gövde okunmadan ayrılır, yükleme tutmazsa geri verilir. Sayaç bellektedir; IP ve cihaz hiçbir kayda yazılmaz.
+   */
+  const SAAT_MS = 3_600_000;
+  const sayac = (anahtar) => { const k = sayaclar.get(anahtar); return k && simdi() - k.bas <= SAAT_MS ? k.n : 0; };
+  function fotoSiniri(req, oturum, kim) {
+    const cihaz = cihazOku(cerezler(req).zimmet_cihaz);
+    const paylar = oturum?.kisi ? [[`foto:k:${oturum.kisi}`, config.saatlikFoto]] : [[`foto:ag:${kim}`, config.saatlikFotoAg],
+      ...(cihaz ? [[`foto:c:${cihaz.no}`, config.saatlikFoto]] : []),
+      ...(cihaz?.tanidik ? [] : [[`foto:yeni:${kim}`, Math.max(1, Math.floor(config.saatlikFotoAg / 2))]])];
+    return {
+      dolu: !testIstekleri.has(req) && paylar.some(([a, s]) => sayac(a) >= s),
+      say: () => { for (const [a, s] of paylar) sinirla(a, s, SAAT_MS, req); },
+      geriVer: () => { for (const [a] of paylar) { const k = sayaclar.get(a); if (k?.n > 0 && !testIstekleri.has(req)) k.n--; } },
+    };
+  }
+  // Cihaz çerezi (kurum): yalnız fotoğraf sınırı için, rastgele ve imzalı; hiçbir kayda yazılmaz.
+  const cihazImza = (no) => createHmac('sha256', tuz).update(no).digest('base64url').slice(0, 22);
+  const cihazYaz = () => { const no = `${randomBytes(12).toString('base64url')}-${simdi().toString(36)}`; return `${no}.${cihazImza(no)}`; };
+  const cihazOku = (v) => {
+    const [no, imza] = String(v || '').split('.');
+    if (!/^[A-Za-z0-9_-]{16}-[0-9a-z]{6,10}$/.test(no) || imza !== cihazImza(no)) return null;
+    return { no, tanidik: simdi() - parseInt(no.slice(17), 36) > SAAT_MS };
+  };
+
+  /**
    * Yalnız BAŞARISIZ denemeyi sayan IP sınırı (giriş, PIN). Kurumda bütün çalışanlar tek dış IP'den (NAT) ya da aynı
    * kiosk tabletinden gelebilir; başarılı girişleri de saymak vardiya başında herkesi kilitliyordu (30 PIN / 15 dk).
    * Kaba kuvvet koruması yanlış tahmin sayısıdır, bu yüzden doğru giriş sayılmaz. Yük testi isteği de sayılır:
@@ -303,6 +332,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
 
     // --- Alan ve oturum gerektirmeyenler ---------------------------------------
     if (path === '/api/oturum' && yontem === 'GET') {
+      if (!config.demo && !cihazOku(cerezler(req).zimmet_cihaz)) cerezYaz(res, 'zimmet_cihaz', cihazYaz(), 90 * 86_400);
       return json(res, 200, { demo: config.demo, alan: !!store && config.demo, oidc: oidc ? { dugme: config.oidc.dugmeMetni } : null, oturum: oturum && { rol: oturum.rol, kisi: oturum.kisi, ad: oturum.ad, rolAd: ROLLER[oturum.rol].ad } });
     }
     if (path === '/api/demo' && yontem === 'POST') {
@@ -443,8 +473,12 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (path === '/api/fotograf' && yontem === 'POST') {
       if (config.demo) throw new KuralHatasi(__('Demoda gerçek fotoğraf yüklenmez; hazır sahne görsellerinden seçin.'));
       if (!oturum && String(sorgu.get('k') || '') !== config.kioskKodu) return json(res, 403, { hata: __('Yükleme bağlantısı geçersiz.') });
-      if (!sinirla(`foto:${kim}`, 30, 3_600_000, req)) return json(res, 429, { hata: __('Bu saat içinde çok sayıda fotoğraf yüklendi.') });
-      const { tur, veri } = fotoTemizle(await govdeOku(req, FOTO_SINIRI));
+      const sinir = fotoSiniri(req, oturum, kim);
+      if (sinir.dolu) return json(res, 429, { hata: __('Bu saat içinde çok sayıda fotoğraf yüklendi. Amir kendi hesabıyla girip iadeyi fotoğrafıyla yapabilir.'), kod: 'sinir' });
+      sinir.say();
+      let temiz;
+      try { temiz = fotoTemizle(await govdeOku(req, FOTO_SINIRI)); } catch (err) { sinir.geriVer(); throw err; }
+      const { tur, veri } = temiz;
       const id = store.sonrakiId('fotograf', 'F-', 5);
       writeFileSync(join(fotoDir, `${id}.${tur}`), veri, { mode: 0o600 });
       store.run("INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, 'bekleyen', 'bekleyen', NULL, ?, ?, ?)", id, `${id}.${tur}`, simdi(), oturum?.kisi ?? null);

@@ -44,6 +44,7 @@ curl -s http://127.0.0.1:8080/healthz
 | `OIDC_*` | İsteğe bağlı: kurum hesabıyla giriş |
 | `VARDIYA_SAATLERI` | İsteğe bağlı: vardiyaların başlangıcı, 1. vardiyadan başlayarak (`07:00,15:00,23:00`; iki vardiyada `08:00,20:00`). Boşsa 08-16-24. Vardiya sonu, "önceki vardiyadan kalan" ve vardiya başı kontrol listesi buna göre işler |
 | `DAKIKALIK_ISTEK` | Aynı dış IP'den dakikada en çok istek (varsayılan 2000: vardiya başında bütün kiosklar tek IP'den görünür) |
+| `SAATLIK_FOTO`, `SAATLIK_FOTO_AG` | Saatte en çok hasar fotoğrafı: cihaz ya da girişli kişi başına (60) ve kioskların toplamı (600). Girişli amir toplam sınıra takılmaz |
 | `SAGLIK_RAPORU_AY` | İsteğe bağlı (varsayılan 12): periyodik sağlık raporu girilirken önerilen yenileme süresi, ay. Süreyi kurum (işyeri hekimi) belirler |
 | `SAGLIK_GECIS_GUN` | İsteğe bağlı (varsayılan 30, 0-365): sağlık raporu geçiş süresi, gün. Kural kurumda ilk devreye girdiği günden (yükseltme ya da yeni kurulum günü) bu kadar gün, raporu eksik ya da süresi dolmuş operatöre forklift ve reach truck **verilir, uyarı çıkar**; süre bitince verilmez. `0` = hemen zorunlu |
 
