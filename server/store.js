@@ -130,7 +130,18 @@ function gocler(db) {
 // Geçici kipte açılış+sorgu+kapanış 1,4 ms → 0,14 ms. Kurum dosyası ve vitrin WAL + tam eşitlemede kalır (veri kaybı olmasın).
 const AYAR = 'PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;';
 const AYAR_KALICI = `PRAGMA journal_mode = WAL; ${AYAR}`;
-const AYAR_GECICI = `PRAGMA journal_mode = TRUNCATE; PRAGMA synchronous = OFF; ${AYAR}`;
+// Demo alanında okuma işletim sisteminin sayfa önbelleğinden, bellek eşlemesiyle (mmap) yapılır; SQLite'ın kendi sayfa
+// önbelleği küçük tutulur (25 Aralık 2026). Varsayılanda her açık alan dosyasının bir kopyasını da kendi önbelleğinde
+// tutuyordu (alan başına ~0,2-0,3 MB, 200 alanda ~50 MB): aynı sayfalar iki kez bellekteydi ve kabın 384 MB sınırında
+// işletim sisteminin önbelleğinden düşüyordu. Önbellekten düşen sayfa yeniden açılışta diskten okunur ve olay döngüsünü
+// bloklar: SQLite'ın kendi okuması 4 KB'lık ayrı istekler, mmap'te eksik sayfa komşularıyla tek okumada gelir. Yerel ölçüm
+// (ortak yük testinin zimmet kaydı, 384 MB cgroup, disk 1000 IOPS): eski p95 902 ms, yalnız küçük önbellek 345 ms, küçük
+// önbellek + mmap 50 ms. Kurum dosyası ve vitrin varsayılanda kalır (tek dosya, önbellek sığar).
+// Yeni demo dosyası 1 KB'lık sayfalarla kurulur (page_size yalnız boş dosyada etkili): 25 tablo ve dizinin çoğu birkaç
+// satırlık, her biri en az bir sayfa tutuyordu. Dosya ~372 → ~268 KB, ekran sorguları aynı hızda (Node 26, 3 ölçüm).
+// Ortak yük testinde 1000 etkin ziyaretçinin dosyaları belleğe ne kadar sığarsa o kadar az disk okunur: aynı gece Kalkan
+// (~200 KB'lık dosya) disk beklemesi 6-8 ile yeşil, Zimmet (~372 KB) 3-18 arasında gidip geliyordu.
+const AYAR_GECICI = `PRAGMA page_size = 1024; PRAGMA journal_mode = TRUNCATE; PRAGMA synchronous = OFF; PRAGMA cache_size = -64; PRAGMA mmap_size = 8388608; ${AYAR}`;
 
 // Şeması güncel dosyada tablo ve göç denetimi atlanır: yük testi profilinde (15 Aralık 2026) bir alanı yeniden açmak
 // işlemcinin %19'uydu, çoğu 20 "CREATE … IF NOT EXISTS" satırının her açılışta yeniden derlenmesiydi. Dosyanın hangi şemayla
