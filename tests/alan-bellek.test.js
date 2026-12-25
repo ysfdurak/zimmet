@@ -25,7 +25,10 @@ test('demo alanı okumayı işletim sisteminin önbelleğinden yapar; kurum dosy
     assert.ok(demo.db.prepare('PRAGMA mmap_size').get().mmap_size >= 2 * statSync(join(d, 'demo', `${id}.db`)).size, 'mmap sınırı dosyanın büyümesine yer bırakır');
     assert.ok(demo.db.prepare('PRAGMA cache_size').get().cache_size >= -128, 'demo alanının kendi sayfa önbelleği küçük (≤128 KB)');
     assert.ok(demo.db.prepare('PRAGMA mmap_size').get().mmap_size >= 4 * 1024 * 1024, 'demo alanı bellek eşlemesiyle okunur (dosyanın tamamı sığmalı)');
+    assert.equal(demo.db.prepare('PRAGMA page_size').get().page_size, 1024, 'yeni demo dosyası küçük sayfalı (dosya ~%28 küçük)');
+    assert.ok(statSync(join(d, 'demo', `${id}.db`)).size <= 300 * 1024, 'örnek veriyle dolu demo dosyası ≤ 300 KB');
     assert.equal(kurum.db.prepare('PRAGMA mmap_size').get().mmap_size, 0, 'kurum dosyası mmap kullanmaz');
+    assert.equal(kurum.db.prepare('PRAGMA page_size').get().page_size, 4096, 'kurum dosyası varsayılan sayfa boyunda');
     assert.equal(kurum.db.prepare('PRAGMA cache_size').get().cache_size, -2000, 'kurum dosyası varsayılan önbellekte');
   } finally { alanlar.kapat(); kurum.close(); rmSync(d, { recursive: true, force: true }); }
 });
