@@ -25,6 +25,11 @@ export function loadConfig(env = process.env) {
   } catch {
     errors.push('APP_URL geçerli bir adres olmalı (ör. https://zimmet.ysfdurak.com/).');
   }
+  // Kip açıkça yazılır (26 Aralık 2026): eskiden ayar yoksa demo açılırdı; elle kurulumda unutulan ayar uygulamayı girişsiz
+  // açardı. Artık ayarsız başlamaz. Aşağıdaki denetimler eskisi gibi hesaplanır ki tek hata yerine hepsi birden görünsün.
+  if (env.DEMO_MODE !== 'true' && env.DEMO_MODE !== 'false') {
+    errors.push('DEMO_MODE yazılmamış. Örnek veriyle denemek için: npm run demo (ya da DEMO_MODE=true). Kurum kurulumu için: DEMO_MODE=false. Ayar unutulunca uygulama girişsiz açılmasın diye varsayılan yok.');
+  }
   const demo = env.DEMO_MODE !== 'false';
   const kioskKodu = String(env.KIOSK_KODU || '').trim();
   // Kurum kurulumunda kiosk (giriş yapmadan teslim/iade) QR'daki bu kodla açılır; ayrıca her işlemde sicil + PIN istenir.

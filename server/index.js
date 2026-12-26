@@ -8,7 +8,8 @@ import { createApp } from './app.js';
 import { ACIK_EN_COK, onbellegeSigmaz } from './alanlar.js';
 
 const log = (msg) => console.log(`${new Date().toISOString()} ${msg}`);
-const config = loadConfig();
+// `npm run demo` (node server/index.js --demo): ayar dosyası olmadan örnek veriyle açar; DEMO_MODE yazılıysa ona dokunmaz.
+const config = loadConfig(process.argv.includes('--demo') ? { DEMO_MODE: 'true', ...process.env } : process.env);
 if (config.errors.length) {
   console.error('Zimmet başlatılamadı, ayarları kontrol et:\n - ' + config.errors.join('\n - '));
   process.exit(1);

@@ -6,7 +6,8 @@
   "description": "Zimmet: paylaşımlı depo ekipmanının (terminal, telsiz, forklift anahtarı, kemer) vardiyalık teslim ve iadesi; belge, kontrol listesi ve hasar sicili (web + MCP).",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "start:dev": "DATA_DIR=./tmp/data APP_URL=http://localhost:8080/ DAKIKALIK_ISTEK=2000 DEMO_PER_IP_HOUR=100 node --disable-warning=ExperimentalWarning server/index.js",
+    "demo": "node --disable-warning=ExperimentalWarning server/index.js --demo",
+    "start:dev": "DATA_DIR=./tmp/data APP_URL=http://localhost:8080/ DAKIKALIK_ISTEK=2000 DEMO_PER_IP_HOUR=100 node --disable-warning=ExperimentalWarning server/index.js --demo",
     "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=60000 tests/*.test.js"
   },
   "dependencies": {

@@ -45,8 +45,8 @@ test('ayar: SAGLIK_GECIS_GUN kurumda varsayılan 30, 0 = hemen zorunlu, demoda h
   assert.equal(loadConfig({ ...kurum, SAGLIK_GECIS_GUN: '0' }).saglikGecisGun, 0);
   assert.equal(loadConfig({ ...kurum, SAGLIK_GECIS_GUN: '45' }).saglikGecisGun, 45);
   assert.equal(loadConfig({ ...kurum, SAGLIK_GECIS_GUN: '-5' }).saglikGecisGun, 0);
-  assert.equal(loadConfig({}).saglikGecisGun, 0, 'demo');
-  assert.equal(loadConfig({ SAGLIK_GECIS_GUN: '30' }).saglikGecisGun, 0, 'demoda ayar yok sayılır');
+  assert.equal(loadConfig({ DEMO_MODE: 'true' }).saglikGecisGun, 0, 'demo');
+  assert.equal(loadConfig({ DEMO_MODE: 'true', SAGLIK_GECIS_GUN: '30' }).saglikGecisGun, 0, 'demoda ayar yok sayılır');
   assert.equal(kurallar.gecisDurumu?.(NaN, 30, Date.now())?.aktif, false);
 });
 

@@ -17,7 +17,7 @@ const kimlik = (sicil) => ({ sicil, pin: demoPin(sicil) });
 
 async function sunucu(env, simdi) {
   const dataDir = mkdtempSync(join(tmpdir(), 'zimmet-api-'));
-  const config = loadConfig({ DATA_DIR: dataDir, APP_URL: 'http://127.0.0.1/', ...env });
+  const config = loadConfig({ DEMO_MODE: 'true', DATA_DIR: dataDir, APP_URL: 'http://127.0.0.1/', ...env });
   assert.deepEqual(config.errors, []);
   const app = createApp({ config, ...(simdi ? { simdi } : {}) });
   const srv = createServer(app.handle);
