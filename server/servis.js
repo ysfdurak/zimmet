@@ -46,8 +46,23 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
   // Geçerli belge en uzak bitişli değil, iptal edilmemiş SON kayıttır (ZIM-02, 24 Aralık 2026): yanlış yılla girilen belge (2035),
   // doğrusu girilse de kapıyı yıllarca açık tutuyordu.
   const sonBelge = (kisi, tur) => store.get('SELECT tur, bitis, belge_no FROM belge WHERE kisi = ? AND tur = ? AND iptal IS NULL ORDER BY tarih DESC, id DESC LIMIT 1', kisi, tur);
+  // Geçerli belgeler tek sorguda (sonBelge ile aynı kural: iptal edilmemiş son kayıt). 24 Aralık 2026 gece yük testi: kişi × belge
+  // türü başına ayrı sorgu teslimde 8, vardiya ve belge ekranında kişi sayısının 4-5 katı sorgu demekti; işlemci doyunca demo alanı
+  // önbelleği boşaldı ve p95 11 ms → 433 ms oldu. Sorgu sayısı veriden bağımsız kalır (tests/sorgu-butcesi.test.js).
+  const SON_BELGELER = 'SELECT kisi, tur, bitis, belge_no FROM (SELECT kisi, tur, bitis, belge_no, ROW_NUMBER() OVER (PARTITION BY kisi, tur ORDER BY tarih DESC, id DESC) AS sira FROM belge WHERE iptal IS NULL) WHERE sira = 1';
+  const KISININ_SON_BELGELERI = 'SELECT kisi, tur, bitis, belge_no FROM (SELECT kisi, tur, bitis, belge_no, ROW_NUMBER() OVER (PARTITION BY kisi, tur ORDER BY tarih DESC, id DESC) AS sira FROM belge WHERE iptal IS NULL AND kisi = ?) WHERE sira = 1';
+  const belgeSatiri = (r) => ({ tur: r.tur, bitis: r.bitis, belge_no: r.belge_no });
+  /** Bütün kişilerin geçerli belgeleri: (kisi, tur) → satır ya da undefined. */
+  const belgeHaritasi = () => {
+    const h = new Map();
+    for (const r of store.all(SON_BELGELER)) h.set(`${r.kisi}\u0000${r.tur}`, belgeSatiri(r));
+    return (kisi, tur) => h.get(`${kisi}\u0000${tur}`);
+  };
   /** Kişinin geçerli belgeleri: her türden en çok bir satır (kapı ve yaklaşan uyarısı bunlara bakar). */
-  const belgeleri = (kisi) => belgeTurleri.map((b) => sonBelge(kisi, b.kod)).filter(Boolean);
+  const belgeleri = (kisi) => {
+    const h = new Map(store.all(KISININ_SON_BELGELERI, kisi).map((r) => [r.tur, belgeSatiri(r)]));
+    return belgeTurleri.map((b) => h.get(b.kod)).filter(Boolean);
+  };
   const fotolar = (sahipTur, sahipId) => store.all('SELECT id, sahne, dosya, tarih FROM fotograf WHERE sahip_tur = ? AND sahip_id = ? ORDER BY tarih', sahipTur, sahipId)
     .map((f) => ({ id: f.id, tarih: f.tarih, sahne: f.sahne, url: f.sahne ? `sahne/${f.sahne}.svg` : f.dosya ? `api/fotograf/${f.id}` : null, silindi: !f.sahne && !f.dosya }));
 
@@ -107,9 +122,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
   const kapanmamisAriza = (e) => !!turBul(e.tur).arac && !!store.get("SELECT 1 FROM olay WHERE ekipman = ? AND tur = 'kullanim_disi' AND tarih > coalesce((SELECT max(tarih) FROM olay WHERE ekipman = ? AND tur = 'geri_acildi'), 0)", e.kod, e.kod);
 
   /** Ekipmanın kioskta görünen hali. tam: kimin elinde olduğu adıyla (amir, yönetici ve demo). */
-  function ekipmanKarti(e, tam) {
+  /** Açık zimmetler ekipman koduna göre (kişi adıyla): liste ekranları ekipman başına ayrı sorgu atmasın. */
+  const acikHaritasi = () => new Map(store.all('SELECT z.*, k.ad AS kisi_ad FROM zimmet z LEFT JOIN kisi k ON k.kod = z.kisi WHERE z.iade IS NULL').map((z) => [z.ekipman, z]));
+  /** z: ekipmanın açık zimmeti (liste ekranı acikHaritasi'ndan verir; null = yok); verilmezse sorulur. */
+  function ekipmanKarti(e, tam, z = acikZimmet(e.kod)) {
     const tur = turBul(e.tur);
-    const z = acikZimmet(e.kod);
     const kontrol = kontrolu(e);
     const lb = !!z && bekliyor(z, tur);
     const gorunen = gorunenDurum({ durum: e.durum, kontrol, kimde: z && { kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()), listeBekliyor: lb, onceki: z.alis < vardiyaOf(simdi()).bas } });
@@ -118,7 +135,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       gorunen, gorunenAd: GORUNEN_DURUMLAR[gorunen],
       kontrol, sonKontrol: e.son_uygunsuz ?? e.son_kontrol, sonRapor: e.son_uygunsuz ? { uygunsuz: true, no: e.uygunsuz_rapor } : raporOku(e.son_rapor),
       belge: tur.belge ? { kod: tur.belge, ad: belgeTuruBul(tur.belge).ad } : null, belgeler: turBelgeleri(tur).map((k) => ({ kod: k, ad: belgeTuruBul(k).ad })), liste: tur.liste, kalici: tur.kalici,
-      kimde: z ? { zimmet: z.id, kisi: tam ? z.kisi : undefined, ad: tam ? kisiAdi(z.kisi) : undefined, alis: z.alis, kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()), listeBekliyor: lb } : null,
+      kimde: z ? { zimmet: z.id, kisi: tam ? z.kisi : undefined, ad: tam ? (z.kisi_ad ?? kisiAdi(z.kisi)) : undefined, alis: z.alis, kalici: !!z.kalici, kayip: kayipSuphesi(z, simdi()), listeBekliyor: lb } : null,
     };
   }
 
@@ -171,7 +188,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
 
     /** Kiosk ekipman ızgarası (QR okutmanın demo karşılığı). */
     kiosk(tam) {
-      return { ekipmanlar: store.all('SELECT * FROM ekipman ORDER BY tur, kod').map((e) => ekipmanKarti(e, tam)) };
+      const acik = acikHaritasi();
+      return { ekipmanlar: store.all('SELECT * FROM ekipman ORDER BY tur, kod').map((e) => ekipmanKarti(e, tam, acik.get(e.kod) ?? null)) };
     },
     ekipman(kod, tam) { return ekipmanKarti(ekipmanAl(kod), tam); },
 
@@ -289,8 +307,9 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const kisi = kisiAl(kisiKod), an = simdi();
       const acik = store.all('SELECT z.id, z.ekipman, z.alis, z.kalici, z.tutanak, z.iade, z.liste_tarihi, e.ad, e.tur FROM zimmet z JOIN ekipman e ON e.kod = z.ekipman WHERE z.kisi = ? AND z.iade IS NULL ORDER BY z.alis', kisi.kod)
         .map(({ liste_tarihi, ...z }) => ({ ...z, kalici: !!z.kalici, kayip: kayipSuphesi(z, an), turAd: turBul(z.tur).ad, listeBekliyor: bekliyor({ ...z, liste_tarihi }, turBul(z.tur)) }));
+      const gecerli = new Map(belgeleri(kisi.kod).map((s) => [s.tur, s]));
       const belgeler = belgeTurleri.map((b) => {
-        const s = sonBelge(kisi.kod, b.kod);
+        const s = gecerli.get(b.kod);
         return { tur: b.kod, ad: b.ad, bitis: s?.bitis ?? null, ...belgeDurumu(s, an) };
       });
       const son = store.all('SELECT z.id, z.ekipman, z.alis, z.iade, z.iade_durumu FROM zimmet z WHERE z.kisi = ? AND z.iade IS NOT NULL ORDER BY z.alis DESC LIMIT 10', kisi.kod)
@@ -305,11 +324,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     /** Vardiya amirinin ekranı: şu an sahada ne var, ne eksik, kim neden alamadı. */
     vardiya(oturum) {
       yetki(oturum, 'vardiya');
-      const an = simdi(), v = vardiyaOf(an), kapsam = kisiKapsami(oturum), gecis = saglikGecisi();
+      const an = simdi(), v = vardiyaOf(an), kapsam = kisiKapsami(oturum), gecis = saglikGecisi(), sonB = belgeHaritasi();
       // Geçiş süresinde sağlık raporu eksik ya da dolmuş kişi (kişi satırıdır: amir yalnız kendi vardiyası için görür)
       const gecisEksigi = (kisi) => {
         if (!gecis.aktif) return null;
-        const d = belgeDurumu(sonBelge(kisi, gecis.belge), an);
+        const d = belgeDurumu(sonB(kisi, gecis.belge), an);
         return d.durum === 'yok' || d.durum === 'doldu' ? { durum: d.durum, kalanGun: gecis.kalanGun } : null;
       };
       // Açık zimmetler ekipman listesidir (herkese açık). vardiyaDisi: kişi kendi vardiyası dışında almış (fazla mesai olabilir;
@@ -328,11 +347,11 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const belgeUyari = [];
       for (const k of store.all("SELECT kod, ad, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY ad").filter((k) => kapsamda(kapsam, k.vardiya))) {
         for (const b of belgeTurleri) {
-          const s = sonBelge(k.kod, b.kod);
+          const s = sonB(k.kod, b.kod);
           // Geçiş süresinde: forklift operatör belgesi olup sağlık raporu hiç girilmemiş kişi de listelenir ("eksik, geçiş: X gün")
           const gecisli = gecis.aktif && b.kod === gecis.belge;
           if (!s) {
-            if (gecisli && sonBelge(k.kod, 'forklift')) belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: null, durum: 'yok', kalanGun: null, gecisKalanGun: gecis.kalanGun });
+            if (gecisli && sonB(k.kod, 'forklift')) belgeUyari.push({ kisi: k.kod, ad: k.ad, vardiya: k.vardiya, tur: b.kod, belgeAd: b.ad, bitis: null, durum: 'yok', kalanGun: null, gecisKalanGun: gecis.kalanGun });
             continue;
           }
           const d = belgeDurumu(s, an);
@@ -436,7 +455,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       yetki(oturum, 'oku');
       const an = simdi();
       const hasar = new Map(store.all("SELECT ekipman, count(*) n FROM olay WHERE tur IN ('hasar', 'eksik') AND tarih > ? GROUP BY ekipman", an - 60 * GUN).map((r) => [r.ekipman, r.n]));
-      return { ekipmanlar: store.all('SELECT * FROM ekipman ORDER BY tur, kod').map((e) => ({ ...ekipmanKarti(e, true), hasar60: hasar.get(e.kod) || 0 })) };
+      const acik = acikHaritasi();
+      return { ekipmanlar: store.all('SELECT * FROM ekipman ORDER BY tur, kod').map((e) => ({ ...ekipmanKarti(e, true, acik.get(e.kod) ?? null), hasar60: hasar.get(e.kod) || 0 })) };
     },
 
     /** Ekipmanın geçmişi: hareketler, olaylar, fotoğraflar. Sicil ekipmana bağlıdır, kişiye değil. */
@@ -595,15 +615,15 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     /** Belge tablosu: kişi × belge türü. */
     belgeler(oturum) {
       yetki(oturum, 'oku');
-      const an = simdi(), kapsam = kisiKapsami(oturum), gecis = saglikGecisi();
+      const an = simdi(), kapsam = kisiKapsami(oturum), gecis = saglikGecisi(), sonB = belgeHaritasi();
       return {
         turler: belgeTurleri, kapsam: kapsamBilgisi(kapsam), saglikGecisi: gecis,
         kisiler: store.all("SELECT kod, ad, sicil, vardiya FROM kisi WHERE aktif = 1 AND rol = 'calisan' ORDER BY vardiya, ad").filter((k) => kapsamda(kapsam, k.vardiya)).map((k) => ({
           ...k, belgeler: Object.fromEntries(belgeTurleri.map((b) => {
-            const s = sonBelge(k.kod, b.kod), d = belgeDurumu(s, an);
+            const s = sonB(k.kod, b.kod), d = belgeDurumu(s, an);
             // gecisKalanGun: geçiş süresinde eksik ya da dolmuş sağlık raporu teslimi durdurmuyor (kaç gün kaldı)
             // (yalnız forklift operatör belgesi olan kişide; Vardiya ekranındaki liste ile aynı ölçüt)
-            const gk = gecis.aktif && b.kod === gecis.belge && (d.durum === 'yok' || d.durum === 'doldu') && sonBelge(k.kod, 'forklift') ? gecis.kalanGun : null;
+            const gk = gecis.aktif && b.kod === gecis.belge && (d.durum === 'yok' || d.durum === 'doldu') && sonB(k.kod, 'forklift') ? gecis.kalanGun : null;
             return [b.kod, { bitis: s?.bitis ?? null, no: s?.belge_no ?? null, ...d, ...(gk != null ? { gecisKalanGun: gk } : {}) }];
           })),
         })),

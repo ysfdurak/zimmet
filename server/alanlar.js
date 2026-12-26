@@ -26,6 +26,12 @@ export const ACIK_EN_COK = 200;
 // ~0,45-0,6 MB olduğu için sınır 384 MB'ta büyütülemiyor; canlıda DEMO_MAX 200 = ACIK_EN_COK, hepsi sığar. Gece yük testi
 // DEMO_MAX=5000 ile 1000 ziyaretçiyi aynı anda açık tutuyordu (19 Aralık, komşu kipi p95 535 ms): sunucu açılışta uyarır,
 // TANI satırı istek ve yeniden açılış sayısını yazar.
+// 25 Aralık 2026 (ortak yük testi aynı kodla bir koşuda p95 24 ms, ötekinde 700 ms): yeniden açılışın asıl bedeli işlemci
+// değil diskti. Açık alanların SQLite önbellekleri dosyaların kopyasını tutup kabın belleğini doldurunca dosya sayfaları
+// işletim sisteminin önbelleğinden düşüyor, yeniden açılan alan diskten sayfa sayfa okunuyordu; istek uzadıkça ziyaretçinin
+// ardışık istekleri arasında alan önbellekten düşüyor, yeniden açılış %13 → %90 (geri besleme). Demo alanı artık mmap +
+// küçük sayfa önbelleğiyle açılır (store.js › AYAR_GECICI): alan başına ~0,57 → ~0,43 MB, eksik sayfa tek okumada gelir.
+// Koruma: tests/alan-bellek.test.js (bağlantı ayarı ve alan başına bellek bütçesi); TANI satırında disk_okuma.
 
 /** DEMO_MAX bellekte açık tutulabilen alandan büyük mü? (sunucu açılışta uyarır) */
 export const onbellegeSigmaz = (demoMax) => demoMax > ACIK_EN_COK;

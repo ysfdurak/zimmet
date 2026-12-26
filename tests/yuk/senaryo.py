@@ -4,7 +4,7 @@ Ağırlıklar (alan uzmanı gözüyle): çalışanlar kioskta ekipman alır, kon
 vardiya amiri sahadakilere ve hasar siciline bakar, dolap sayımı yapar; yönetici panoya arada bir bakar.
 Çalıştırma: python ../ysfdurak.com/sablonlar/kurum-paketi/yuk/tarayici.py --senaryo tests/yuk/senaryo.py ...
 Kurum kipi (tek veritabanı, her teslim ve iadede sicil + PIN): YUK_KURUM_PAROLA, YUK_KIOSK_KODU ve YUK_PIN verilirse
-çalışan kiosku QR bağlantısıyla (?k=) açar, rastgele bir sicille (20001-20600) PIN girer; amir ve yönetici
+çalışan kiosku QR bağlantısıyla (?k=) açar, rastgele bir sicille (20001-21000) PIN girer; amir ve yönetici
 yuk-<rol>@firma.test ile giriş yapar (hesaplar ve PIN'ler: tools/yuk-kurum-tohum.mjs).
 """
 import os
@@ -38,7 +38,7 @@ def basla(sayfa, adres, rol):
     ADRES[id(sayfa)] = adres
     if KURUM_PAROLA:
         if rol == "calisan":
-            SICIL[id(sayfa)] = str(random.randint(20001, 20600))
+            SICIL[id(sayfa)] = str(random.randint(20001, 21000))
             sayfa.goto(adres + f"#/kiosk?k={KIOSK}")
             sayfa.wait_for_selector("a.ekipman-kutu")
             return
