@@ -17,7 +17,7 @@ const kimlik = (sicil) => ({ sicil, pin: demoPin(sicil) });
 
 async function sunucu(env, simdi) {
   const dataDir = mkdtempSync(join(tmpdir(), 'zimmet-api-'));
-  const config = loadConfig({ DATA_DIR: dataDir, APP_URL: 'http://127.0.0.1/', ...env });
+  const config = loadConfig({ DEMO_MODE: 'true', DATA_DIR: dataDir, APP_URL: 'http://127.0.0.1/', ...env });
   assert.deepEqual(config.errors, []);
   const app = createApp({ config, ...(simdi ? { simdi } : {}) });
   const srv = createServer(app.handle);
@@ -98,7 +98,16 @@ test('demo: teslim kapıları, hasarlı iade, amir kararı, roller', async (t) =
   assert.equal((await s.istek(`/api/zimmet/${ts03.id}/kayip`, { govde: { karar: 'kayip', not: 'Rampa ve dolaplar arandı.', fotolar: ['bos-dolap'] } })).veri.durum, 'kayip');
   assert.equal((await s.istek('/api/ekipman/TS-03')).veri.durum, 'kayip');
   assert.equal((await s.istek('/api/ekipman/FL-02/durum', { govde: { durum: 'uygun', not: 'kısa' } })).durum, 400);
+  // Kullanım dışı aracı amir de yönetici de açamaz; yalnız İSG uzmanı (saha kararı, 25 Aralık 2026)
+  for (const rol of ['amir', 'yonetici']) {
+    await s.istek('/api/rol', { govde: { rol } });
+    const r = await s.istek('/api/ekipman/FL-02/durum', { govde: { durum: 'uygun', not: 'Lastik değişti, denendi.' } });
+    assert.deepEqual([r.durum, r.veri.kod], [403, 'isg_onayi'], rol);
+  }
+  await s.istek('/api/rol', { govde: { rol: 'isg' } });
   assert.equal((await s.istek('/api/ekipman/FL-02/durum', { govde: { durum: 'uygun', not: 'Lastik değişti, denendi.' } })).veri.durum, 'uygun');
+  assert.equal((await s.istek('/api/vardiya')).durum, 403, 'İSG uzmanı kişi satırı taşıyan Vardiya ekranını görmez');
+  await s.istek('/api/rol', { govde: { rol: 'amir' } });
   assert.equal((await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'kullanim_disi', not: 'Deneme amaçlı kapatma' } })).durum, 200);
   assert.equal((await s.istek('/api/ekipman/YK-02/durum', { govde: { durum: 'uygun', not: 'Geri açılıyor ama kontrol yok' } })).veri.kod, 'kontrol', 'kontrolü geçmiş ekipman geri açılmaz');
   const bugun = new Date(gunduz.getTime() + 3 * 3600e3).toISOString().slice(0, 10); // sunucunun sabit saatiyle aynı gün (gece 21:00 UTC sonrası test kırılıyordu)

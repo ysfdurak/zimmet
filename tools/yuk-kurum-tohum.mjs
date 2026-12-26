@@ -40,7 +40,9 @@ for (let s = ilk; s <= son; s++) {
 }
 db.run("UPDATE kisi SET eposta = 'yuk-amir@firma.test', parola = ? WHERE kod = 'K-AKOC'", app.parolaOzeti(parola));
 db.run("UPDATE kisi SET eposta = 'yuk-yonetici@firma.test', parola = ? WHERE kod = 'K-NBOZKURT'", app.parolaOzeti(parola));
+// İSG uzmanı (0.8.0): kullanım dışı aracı yalnız o açar; senaryo ve rol × ekran testi onun ekranlarını da dener.
+db.run("UPDATE kisi SET eposta = 'yuk-isg@firma.test', parola = ? WHERE kod = 'K-ESAHIN'", app.parolaOzeti(parola));
 const n = db.get("SELECT COUNT(*) AS n FROM kisi WHERE rol = 'calisan'").n;
-console.log(`Kurum yük testi verisi hazır: ${n} çalışana PIN, amir ve yönetici hesabı.`);
+console.log(`Kurum yük testi verisi hazır: ${n} çalışana PIN, amir, İSG uzmanı ve yönetici hesabı.`);
 app.kapat();
 process.exit(0);

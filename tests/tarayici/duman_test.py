@@ -10,7 +10,7 @@ adres = (sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8080/").rstrip(
 cikti = Path(__file__).resolve().parents[2] / "docs" / "ekranlar"
 cikti.mkdir(parents=True, exist_ok=True)
 SAYFALAR = [("calisan", "#/kiosk", "Ekipman al"), ("calisan", "#/benim", "Üzerimdekiler"), ("amir", "#/vardiya", "Vardiya"), ("amir", "#/envanter", "Envanter"),
-            ("amir", "#/hasar", "Hasar sicili"), ("amir", "#/ekipman/T-07", "T-07"), ("amir", "#/sayim", "Dolap sayımı"), ("yonetici", "#/pano", "Pano"), ("yonetici", "#/belgeler", "Yetki belgeleri")]
+            ("amir", "#/hasar", "Hasar sicili"), ("amir", "#/ekipman/T-07", "T-07"), ("amir", "#/sayim", "Dolap sayımı"), ("isg", "#/onay", "Araç onayı"), ("yonetici", "#/pano", "Pano"), ("yonetici", "#/belgeler", "Yetki belgeleri")]
 
 import json as _json
 import re as _re

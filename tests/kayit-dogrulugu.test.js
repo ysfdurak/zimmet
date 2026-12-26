@@ -7,7 +7,7 @@ import { alaniDoldur } from '../src/cekirdek/uretici.js';
 import { servisOlustur } from '../server/servis.js';
 import { turBul } from '../src/cekirdek/katalog.js';
 
-const AMIR = { rol: 'amir', kisi: 'K-AKOC' }, YON = { rol: 'yonetici', kisi: 'K-NBOZKURT' };
+const ISG = { rol: 'isg', kisi: 'K-ESAHIN' }, AMIR = { rol: 'amir', kisi: 'K-AKOC' }, YON = { rol: 'yonetici', kisi: 'K-NBOZKURT' };
 const SAATLER = { 'gece 01:30': Date.UTC(2026, 11, 16, 22, 30), 'gündüz 14:00': Date.UTC(2026, 11, 17, 11), 'gece 23:50': Date.UTC(2026, 11, 17, 20, 50) }; // hepsi 17.12.2026
 const gun = (t) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
 
@@ -38,7 +38,7 @@ herSaatte('P01 uygunsuz periyodik kontrol onarım notuyla açılmaz; yalnız yen
   assert.throws(() => servis.durumDegistir(AMIR, kod, { durum: 'uygun', not: 'Denendi sorun yok' }), /yeni bir uygun kontrol/);
   assert.equal(servis.teslimKontrolu('K-O02', kod).kapi, 1);
   servis.kontrolKaydet(AMIR, kod, { tarih: gun(simdi), not: 'Zincir değişti', ...uygunRapor });
-  assert.equal(servis.durumDegistir(AMIR, kod, { durum: 'uygun', not: 'Zincir değişti, kontrol uygun' }).kontrol.durum, 'zamaninda', 'aynı gün yeniden kontrol sayılır');
+  assert.equal(servis.durumDegistir(ISG, kod, { durum: 'uygun', not: 'Zincir değişti, kontrol uygun' }).kontrol.durum, 'zamaninda', 'aynı gün yeniden kontrol sayılır');
   // Örnek verideki FL-07 de uygunsuz kontrolden kapalı
   assert.equal(servis.ekipman('FL-07', true).kontrol.durum, 'uygunsuz');
   assert.throws(() => servis.durumDegistir(AMIR, 'FL-07', { durum: 'uygun', not: 'Fren balatası değişti' }), /yeni bir uygun kontrol/);

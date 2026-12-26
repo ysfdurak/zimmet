@@ -173,7 +173,7 @@ test('karar 6: belgesi 7 gün içinde dolacak operatöre teslim sonucunda tek sa
 
 // --- API: kurallar ekranda değil sunucuda ---------------------------------------------------------
 async function sunucu(simdi) {
-  const config = loadConfig({ DATA_DIR: mkdtempSync(join(tmpdir(), 'zimmet-karar-')), APP_URL: 'http://127.0.0.1/' });
+  const config = loadConfig({ DEMO_MODE: 'true', DATA_DIR: mkdtempSync(join(tmpdir(), 'zimmet-karar-')), APP_URL: 'http://127.0.0.1/' });
   const app = createApp({ config, simdi });
   const srv = createServer(app.handle);
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));

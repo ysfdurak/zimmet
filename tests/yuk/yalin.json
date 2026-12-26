@@ -47,6 +47,30 @@
   "olculemedi": false,
   "adres_kisayolu": true
  },
+ "isg/envanter": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 44,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "isg/hasar": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 1,
+  "sure_ms": 20,
+  "olculemedi": false,
+  "adres_kisayolu": true
+ },
+ "isg/onay": {
+  "dokunus": 0,
+  "alan": 0,
+  "ekran": 0,
+  "sure_ms": 72,
+  "olculemedi": true,
+  "adres_kisayolu": false
+ },
  "yonetici/belgeler": {
   "dokunus": 0,
   "alan": 0,

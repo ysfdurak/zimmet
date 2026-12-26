@@ -12,7 +12,7 @@ Demo, kurgusal Yıldız Ev & Yaşam deposunun son 60 gününün **sentetik** ver
 
 - **Teslimden önce dört kapı:** 1) ekipman uygun mu (kullanım dışı, kayıp ya da periyodik kontrolü geçmiş değil, başkasında değil), 2) kişinin belgesi geçerli mi (forklift operatör belgesi, akülü transpalet eğitimi, yüksekte çalışma eğitimi), 3) üzerinde aynı türden açık zimmet ya da kullandığı başka bir araç var mı (forklift, reach truck ve akülü transpaletten bir kişide tek tane), 4) vardiya başı kontrol listesinde her madde "evet" mi. Takılan deneme "engel" olarak amire düşer.
 - **"Hayır" ekipmanı durdurur:** Kontrol listesinde "fren tutmuyor" diyen çalışan teslim almaz; ekipman kullanım dışına geçer, kimse alamaz, amirin listesine düşer.
-- **Durumuyla iade:** Sağlam, hasarlı ya da eksik parça. Hasarlı ve eksik iade ekipmanı kullanım dışına alır; onarımdan sonra amir gerekçeyle geri açar.
+- **Durumuyla iade:** Sağlam, hasarlı ya da eksik parça. Hasarlı ve eksik iade ekipmanı kullanım dışına alır; onarımdan sonra gerekçeyle geri açılır: araçları (forklift, reach truck, akülü transpalet) yalnız İSG uzmanı, öteki ekipmanı amir açar (0.8.0).
 - **Kuruma hazır (0.3.0):** Amir ve yönetici için kurum hesabıyla giriş (OIDC), envanter ve hasar sicilini Excel'e aktarma, ekipman kullanım dışına düşünce kurumun sistemine web kancası, yedek aracı. 500 kullanıcılık yük testiyle ölçüldü (docs/SUNUCU_KURULUMU.md → Kuruma hazır paket).
 - **Dolap sayımı (0.2.0):** Kör sayım (20 Aralık 2026): liste gösterilmez, amir her ekipmanı okutur ya da kodunu yazar; kimsede görünmeyip yerinde olmayan "aranacak", birinde görünüp dolapta duran "iade alınmamış" çıkar. Kayıp işaretli ekipman da listededir; dolapta bulunursa amire düşer.
 - **Kayıp şüphesi:** İade edilmeden 12 saat geçen vardiyalık zimmet. Amir "bulundu, iade al" (durumunu söyleyerek) ya da "kayıp" der; kayıp, iade sayılmaz.
@@ -55,9 +55,12 @@ Node.js 22.13 ya da üstü gerekir.
 
 ```bash
 npm install
-npm run start:dev      # http://localhost:8080 → "Deneme alanını aç"
+npm run demo           # örnek veriyle açar: http://localhost:8080 → "Deneme alanını aç"
+npm run start:dev      # geliştirirken: aynısı, gevşek istek sınırlarıyla (macOS/Linux)
 npm test               # kurallar, sentetik veri, API, MCP
 ```
+
+`npm start` tek başına açılmaz: uygulama hangi kipte çalışacağının (`DEMO_MODE=true` demo, `DEMO_MODE=false` kurum) açıkça yazılmasını ister. Varsayılan yok; unutulan bir ayar uygulamayı girişsiz açmasın diye.
 
 Kurum kurulumu (gerçek veri, sicil + PIN, fotoğraf): [docs/SUNUCU_KURULUMU.md](docs/SUNUCU_KURULUMU.md). MCP: [docs/MCP.md](docs/MCP.md).
 

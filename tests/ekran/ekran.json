@@ -503,7 +503,7 @@
     {
      "ad": "geri aç",
      "agirlik": 3,
-     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const x = sec(env.filter(y => y.durum !== 'uygun')); await g(`ekipman/${x.kod}/durum`, {durum: 'uygun', not: 'Onarıldı, denendi', yetkiliMuayene: true}); return x.kod; }"
+     "js": "async () => { const g = async (y, b) => { const r = await fetch('api/' + y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const v = await r.json(); if (!r.ok) throw new Error(y + ' ' + r.status + ' ' + v.hata); return v; }; const sec = d => d[window.__r(d.length)]; await g('rol', {rol: 'yonetici'}); const env = (await g('envanter')).ekipmanlar; const x = sec(env.filter(y => y.durum !== 'uygun')); if (x.isgBekliyor) await g('rol', {rol: 'isg'}); await g(`ekipman/${x.kod}/durum`, {durum: 'uygun', not: 'Onarıldı, denendi', yetkiliMuayene: true}); return x.kod; }"
     },
     {
      "ad": "kayıp",
@@ -666,6 +666,20 @@
    "adimlar": [
     {
      "js": "async () => { await fetch('api/rol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rol:'amir'})}); location.hash='#/ekipman/FL-03'; location.reload(); }"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "ad": "isg #/onay",
+   "adimlar": [
+    {
+     "js": "async () => { await fetch('api/rol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rol:'isg'})}); location.hash='#/onay'; location.reload(); }"
     },
     {
      "bekle": 1200
@@ -882,6 +896,20 @@
    "adimlar": [
     {
      "js": "async () => { await fetch('api/rol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rol:'amir'})}); location.hash='#/ekipman/FL-03'; location.reload(); }"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "ad": "isg #/onay",
+   "adimlar": [
+    {
+     "js": "async () => { await fetch('api/rol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rol:'isg'})}); location.hash='#/onay'; location.reload(); }"
     },
     {
      "bekle": 1200

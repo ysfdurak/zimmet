@@ -4,6 +4,7 @@
 //   ZIMMET_PIN=482913 node tools/kullanici.js calisan 20417 "Ali Yılmaz" 1        (sicil, ad, vardiya)
 //   ZIMMET_PAROLA='…' node tools/kullanici.js yonetici 10001 "Nihat Bozkurt" nihat@firma.com
 //   ZIMMET_PAROLA='…' node tools/kullanici.js amir 10101 "Ayşe Koç" ayse@firma.com 1
+//   ZIMMET_PAROLA='…' node tools/kullanici.js isg 10011 "Elif Şahin" elif@firma.com   (kullanım dışı aracı yalnız bu rol açar)
 //   ZIMMET_PIN=… node tools/kullanici.js pin 20417          (PIN değiştir; kilidi de açar)
 //   node tools/kullanici.js liste
 //   node tools/kullanici.js pasif 20417                       (ayrılan kişi; geçmişi silinmez)
@@ -46,7 +47,7 @@ if (komut === 'calisan') {
   db.run('DELETE FROM pin_deneme WHERE sicil = ?', sicil);
   db.denetim('arac', 'kisi_eklendi', sicil, { rol: 'calisan' });
   console.log(`Tamam: ${ad} (sicil ${sicil}, çalışan).`);
-} else if (komut === 'amir' || komut === 'yonetici') {
+} else if (komut === 'amir' || komut === 'isg' || komut === 'yonetici') {
   const eposta = String(d1 || '').trim().toLowerCase();
   if (!sicilGecerli(sicil) || !ad || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(eposta)) dur(`Kullanım: node tools/kullanici.js ${komut} <sicil> "<ad soyad>" <e-posta>${komut === 'amir' ? ' [vardiya]' : ''}`);
   const parola = await gizliOku('Parola (en az 12 karakter)', 'ZIMMET_PAROLA');

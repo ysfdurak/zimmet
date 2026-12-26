@@ -31,7 +31,7 @@ const TURLER = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; c
 const GOVDE_SINIRI = 16 * 1024;
 // Tek dış adres ortak ölçüm servisi; betiği yalnız resmî demo adresinde yüklenir (web/app.js). Dış yazı tipi yok.
 const CSP = "default-src 'self'; script-src 'self' https://olcum.ysfdurak.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://olcum.ysfdurak.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
-const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', yonetici: 'K-NBOZKURT' };
+const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', isg: 'K-ESAHIN', yonetici: 'K-NBOZKURT' };
 
 const SURUM = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -236,7 +236,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     return dogru;
   }
 
-  const ROL_ANASAYFA = { amir: '/vardiya', yonetici: '/pano' }; // web/app.js ile aynı
+  const ROL_ANASAYFA = { amir: '/vardiya', isg: '/onay', yonetici: '/pano' }; // web/app.js ile aynı
   const oidc = config.oidc?.acik
     ? oidcOlustur({ issuer: config.oidc.issuer, istemci: config.oidc.istemci, sir: config.oidc.sir, grupAlani: config.oidc.grupAlani, donusUrl: `${config.appUrl}api/giris/oidc/donus`, fetchFn, simdi })
     : null;

@@ -25,6 +25,11 @@ export function loadConfig(env = process.env) {
   } catch {
     errors.push('APP_URL geçerli bir adres olmalı (ör. https://zimmet.ysfdurak.com/).');
   }
+  // Kip açıkça yazılır (26 Aralık 2026): eskiden ayar yoksa demo açılırdı; elle kurulumda unutulan ayar uygulamayı girişsiz
+  // açardı. Artık ayarsız başlamaz. Aşağıdaki denetimler eskisi gibi hesaplanır ki tek hata yerine hepsi birden görünsün.
+  if (env.DEMO_MODE !== 'true' && env.DEMO_MODE !== 'false') {
+    errors.push('DEMO_MODE yazılmamış. Örnek veriyle denemek için: npm run demo (ya da DEMO_MODE=true). Kurum kurulumu için: DEMO_MODE=false. Ayar unutulunca uygulama girişsiz açılmasın diye varsayılan yok.');
+  }
   const demo = env.DEMO_MODE !== 'false';
   const kioskKodu = String(env.KIOSK_KODU || '').trim();
   // Kurum kurulumunda kiosk (giriş yapmadan teslim/iade) QR'daki bu kodla açılır; ayrıca her işlemde sicil + PIN istenir.
@@ -51,7 +56,7 @@ export function loadConfig(env = process.env) {
   const oidc = oidcAyari(env);
   errors.push(...oidc.hatalar);
   if (oidc.acik && demo) errors.push('OIDC_ISSUER yalnız kurum kurulumunda kullanılır (DEMO_MODE=false).');
-  for (const [, rol] of oidc.esleme ?? []) if (!['amir', 'yonetici'].includes(rol)) errors.push(`OIDC_ROLLER: "${rol}" giriş yapabilen bir rol değil (amir, yonetici).`);
+  for (const [, rol] of oidc.esleme ?? []) if (!['amir', 'isg', 'yonetici'].includes(rol)) errors.push(`OIDC_ROLLER: "${rol}" giriş yapabilen bir rol değil (amir, isg, yonetici).`);
 
   // Vardiya başlangıçları, 1. vardiyadan başlayarak: VARDIYA_SAATLERI=07:00,15:00,23:00 (12 saatlik düzende iki saat)
   const vardiyaBaslari = String(env.VARDIYA_SAATLERI || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(x); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : NaN; });

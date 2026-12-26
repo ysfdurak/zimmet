@@ -148,7 +148,7 @@ Kalkan'la aynı hata (deneme alanı kullanılırken kapatılıyordu) burada da v
 
 ```bash
 export ANAHTAR=$(openssl rand -hex 32)
-YUK_TESTI_ANAHTARI=$ANAHTAR DEMO_MAX=1000 PORT=8096 APP_URL=http://127.0.0.1:8096/ node --max-old-space-size=192 server/index.js &
+DEMO_MODE=true YUK_TESTI_ANAHTARI=$ANAHTAR DEMO_MAX=1000 PORT=8096 APP_URL=http://127.0.0.1:8096/ node --max-old-space-size=192 server/index.js &
 python ../ysfdurak.com/sablonlar/kurum-paketi/yuk/tarayici.py --adres http://127.0.0.1:8096/ --senaryo tests/yuk/senaryo.py \
   --kullanici 15 --sure 120 --anahtar $ANAHTAR --har 'tmp/yuk-{rol}.har'
 node ../ysfdurak.com/sablonlar/kurum-paketi/yuk/oynat.mjs --har tmp/yuk-calisan.har:8,tmp/yuk-amir.har:2,tmp/yuk-yonetici.har:1 --adres http://127.0.0.1:8096/ \
