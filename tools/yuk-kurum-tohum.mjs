@@ -22,10 +22,21 @@ if (db.get('SELECT COUNT(*) AS n FROM kisi').n > 0) {
 alaniDoldur(db, Date.now());
 const pinOzeti = app.parolaOzeti(pin);
 db.run("UPDATE kisi SET pin = ? WHERE rol = 'calisan'", pinOzeti);
-// Sentetik veride 14 çalışan var; 1000 kişilik testte sicil başına çakışma gerçekçi olmasın diye 600 çalışan daha
-// (sicil 20001-20600, üç vardiya). Ekipman sayısı aynı kalır: kalabalık vardiya başında boş ekipman bulmak zorlaşır.
-for (let i = 1; i <= 600; i++) {
-  db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, pin, aktif) VALUES (?, ?, ?, 'calisan', ?, ?, 1)", `K-Y${i}`, String(20000 + i), `Yük Çalışan ${i}`, (i % 3) + 1, pinOzeti);
+// Sentetik veride 14 çalışan var; yük testinin çalışanları ayrı sicillerle girer. Aralık ortak yük testinin kaydından gelir
+// (projeler.json "kisi" → YUK_KISI="sicil=20001-21000"); verilmezse 1000 çalışan. Ekipman sayısı aynı kalır: kalabalık vardiya
+// başında boş ekipman bulmak zorlaşır.
+// 26 Aralık 2026: tohum 600 kişiydi, testte 1000 sanal kullanıcı var. Aynı sicili iki sanal kullanıcı paylaşınca ikisi de aynı
+// teslimi "kendi teslimi" olarak aldı (yeniden gönderilen teslim aynen döner, 0.7.0) ve ikisi de iade etti: ikincisi 409
+// "zaten iade edilmiş", araya başkası girince 403 "senin üzerinde değil" (komşu kipinde 57 hata, TEKRARLI HATA).
+const m = /^sicil=(\d+)-(\d+)$/.exec(process.env.YUK_KISI || 'sicil=20001-21000');
+if (!m || Number(m[2]) < Number(m[1])) {
+  console.error(`YUK_KISI "sicil=<ilk>-<son>" biçiminde olmalı: ${process.env.YUK_KISI}`);
+  process.exit(1);
+}
+const ilk = Number(m[1]), son = Number(m[2]);
+for (let s = ilk; s <= son; s++) {
+  const i = s - ilk + 1;
+  db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, pin, aktif) VALUES (?, ?, ?, 'calisan', ?, ?, 1)", `K-Y${i}`, String(s), `Yük Çalışan ${i}`, (i % 3) + 1, pinOzeti);
 }
 db.run("UPDATE kisi SET eposta = 'yuk-amir@firma.test', parola = ? WHERE kod = 'K-AKOC'", app.parolaOzeti(parola));
 db.run("UPDATE kisi SET eposta = 'yuk-yonetici@firma.test', parola = ? WHERE kod = 'K-NBOZKURT'", app.parolaOzeti(parola));
