@@ -473,7 +473,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
-| 2026-12-26 | – | Kip açıkça yazılır: `DEMO_MODE` yoksa sunucu başlamaz (varsayılan demo kaldırıldı); `npm run demo`; portföy sunucusunun kipi dağıtım dosyasında (bkz. 9g). |
+| 2026-12-26 | 0.8.0 | Kip açıkça yazılır: `DEMO_MODE` yoksa sunucu başlamaz (varsayılan demo kaldırıldı); `npm run demo`; portföy sunucusunun kipi dağıtım dosyasında (bkz. 9g). |
 | 2026-12-25 | 0.8.0 | Saha kararı: hasarlı forkliftin yeniden kullanımına İSG uzmanı karar verir. `isg` rolü ve `isg_onayi` yetkisi; `durumDegistir` kullanım dışı araçta başka role 403 `isg_onayi` döner (yönetici dahil). Rol kişi satırı görmez. Yan bulgu: kontrolde arızalı çıkan araç kayıp yazılıp "bulundu" denince arıza silinip uygun oluyordu; artık kullanım dışına döner. `tests/isg-onayi.test.js` |
 | 2026-12-24 | 0.7.0 | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (189 → 55 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.js`, `tests/statik.test.js`). |
 | 2026-12-24 | 0.7.0 | Çift gönderilen teslim doğru yanıt alır; ZIM-07 telefonda üst bölüm; ZIM-09 README'de dil çelişkisi (bkz. 9f). |
