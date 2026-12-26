@@ -7,6 +7,7 @@
   },
   "ekranlar": {
     "kiosk": "#/kiosk",
+    "onay": "#/onay",
     "e": {
       "kaynak": "#/kiosk",
       "baglanti": "a.ekipman-kutu[href^='#/e/']"
@@ -50,6 +51,7 @@
       "kalici",
       "tutanak"
     ],
+    "isg": ["onay", "envanter", "hasar", "kiosk"],
     "yonetici": [
       "pano",
       "vardiya",

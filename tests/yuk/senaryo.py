@@ -1,19 +1,20 @@
 """Zimmet yük senaryosu: vardiya başı ve sonundaki kiosk yoğunluğu.
 
 Ağırlıklar (alan uzmanı gözüyle): çalışanlar kioskta ekipman alır, kontrol listesini cevaplar, iade eder;
-vardiya amiri sahadakilere ve hasar siciline bakar, dolap sayımı yapar; yönetici panoya arada bir bakar.
+vardiya amiri sahadakilere ve hasar siciline bakar, dolap sayımı yapar; İSG uzmanı onayını bekleyen araçlara,
+envantere ve hasar siciline bakar (0.8.0: kullanım dışı aracı yalnız o açar); yönetici panoya arada bir bakar.
 Çalıştırma: python ../ysfdurak.com/sablonlar/kurum-paketi/yuk/tarayici.py --senaryo tests/yuk/senaryo.py ...
 Kurum kipi (tek veritabanı, her teslim ve iadede sicil + PIN): YUK_KURUM_PAROLA, YUK_KIOSK_KODU ve YUK_PIN verilirse
-çalışan kiosku QR bağlantısıyla (?k=) açar, rastgele bir sicille (20001-21000) PIN girer; amir ve yönetici
+çalışan kiosku QR bağlantısıyla (?k=) açar, rastgele bir sicille (20001-21000) PIN girer; amir, İSG uzmanı ve yönetici
 yuk-<rol>@firma.test ile giriş yapar (hesaplar ve PIN'ler: tools/yuk-kurum-tohum.mjs).
 """
 import os
 import random
 
-ROLLER = {"calisan": 8, "amir": 2, "yonetici": 1}
+ROLLER = {"calisan": 8, "amir": 2, "isg": 1, "yonetici": 1}
 ROL_EKRAN = {"calisan": 800, "amir": 390}  # kiosk tableti, amirin telefonu
-ANA = {"calisan": "#/kiosk", "amir": "#/vardiya", "yonetici": "#/pano"}
-KART = {"calisan": "Çalışan (kiosk)", "amir": "Vardiya amiri", "yonetici": "Depo yöneticisi"}
+ANA = {"calisan": "#/kiosk", "amir": "#/vardiya", "isg": "#/onay", "yonetici": "#/pano"}
+KART = {"calisan": "Çalışan (kiosk)", "amir": "Vardiya amiri", "isg": "İSG uzmanı", "yonetici": "Depo yöneticisi"}
 ADRES = {}
 KURUM_PAROLA = os.environ.get("YUK_KURUM_PAROLA")
 KIOSK = os.environ.get("YUK_KIOSK_KODU")
@@ -52,7 +53,11 @@ def basla(sayfa, adres, rol):
     sayfa.goto(adres)
     sayfa.click("text=Deneme alanını aç")
     sayfa.wait_for_selector("button.rol-karti")
-    sayfa.locator("button.rol-karti").filter(has_text=KART[rol]).first.click()
+    # Kart başlığıyla tam eşleşme: "İSG uzmanı" amir kartının açıklamasında da geçer ("araçları İSG uzmanı açar");
+    # içerik süzgeci ilk eşleşen amir kartına tıklıyor, İSG rolü hiç açılmıyordu (26 Aralık 2026).
+    kartlar = sayfa.locator("button.rol-karti")
+    sira = next(n for n, t in enumerate(kartlar.all_inner_texts()) if t.strip().split("\n")[0].strip() == KART[rol])
+    kartlar.nth(sira).click()
     sayfa.wait_for_url("**" + ANA[rol])  # rol kartları sayfasında da başlık var: rolün sayfası açılana kadar bekle
     sayfa.wait_for_selector("main h1")
 
@@ -125,6 +130,11 @@ def sayim(sayfa):
     sayfa.wait_for_selector("text=Sayım kaydedildi")
 
 
+def onay(sayfa):
+    """İSG uzmanının ana ekranı: onayını bekleyen araçlar (kullanım dışı forklift, reach truck, transpalet)."""
+    git(sayfa, "#/onay")
+
+
 def pano(sayfa):
     git(sayfa, "#/pano")
 
@@ -136,5 +146,6 @@ def belgeler(sayfa):
 ADIMLAR = {
     "calisan": [("al_iade", al_iade), ("al_iade", al_iade), ("uzerimdekiler", uzerimdekiler)],
     "amir": [("vardiya", vardiya), ("envanter", envanter), ("hasar", hasar), ("sayim", sayim)],
+    "isg": [("onay", onay), ("envanter", envanter), ("hasar", hasar)],
     "yonetici": [("pano", pano), ("envanter", envanter), ("belgeler", belgeler)],
 }
