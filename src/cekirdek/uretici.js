@@ -13,7 +13,7 @@
 // Arka plan: her vardiyada çalışanlar terminal, bazen telsiz ve (belgesi varsa) forklift alır, vardiya sonunda iade eder.
 import { EKIPMANLAR, KISILER, VARDIYALAR, turBul } from './katalog.js';
 import { uretec } from './rastgele.js';
-import { GUN, SAAT, gunBasi, kontrolDurumu, tarihYaz } from './kurallar.js';
+import { GUN, SAAT, duvarSaati, gunBasi, gunBasiEkle, kontrolDurumu, tarihYaz } from './kurallar.js';
 
 export { gunBasi };
 
@@ -24,9 +24,11 @@ const YONETICI = 'K-NBOZKURT';
 /** Bir anın vardiyası ve o vardiyanın başlangıcı. */
 export function vardiyaOf(t) {
   const bugun = gunBasi(t);
-  for (const g of [bugun, bugun - GUN]) { // gece yarısını aşan vardiya dün başlamış olabilir
-    const v = VARDIYALAR.find((x) => t >= g + Math.round(x.bas * SAAT) && t < g + Math.round(x.bit * SAAT));
-    if (v) return { no: v.no, bas: g + Math.round(v.bas * SAAT), bit: g + Math.round(v.bit * SAAT) };
+  for (const g of [bugun, gunBasiEkle(t, -1)]) { // gece yarısını aşan vardiya dün başlamış olabilir
+    for (const v of VARDIYALAR) {
+      const bas = duvarSaati(g, Math.round(v.bas * SAAT)), bit = duvarSaati(g, Math.round(v.bit * SAAT));
+      if (t >= bas && t < bit) return { no: v.no, bas, bit };
+    }
   }
   throw new Error('Vardiya bulunamadı'); // vardiyalar günü tam kaplar (vardiyaAyarla)
 }

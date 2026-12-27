@@ -7,9 +7,9 @@
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
 import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, kodGecerli, turBelgeleri, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
-import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge } from '../src/cekirdek/kurallar.js';
+import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge, gunBasiEkle } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
-import { trGunu } from '../src/cekirdek/ortak-zaman.js';
+import { kurulumGunu, kurulumYerel } from '../src/cekirdek/saat-dilimi.js';
 
 export { KuralHatasi };
 
@@ -491,8 +491,8 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
 
     /** Dışa aktarma (Excel'de açılan CSV): envanter ve hasar sicili. Okuma yetkisi gerekir. */
     disaEnvanter(oturum) {
-      const gun = (ms) => (ms ? trGunu(ms) : '');
-      const gunSaat = (ms) => (ms ? new Date(ms + 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '');
+      const gun = (ms) => (ms ? kurulumGunu(ms) : '');
+      const gunSaat = (ms) => (ms ? kurulumYerel(ms).replace('T', ' ') : '');
       const KONTROL = { gerekmez: __('Gerekmez'), uygunsuz: __('Uygunsuz'), yok: __('Kayıt yok'), gecti: __('Süresi geçti'), yaklasiyor: __('Yaklaşıyor'), zamaninda: __('Zamanında') };
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Bölge'), __('Durum'), __('Durum notu'), __('Kimde'), __('Alış'), __('Kalıcı zimmet'), __('Periyodik kontrol'), __('Son kontrol'), __('Sonraki kontrol'), __('Son 60 gün hasar/eksik')],
@@ -501,7 +501,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       };
     },
     disaHasar(oturum) {
-      const gun = (ms) => (ms ? trGunu(ms) : '');
+      const gun = (ms) => (ms ? kurulumGunu(ms) : '');
       const h = this.hasarSicili(oturum);
       return {
         basliklar: [__('Kod'), __('Ekipman'), __('Tür'), __('Durum'), __('Hasar/eksik (son {0} gün)', [h.gun]), __('Teslim sayısı'), __('Hasar oranı (%)'), __('Son hasar'), __('Son not')],
@@ -758,7 +758,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       }).filter(Boolean);
       const hafta = [];
       for (let i = 7; i >= 0; i--) {
-        const h0 = gunBasi(an) - (i * 7 + 6) * GUN, h1 = gunBasi(an) - i * 7 * GUN + GUN;
+        const h0 = gunBasiEkle(an, -(i * 7 + 6)), h1 = gunBasiEkle(an, 1 - i * 7);
         hafta.push({ bas: h0, teslim: store.get('SELECT count(*) n FROM zimmet WHERE kalici = 0 AND alis >= ? AND alis < ?', h0, h1).n,
           engel: store.get('SELECT count(*) n FROM engel WHERE tarih >= ? AND tarih < ?', h0, h1).n,
           hasar: store.get("SELECT count(*) n FROM olay WHERE tur IN ('hasar', 'eksik') AND tarih >= ? AND tarih < ?", h0, h1).n });

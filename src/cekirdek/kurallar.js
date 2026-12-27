@@ -7,7 +7,8 @@
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
 //   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
 import '../../server/i18n.js';
-import { gunGecerli, gunYaz, trGunu } from './ortak-zaman.js';
+import { ayEkle as gunAyEkle, gunGecerli, gunYaz } from './ortak-zaman.js';
+import { kurulumAni, kurulumGunu, kurulumYerel, saatFarki } from './saat-dilimi.js';
 import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul, turBelgeleri, turBul } from './katalog.js';
 
 export const GUN = 86_400_000;
@@ -21,37 +22,40 @@ export class KuralHatasi extends Error {
   }
 }
 
-/** Türkiye saatiyle günün 00:00'ı (UTC+3, yaz saati yok). */
-export const gunBasi = (t) => Math.floor((t + 3 * SAAT) / GUN) * GUN - 3 * SAAT;
+/** Günün 00:00'ı (kurulumun saatiyle; ZIMMET_SAAT_DILIMI, boşsa Türkiye). */
+export function gunBasi(t) {
+  const f = saatFarki(t), bas = Math.floor((t + f) / GUN) * GUN - f;
+  return saatFarki(bas) === f ? bas : kurulumAni(kurulumGunu(t));   // o gün saat değiştiyse takvimden
+}
+/** Gün başından ms kadar sonraki DUVAR saati: saatin değiştiği gün "08:00" yine 08:00'dir (o gün 23 ya da 25 saattir). */
+export const duvarSaati = (bas, ms) => { const x = bas + ms; return x + saatFarki(bas) - saatFarki(x); };
+/** t'nin gününden n gün sonrasının başı. */
+export const gunBasiEkle = (t, n) => gunBasi(gunBasi(t) + n * GUN + GUN / 2);
 /**
- * a ile b arasındaki TAKVİM günü farkı (Türkiye). Geçen saatten hesaplanmaz: gece 01:30'da 23 Aralık'a "5 gün",
+ * a ile b arasındaki TAKVİM günü farkı (kurulumun saatiyle). Geçen saatten hesaplanmaz: gece 01:30'da 23 Aralık'a "5 gün",
  * 12 gün önce biten belgeye "13 gün önce" yazıyordu (17 Aralık 2026 taraması).
  */
-export const gunFark = (a, b) => Math.round((gunBasi(a) - gunBasi(b)) / GUN);
+const gunNo = (t) => Math.floor((t + saatFarki(t)) / GUN);
+export const gunFark = (a, b) => gunNo(a) - gunNo(b);
 /** Takvimde n ay sonrası, aynı günün aynı saati (31 Ocak + 1 ay = 28/29 Şubat). */
-export function ayEkle(t, n) {
-  const d = new Date(t + 3 * SAAT), gun = d.getUTCDate();
-  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
-  d.setUTCDate(Math.min(gun, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
-  return d.getTime() - 3 * SAAT;
-}
+export const ayEkle = (t, n) => kurulumAni(gunAyEkle(kurulumGunu(t), n) + kurulumYerel(t).slice(10)) + (t % 60_000);
 /**
  * Sözlükte gerçekten tanımlı anahtar mı? `SOZLUK[girdi]` doğrudan bakılınca "__proto__", "constructor", "toString" gibi
  * girdiler de "var" sayılıyordu: "__proto__" iade durumu kayda girdi, imza türü 500 verdi (ön test 18 Aralık 2026).
  */
 export const anahtarVar = (sozluk, k) => typeof k === 'string' && Object.hasOwn(sozluk, k);
 /**
- * "YYYY-AA-GG" → o günün verilen saati (Türkiye). Takvimde olmayan gün NaN döner: Date.parse 30 Şubat'ı sessizce 2 Mart'a
+ * "YYYY-AA-GG" → o günün verilen saati (kurulumun saatiyle). Takvimde olmayan gün NaN döner: Date.parse 30 Şubat'ı sessizce 2 Mart'a
  * çeviriyordu, belge bitişi kullanıcının yazmadığı bir güne kaydoluyordu (ön test 18 Aralık 2026).
  */
 export function gunOku(v, saat = '12:00:00') {
-  return gunGecerli(v) ? Date.parse(`${v}T${saat}+03:00`) : NaN;
+  return gunGecerli(v) ? kurulumAni(`${v}T${saat}`) : NaN;
 }
-/** 17.12.2026 (kayda ve iletiye giren tarih; Türkiye günü). */
+/** 17.12.2026 (kayda ve iletiye giren tarih; kurulumun günü). */
 const GUN_EN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 /** Kişinin okuduğu gün: Türkçede 29.11.2026, İngilizce istekte 29 Nov 2026. */
 export const tarihYaz = (t) => {
-  const g = trGunu(t);
+  const g = kurulumGunu(t);
   return globalThis.I18N_DIL?.() === 'en' ? `${GUN_EN.format(new Date(`${g}T12:00:00Z`))} ${g.slice(0, 4)}` : gunYaz(g);
 };
 
