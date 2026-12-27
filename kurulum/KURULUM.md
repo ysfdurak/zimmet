@@ -40,6 +40,7 @@ curl -s http://127.0.0.1:8080/healthz
 | Ayar | Ne yazılır |
 |---|---|
 | `APP_URL` | HTTPS adres (ör. `https://zimmet.kurum.local/`) |
+| `ZIMMET_SAAT_DILIMI` | Kurumun saat dilimi, ör. `Europe/London` (boşsa Türkiye). Gün, vardiya, gecikme ve raporlar buna göredir; yaz saati kendiliğinden işler / Time zone of the organisation (default Turkey) |
 | `KIOSK_KODU` | 12-64 harf/rakam; kiosk QR bağlantısına girer: `openssl rand -hex 16` |
 | `OIDC_*` | İsteğe bağlı: kurum hesabıyla giriş |
 | `VARDIYA_SAATLERI` | İsteğe bağlı: vardiyaların başlangıcı, 1. vardiyadan başlayarak (`07:00,15:00,23:00`; iki vardiyada `08:00,20:00`). Boşsa 08-16-24. Vardiya sonu, "önceki vardiyadan kalan" ve vardiya başı kontrol listesi buna göre işler |

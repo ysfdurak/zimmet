@@ -6,6 +6,7 @@
 //   Kurum : amir ve yönetici e-posta + parolayla girer ("zimmet_oturum" çerezi; veritabanında yalnız özeti durur).
 //           Kiosk (ortak tablet ya da ekipmandaki QR) oturum açmaz: her teslim ve iadede sicil + 6 haneli PIN istenir,
 //           ayrıca QR bağlantısındaki KIOSK_KODU gerekir. 5 yanlış PIN'de o sicil 15 dakika kilitlenir.
+import { VARSAYILAN, saatDilimi } from '../src/cekirdek/saat-dilimi.js';
 import { dilleCalistir } from './i18n.js';
 import { adCevirici, adlariSar } from './adlar-en.mjs';
 import evrenAdlari from '../src/evren/evren.json' with { type: 'json' };
@@ -25,7 +26,7 @@ import { AYARLAR, KISILER, KOD_BICIMI, ROLLER, demoPin, vardiyaAyarla } from '..
 import QRCode from 'qrcode';
 import { anahtarBul, sunulanAnahtar } from './ortak-mcp.js';
 import { statikSunucu } from './statik.js';
-import { trGunu } from '../src/cekirdek/ortak-zaman.js';
+import { kurulumGunu } from '../src/cekirdek/saat-dilimi.js';
 
 const TURLER = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 const GOVDE_SINIRI = 16 * 1024;
@@ -83,6 +84,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
   // Kurum geri bildirimi (ysfdurak.com/sablonlar/geri-bildirim): index.html'deki <meta name="geri-bildirim"> etiketine
   // ZIMMET_GERI_BILDIRIM_ADRES (data-adres: GitHub ve geliştirici adresi gizlenir) ya da ZIMMET_GERI_BILDIRIM=kapali (data-kapali)
   // yazılır. Kurum hazır imajı kullandığı için ayar dosyadan değil ortamdan gelir.
+  // Kurulumun saat dilimi her sayfanın <html> etiketine yazılır; tarayıcı tarih ve saati ona göre gösterir (web/saat-dilimi.js).
+  if (saatDilimi() !== VARSAYILAN) for (const [yol, x] of dosyalar) if (yol.endsWith('.html')) x.icerik = Buffer.from(x.icerik.toString('utf8').replace('<html ', `<html data-saat-dilimi="${saatDilimi().replace(/[^A-Za-z0-9_+/-]/g, '')}" `));
   const anaSayfa = dosyalar.get('/index.html');
   if (anaSayfa) anaSayfa.icerik = Buffer.from(geriBildirimMeta(anaSayfa.icerik.toString('utf8'), config.geriBildirim));
 
@@ -518,7 +521,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (path === '/api/disa/envanter.csv' || path === '/api/disa/hasar.csv') {
         const envanterMi = path.endsWith('envanter.csv');
         const { basliklar, satirlar } = envanterMi ? servis.disaEnvanter(oturum) : servis.disaHasar(oturum);
-        const gun = trGunu(simdi());
+        const gun = kurulumGunu(simdi());
         return csvGonder(res, `zimmet-${globalThis.I18N_DIL?.() === 'en' ? (envanterMi ? 'inventory' : 'damage-log') : envanterMi ? 'envanter' : 'hasar-sicili'}-${gun}.csv`, csv(basliklar, satirlar));
       }
       if (path === '/api/belgeler') return json(res, 200, servis.belgeler(oturum));

@@ -80,7 +80,7 @@ function gocler(db) {
     const kontrolGunu = (o) => {
       const d = db.prepare("SELECT ayrinti FROM denetim WHERE nesne = ? AND eylem = 'kontrol_girildi' AND tarih = ?").get(o.ekipman, o.tarih);
       let t = NaN;
-      try { t = Date.parse(`${JSON.parse(d.ayrinti).tarih}T12:00:00+03:00`); } catch { /* denetim satırı yok ya da okunmuyor */ }
+      try { t = Date.parse(`${JSON.parse(d.ayrinti).tarih}T09:00:00Z`); } catch { /* denetim satırı yok ya da okunmuyor */ }
       return Number.isFinite(t) ? t : ogle(o.tarih);
     };
     for (const { kod } of db.prepare("SELECT kod FROM ekipman WHERE durum = 'kullanim_disi'").all()) {
