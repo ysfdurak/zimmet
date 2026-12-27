@@ -7,8 +7,8 @@
 //   kayipSuphesi       açık vardiyalık zimmet eşik saati aştı mı
 //   kontrolRaporu      periyodik kontrol raporu: İSG-KATİP sözleşmeli mi, imza türü, rapor no
 import '../../server/i18n.js';
-import { ayEkle as gunAyEkle, gunFarki, gunGecerli, gunYaz } from './ortak-zaman.js';
-import { kurulumAni, kurulumGunu, kurulumYerel } from './saat-dilimi.js';
+import { ayEkle as gunAyEkle, gunGecerli, gunYaz } from './ortak-zaman.js';
+import { kurulumAni, kurulumGunu, kurulumYerel, saatFarki } from './saat-dilimi.js';
 import { AYARLAR, EGITIM_SEBEPLERI, IMZA_TURLERI, belgeTuruBul, turBelgeleri, turBul } from './katalog.js';
 
 export const GUN = 86_400_000;
@@ -28,7 +28,8 @@ export const gunBasi = (t) => kurulumAni(kurulumGunu(t));
  * a ile b arasındaki TAKVİM günü farkı (kurulumun saatiyle). Geçen saatten hesaplanmaz: gece 01:30'da 23 Aralık'a "5 gün",
  * 12 gün önce biten belgeye "13 gün önce" yazıyordu (17 Aralık 2026 taraması).
  */
-export const gunFark = (a, b) => gunFarki(kurulumGunu(b), kurulumGunu(a));
+const gunNo = (t) => Math.floor((t + saatFarki(t)) / GUN);
+export const gunFark = (a, b) => gunNo(a) - gunNo(b);
 /** Takvimde n ay sonrası, aynı günün aynı saati (31 Ocak + 1 ay = 28/29 Şubat). */
 export const ayEkle = (t, n) => kurulumAni(gunAyEkle(kurulumGunu(t), n) + kurulumYerel(t).slice(10)) + (t % 60_000);
 /**
