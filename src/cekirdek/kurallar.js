@@ -23,7 +23,14 @@ export class KuralHatasi extends Error {
 }
 
 /** Günün 00:00'ı (kurulumun saatiyle; ZIMMET_SAAT_DILIMI, boşsa Türkiye). */
-export const gunBasi = (t) => kurulumAni(kurulumGunu(t));
+export function gunBasi(t) {
+  const f = saatFarki(t), bas = Math.floor((t + f) / GUN) * GUN - f;
+  return saatFarki(bas) === f ? bas : kurulumAni(kurulumGunu(t));   // o gün saat değiştiyse takvimden
+}
+/** Gün başından ms kadar sonraki DUVAR saati: saatin değiştiği gün "08:00" yine 08:00'dir (o gün 23 ya da 25 saattir). */
+export const duvarSaati = (bas, ms) => { const x = bas + ms; return x + saatFarki(bas) - saatFarki(x); };
+/** t'nin gününden n gün sonrasının başı. */
+export const gunBasiEkle = (t, n) => gunBasi(gunBasi(t) + n * GUN + GUN / 2);
 /**
  * a ile b arasındaki TAKVİM günü farkı (kurulumun saatiyle). Geçen saatten hesaplanmaz: gece 01:30'da 23 Aralık'a "5 gün",
  * 12 gün önce biten belgeye "13 gün önce" yazıyordu (17 Aralık 2026 taraması).
