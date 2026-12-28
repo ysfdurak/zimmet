@@ -143,17 +143,26 @@ const AYAR_KALICI = `PRAGMA journal_mode = WAL; ${AYAR}`;
 // (~200 KB'lık dosya) disk beklemesi 6-8 ile yeşil, Zimmet (~372 KB) 3-18 arasında gidip geliyordu.
 const AYAR_GECICI = `PRAGMA page_size = 1024; PRAGMA journal_mode = TRUNCATE; PRAGMA synchronous = OFF; PRAGMA cache_size = -64; PRAGMA mmap_size = 8388608; ${AYAR}`;
 
+// Demo alanının şeması iki büyük-veri dizinini kurmaz (28 Aralık 2026): zimmet_alis (pano: son 30 gün ve haftalık sayım)
+// ve zimmet_kisi ("üzerimdekiler"). İkisi kurumun yıllarca biriken zimmet tablosu içindir; demo alanında ~1200 satır var ve
+// iki dizin dosyanın ~40 KB'ıydı (~264 → ~224 KB). Ortak yük testinde 1000 ziyaretçinin dosyaları 384 MB kaba sığmayınca
+// alanlar diskten yeniden açılıyor, komşu kipte p95 26 ile 603 ms arasında gidip geliyordu (iki kararlı durum, 25-27 Aralık;
+// hata defteri). Yerel ölçüm (Node 22, 300 çağrı): "üzerimdekiler" ~0,17 → ~0,30 ms, pano ~3,1 → ~3,9 ms; öteki ekranlar aynı.
+// zimmet_ekipman kalır (hasar sicili dizinsiz 0,3 → 2,2 ms), zimmet_acik kalır (kiosk, teslim, iade). Ekranlar ve sonuçlar aynı.
+const DEMODA_YOK = ['zimmet_kisi', 'zimmet_alis'];
+export const SEMA_DEMO = SEMA.split('\n').filter((s) => !DEMODA_YOK.some((d) => s.includes(`INDEX IF NOT EXISTS ${d} `))).join('\n');
+
 // Şeması güncel dosyada tablo ve göç denetimi atlanır: yük testi profilinde (15 Aralık 2026) bir alanı yeniden açmak
 // işlemcinin %19'uydu, çoğu 20 "CREATE … IF NOT EXISTS" satırının her açılışta yeniden derlenmesiydi. Dosyanın hangi şemayla
 // kurulduğu PRAGMA user_version'da durur; değer şema ve göç kodunun özetidir, yani şema değişince elle artırılması gerekmez.
-export const SEMA_OZETI = createHash('sha256').update(SEMA + gocler.toString()).digest().readUInt32BE(0) >>> 1 || 1;
+export const SEMA_OZETI = createHash('sha256').update(SEMA + SEMA_DEMO + gocler.toString()).digest().readUInt32BE(0) >>> 1 || 1;
 
 /** Bir çalışma alanı dosyasını açar (yoksa oluşturur). gecici: demo alanı (bkz. AYAR_GECICI). */
 export function openStore(dosya, { gecici = false } = {}) {
   const db = new DatabaseSync(dosya);
   db.exec(gecici ? AYAR_GECICI : AYAR_KALICI);
   if (db.prepare('PRAGMA user_version').get().user_version !== SEMA_OZETI) {
-    db.exec(SEMA);
+    db.exec(gecici ? SEMA_DEMO : SEMA);
     gocler(db);
     db.exec(`PRAGMA user_version = ${SEMA_OZETI}`);
   }

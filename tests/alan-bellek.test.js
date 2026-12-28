@@ -91,3 +91,24 @@ test('açık demo alanı başına bellek bütçeyi aşmaz (bütün ekranlar aç�
     assert.ok(ACIK_EN_COK * ALAN_BASINA_MB <= KAP_MB / 3, `ACIK_EN_COK (${ACIK_EN_COK}) × ${ALAN_BASINA_MB} MB kap sınırının üçte birini aşıyor`);
   } finally { alanlar.kapat(); rmSync(d, { recursive: true, force: true }); }
 });
+
+// 28 Aralık 2026: 1000 ziyaretçinin demo dosyaları 384 MB kaba sığmayınca alanlar diskten yeniden açılıyordu (komşu kipte p95
+// 26-603 ms, iki kararlı durum). Bütçe dosya sayfalarını da sayar: 1000 dosya + açık alanların belleği kabın içinde kalmalı.
+// Demo şeması kurumun büyük-veri dizinlerinden ikisini kurmaz; kurum dosyası hepsini kurar.
+const DOSYA_BUTCESI_KB = 235;
+test('demo dosyası küçük: iki büyük-veri dizini yok, 1000 dosya + açık alanlar kaba sığar; kurum dosyası bütün dizinlerle', () => {
+  const d = mkdtempSync(join(tmpdir(), 'zimmet-dosya-'));
+  const alanlar = alanYoneticisi({ config: { dataDir: d, demoIpSaat: 10, demoMax: 10, demoSaat: 24 } });
+  const kurum = openStore(join(d, 'kurum.db'));
+  try {
+    const id = alanlar.olustur('ip');
+    const demo = alanlar.ac(id);
+    const dizinler = (s) => new Set(s.db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'zimmet_%'").all().map((r) => r.name));
+    assert.deepEqual([...dizinler(demo)].sort(), ['zimmet_acik', 'zimmet_ekipman']);
+    assert.deepEqual([...dizinler(kurum)].sort(), ['zimmet_acik', 'zimmet_alis', 'zimmet_ekipman', 'zimmet_kisi']);
+    alanlar.kapat();
+    const kb = statSync(join(d, 'demo', `${id}.db`)).size / 1024;
+    assert.ok(kb <= DOSYA_BUTCESI_KB, `demo dosyası ${kb.toFixed(0)} KB (bütçe ${DOSYA_BUTCESI_KB} KB)`);
+    assert.ok((1000 * kb) / 1024 + ACIK_EN_COK * ALAN_BASINA_MB <= KAP_MB * 0.9, '1000 demo dosyası + açık alanların belleği kabın %90\'ını aşıyor');
+  } finally { alanlar.kapat(); kurum.close(); rmSync(d, { recursive: true, force: true }); }
+});
