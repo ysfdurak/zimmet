@@ -499,3 +499,11 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda istek dili, yazma Türkçe, notlar çevrilmez); bkz. 9d |
 | 17 Aralık 2026 | Çok gözlü tarama düzeltmeleri: uygunsuz ve eski tarihli periyodik kontrol, kalıcı zimmette teslim notu, kayıp ile iadenin ayrılması, tek durum sözlüğü (ekran = CSV = MCP), takvim günü hesabı, sayım, iade tutanağı, telefonda kart tablo; örnek veri sürüm 3; ekran testleri CI'da |
 | 17 Aralık 2026 | Kör test düzeltmeleri: kişide tek sürülen araç (3. kapı); demoda kişi listesi kalktı, sicil + PIN istenir, kimse başkası adına işlem yapamaz |
+
+## Bozma testi (31 Aralık 2026)
+
+Testlerin yeşil olması, kuralın korunduğunu göstermez. Bozma testi `tests/bozma.json`'daki 50 iş kuralını kodda tek tek bilerek bozar; testler
+kırmızı olmazsa o kural korumasızdır. İlk koşuda 15 kural korumasız çıktı, testleri `tests/kural-sinirlari.test.js` dosyasında. Uygulama kodunda hata çıkmadı.
+
+- Her hafta koşar (`.github/workflows/bozma.yml`); kural listesi değişince PR'da da koşar. Kod değişip listedeki satır uymaz olursa PR'da uyarır.
+- Yeni bir iş kuralı eklenince listeye satırı da eklenir. Araç ve yazım: [araclar/bozma](https://github.com/ysfdurak/ysfdurak.com/blob/main/araclar/bozma/README.md).
