@@ -55,6 +55,13 @@ with sync_playwright() as p:
             assert not gizli, f"{ad}{yol}: ekran dışında kalan menü kalemi: {gizli}"
             assert sayfa.evaluate("[...document.querySelectorAll('.tablo-sar')].every(t => t.tabIndex === 0)"), f"{ad}{yol}: odaklanamayan kaydırmalı tablo"
             sayfa.screenshot(path=str(cikti / f"{yol.strip('#/').replace('/', '-')}-{ad}.png"), full_page=False)
+        # "İçeriğe geç" (31 Aralık 2026): klavyeyle basınca açık ekrandan ana sayfaya dönülüyordu.
+        onceki = (sayfa.url, sayfa.locator("main h1").first.inner_text())
+        sayfa.locator("a.atla").focus()
+        sayfa.keyboard.press("Enter")
+        sayfa.wait_for_timeout(500)
+        assert (sayfa.url, sayfa.locator("main h1").first.inner_text()) == onceki, f"{ad}: İçeriğe geç ekrandan çıkardı: {sayfa.url}"
+        assert sayfa.evaluate("document.activeElement.id") == "icerik", f"{ad}: İçeriğe geç odağı taşımadı"
         # Kıyas (Aralık 2026): dolap sayımı, kör sayım (20 Aralık 2026). Biri okutulmaz → "aranacak" listesinde çıkar
         sayfa.evaluate("() => fetch('api/rol', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rol: 'amir'})})")
         sayfa.goto(adres + "#/sayim")
