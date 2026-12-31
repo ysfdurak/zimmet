@@ -1117,6 +1117,8 @@ async function yonlendir() {
   window.scrollTo(0, 0);
 }
 
+// "İçeriğe geç" adresi değiştirmez: değiştirseydi yönlendirme ekranı yeniden çizer, yarım form giderdi (31 Aralık 2026).
+document.querySelector('.atla')?.addEventListener('click', (e) => { e.preventDefault(); $('icerik').focus(); });
 window.addEventListener('hashchange', yonlendir);
 (async () => {
   try { await oturumYenile(); } catch (e) { $('icerik').replaceChildren(el('p', { class: 'form-hata' }, e.ag ? e.message : __('Sunucuya ulaşılamadı: {0}', [e.message]))); return; }
