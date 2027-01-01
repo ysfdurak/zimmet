@@ -142,6 +142,54 @@ with sync_playwright() as p:
     assert sayfa.input_value("form textarea") == "Ekran köşesi çatlak", "yazılan not silindi"
     assert istek(f"ekipman/{e['kod']}")["kimde"]["ad"] == sonra and not istek("benim", kimler[sonra])["adinaKapanan"], "hasar yeni sahibin adına yazıldı"
     sayfa.close()
+    # Öteki sekmede hesap (demoda rol) değişir ve araya giren sayfa 200 ile HTML döndürür (1 Ocak 2027): ikisinde de iş
+    # yazılmış gibi görünmez, yazılan not formda kalır
+    bag = tarayici.new_context(viewport={"width": 390, "height": 844})
+    A, B = bag.new_page(), bag.new_page()
+    for x in (A, B):
+        x.set_default_timeout(10000)
+        x.on("pageerror", lambda e: hatalar.append(f"hesap: {e}"))
+    A.goto(adres)
+    A.click("text=Deneme alanını aç")
+    A.wait_for_selector("button.rol-karti")
+    istek = lambda y, g=None: A.evaluate(ISTEK, [y, g])
+    istek("rol", {"rol": "yonetici"})
+    bos = next(e["kod"] for e in istek("kiosk")["ekipmanlar"] if not e["kimde"] and e["gorunen"] == "bosta" and e["tur"] == "telsiz")
+    B.goto(adres + f"#/ekipman/{bos}")
+    form = B.locator("form:has(button:has-text('Kullanım dışı'))").first
+    form.locator("textarea, input[type=text]").first.fill("Anteni kırık, servise gidecek")
+    sayfa_yaniti = lambda yol: yol.fulfill(status=200, content_type="text/html", body="<html>Ağ girişi</html>") if yol.request.method == "POST" else yol.fallback()
+    B.route("**/api/**", sayfa_yaniti)
+    form.locator("button[type=submit]").click()
+    B.wait_for_selector("text=kaydedildiği doğrulanamadı")
+    B.unroute("**/api/**")
+    assert istek(f"ekipman/{bos}")["durum"] == "uygun"
+    istek("rol", {"rol": "amir"})
+    form.locator("button[type=submit]").click()
+    B.wait_for_selector("#hesap-uyari")
+    assert form.locator("textarea, input[type=text]").first.input_value() == "Anteni kırık, servise gidecek", "yazılan not silindi"
+    assert istek(f"ekipman/{bos}")["durum"] == "uygun", "iş öteki hesabın adına yazıldı"
+    assert B.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "hesap uyarısı: yatay taşma"
+    B.evaluate("() => document.querySelector('#hesap-uyari').remove()")
+    B.evaluate("() => { location.hash = '#/envanter'; }")   # yalnız gezinince de söyler
+    B.wait_for_selector("#hesap-uyari")
+    B.click("#hesap-uyari button")
+    B.wait_for_function("() => document.querySelector('#rol-kutu select')?.value === 'amir' && !document.querySelector('#hesap-uyari')")
+    # Rolü aynı sekmede değiştiren kişi uyarı görmez
+    B.select_option("#rol-kutu select", "yonetici")
+    B.wait_for_function("() => location.hash === '#/pano' && document.querySelector('main h1')?.textContent === 'Pano'")
+    assert B.locator("#hesap-uyari").count() == 0
+    # Geciken eski yanıt, rol bu sekmede değiştikten sonra gelirse yanlış uyarı çıkmaz
+    bekleyen = []
+    B.route("**/api/hasar", lambda yol: bekleyen.append((yol, yol.fetch())))
+    B.evaluate("() => { window.eski = api('hasar').catch(() => 0); }")
+    while not bekleyen:
+        B.wait_for_timeout(50)
+    B.evaluate("() => rolSec('amir')")
+    bekleyen[0][0].fulfill(response=bekleyen[0][1])
+    B.evaluate("async () => { await window.eski; }")
+    assert B.locator("#hesap-uyari").count() == 0, "geciken eski yanıt yanlış uyarı çıkardı"
+    bag.close()
     # İngilizce sürüm (Aralık 2026): her rol sayfasında ve kiosk engel akışında çevrilmemiş metin kalmamalı
     # (kaynak denetimi: tools/i18n/i18n_kontrol.py; burada i18nEksik() ve ekranda kalan Türkçe harf yakalanır)
     sayfa = tarayici.new_context(viewport={"width": 1350, "height": 900}).new_page()

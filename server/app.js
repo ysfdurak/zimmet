@@ -34,6 +34,9 @@ const GOVDE_SINIRI = 16 * 1024;
 const CSP = "default-src 'self'; script-src 'self' https://olcum.ysfdurak.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://olcum.ysfdurak.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const DEMO_KISI = { calisan: 'K-O04', amir: 'K-AKOC', isg: 'K-ESAHIN', yonetici: 'K-NBOZKURT' };
 
+/** Kimliği oturumdan ya da sicil + PIN'den alan uçlar (ortak tablet). */
+const KIOSK_UCLARI = ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim', '/api/liste'];
+
 const SURUM = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 /** Ekipman adresleri: kod kuralı katalogdan gelir (KOD_BICIMI). */
@@ -334,6 +337,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     const kim = ziyaretci(req);
     const { store, oturum } = baglam(req, res);
     const q = Object.fromEntries(sorgu);
+    // Ekran, açıldığı hesabın hâlâ oturumdaki kişi olup olmadığını bu başlıktan anlar (web/app.js hesapUyarisi).
+    if (oturum) res.setHeader('X-Hesap', encodeURIComponent(oturum.kisi));
 
     // --- Alan ve oturum gerektirmeyenler ---------------------------------------
     if (path === '/api/oturum' && yontem === 'GET') {
@@ -440,6 +445,12 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       return json(res, 200, { rol, ad: ROLLER[rol].ad });
     }
     if (path === '/api/katalog' && yontem === 'GET') return json(res, 200, servis.katalog());
+    // Yazma isteği sayfanın açıldığı hesabı taşır (1 Ocak 2027): öteki sekmede çıkılıp başka hesapla girilince bu sekme eski
+    // amiri gösterirken işlemi yenisinin adına yazıyordu. Başlıksız istek (eski ekran, betik) eskisi gibi çalışır.
+    // Kioskta sicil + PIN yazıldıysa kimliği PIN verir, oturum değil: o istek durmaz. Sicilsiz kiosk isteği (amir kendi adına) durur.
+    const baskaHesap = !!oturum && !!req.headers['x-hesap'] && req.headers['x-hesap'] !== encodeURIComponent(oturum.kisi);
+    const hesapDegisti = () => json(res, 409, { hata: __('Bu tarayıcıda başka bir hesaba geçildi; işlem yapılmadı. Sayfayı yenile.'), kod: 'hesap_degisti' });
+    if (yontem === 'POST' && baskaHesap && !KIOSK_UCLARI.includes(path) && path !== '/api/fotograf') return hesapDegisti();
 
     // --- Kiosk: ekipman kartı, teslim, iade, benim ekranım ----------------------
     let m;
@@ -451,8 +462,9 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       if (!kioskAcik) return json(res, 403, { hata: __('Kiosk bağlantısı geçersiz.'), kod: 'kiosk_kodu' });
       return json(res, 200, servis.kiosk(tam));
     }
-    if (yontem === 'POST' && ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim', '/api/liste'].includes(path)) {
+    if (yontem === 'POST' && KIOSK_UCLARI.includes(path)) {
       const g = await readJson(req);
+      if (baskaHesap && !g.sicil) return hesapDegisti();
       if (!sinirla(`kiosk:${kim}`, 120, 60_000, req)) return json(res, 429, { hata: __('Çok hızlı işlem.') });
       const kisi = await kioskKisi(store, oturum, g, kim, req);
       if (path === '/api/teslim/on') return json(res, 200, servis.teslimOn(kisi, g.ekipman));
@@ -486,7 +498,7 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       const { tur, veri } = temiz;
       const id = store.sonrakiId('fotograf', 'F-', 5);
       writeFileSync(join(fotoDir, `${id}.${tur}`), veri, { mode: 0o600 });
-      store.run("INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, 'bekleyen', 'bekleyen', NULL, ?, ?, ?)", id, `${id}.${tur}`, simdi(), oturum?.kisi ?? null);
+      store.run("INSERT INTO fotograf (id, sahip_tur, sahip_id, sahne, dosya, tarih, yukleyen) VALUES (?, 'bekleyen', 'bekleyen', NULL, ?, ?, ?)", id, `${id}.${tur}`, simdi(), baskaHesap ? null : oturum?.kisi ?? null); // yükleyen belli değilse yazılmaz; kaydı açan istek ayrıca denetlenir
       return json(res, 201, { id });
     }
 

@@ -115,6 +115,19 @@ class ApiHatasi extends Error {
 // (Kullanıcı gibi deneyen ajan, ortak gece yük testi, Aralık 2026.)
 const BAGLANTI_OKU = __('Sunucuya ulaşılamıyor. İnternet bağlantını kontrol et; bağlantı gelince sayfayı yenile.');
 const BAGLANTI_YAZ = __('Bağlantı yok, kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.');
+// 200 durumuyla JSON yerine sayfa döndüyse (ağın giriş sayfası, araya giren vekil) kayıt yapılmış sayılmaz (1 Ocak 2027).
+const YANIT_OKU = __('Sunucudan beklenmeyen bir yanıt geldi. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip sayfayı yenile.');
+const YANIT_YAZ = __('Beklenmeyen bir yanıt geldi, kaydedildiği doğrulanamadı. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip tekrar dene. Yazdıkların silinmedi.');
+// Öteki sekmede hesap ya da rol değiştiyse bu sekme eski kişiyi gösterir. Uyarı sayfa içeriğinin dışındadır: yazılanlar
+// silinmez, sayfa yenilenene kadar kalkmaz. Yazma isteğini sunucu zaten yapmaz (409 hesap_degisti).
+const HESAP_UCLARI = ['oturum', 'rol', 'giris', 'cikis', 'demo'];
+function hesapUyarisi(goster) {
+  const eski = $('hesap-uyari');
+  if (!goster) { eski?.remove(); return; }
+  if (!eski) $('icerik').before(el('div', { id: 'hesap-uyari', class: 'hesap-uyari sarmal', role: 'alert' },
+    el('span', {}, __('Bu tarayıcıda başka bir hesaba geçildi. Bu sekme {0} adına açılmıştı; onun adına işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.', [D.oturum.ad])),
+    el('button', { class: 'dugme', type: 'button', onclick: () => location.reload() }, __('Sayfayı yenile'))));
+}
 function baglantiHatasi(kayit, sebep) {
   const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
   const h = new ApiHatasi(m, 0, { kod: 'ag' }); h.ag = true; h.cause = sebep; return h;
@@ -125,9 +138,16 @@ async function api(yol, govde, secenek = {}) {
     if (govde instanceof Blob) { istek.body = govde; istek.headers['Content-Type'] = govde.type || 'application/octet-stream'; }
     else { istek.body = JSON.stringify(govde); istek.headers['Content-Type'] = 'application/json'; }
   }
+  if (D.oturum && govde !== undefined) istek.headers['X-Hesap'] = encodeURIComponent(D.oturum.kisi);
+  const gonderen = D.oturum?.kisi;
   let r;
   try { r = await fetch(`api/${yol}`, istek); } catch (e) { throw baglantiHatasi(istek.method !== 'GET', e); }
-  const veri = await r.json().catch(() => ({}));
+  const oturumdaki = r.headers.get('x-hesap');
+  // Yanıt yoldayken bu sekmede hesap ya da rol değiştiyse yanıt öncekinindir: karşılaştırılmaz
+  if (D.oturum && D.oturum.kisi === gonderen && oturumdaki && !HESAP_UCLARI.includes(yol)) hesapUyarisi(oturumdaki !== encodeURIComponent(D.oturum.kisi));
+  let bozuk = false;
+  const veri = await r.json().catch(() => { bozuk = true; return {}; });
+  if (r.ok && bozuk) throw new ApiHatasi(istek.method === 'GET' ? YANIT_OKU : YANIT_YAZ, 0, { kod: 'yanit' });
   if (!r.ok) {
     if (veri.kod === 'alan_yok' && !secenek.sessiz) { D.alan = false; location.hash = '#/'; }
     // Yazma isteği sunucuda Türkçe çalışır: iletisi İngilizcede katalog deseninden çevrilir
@@ -1034,6 +1054,7 @@ async function rolSec(rol) {
 async function oturumYenile() {
   const o = await api('oturum', undefined, { sessiz: true });
   D.demo = o.demo; D.alan = o.alan; D.oturum = o.oturum; D.oidc = o.oidc;
+  hesapUyarisi(false);
   if ((D.alan || !D.demo) && !D.katalog) { try { D.katalog = await api('katalog', undefined, { sessiz: true }); } catch { /* alan yoksa sonra */ } }
   ustBar();
 }
