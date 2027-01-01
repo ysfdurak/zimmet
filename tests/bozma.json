@@ -69,6 +69,7 @@
   {"id": "belge-iptal-hepsi", "dosya": "server/servis.js", "eski": "iptal_gerekce = ? WHERE kisi = ? AND tur = ? AND iptal IS NULL'", "yeni": "iptal_gerekce = ? WHERE id = (SELECT max(id) FROM belge WHERE kisi = ? AND tur = ? AND iptal IS NULL)'", "kural": "Belge iptalinde altındaki eski kayıt geri gelmez"},
   {"id": "kalici-amir", "dosya": "server/servis.js", "eski": "if (!ROLLER[oturum.rol]?.yetki.includes('kalici')) return { acik, saltOkunur: true };", "yeni": "", "kural": "Amir kalıcı zimmet ekranında bütün kişi listesini almaz"},
   {"id": "belge-10-yil", "dosya": "server/servis.js", "eski": "if (bitis > an + 10 * 365 * GUN) throw", "yeni": "if (false) throw", "kural": "Yanlış yılla girilen (10 yılı aşan) belge kabul edilmez", "test": "node --disable-warning=ExperimentalWarning --test tests/kural-sinirlari.test.js"},
-  {"id": "gorunmez-karakter", "dosya": "src/cekirdek/kurallar.js", "eski": "replace(/\\p{DI}/gu, '')", "yeni": "replace(/$^/gu, '')", "kural": "Görünmez karakter zorunlu gerekçeyi doldurmaz", "test": "node --test tests/gorunmez-karakter.test.js"}
+  {"id": "gorunmez-karakter", "dosya": "src/cekirdek/kurallar.js", "eski": "replace(/\\p{DI}/gu, '')", "yeni": "replace(/$^/gu, '')", "kural": "Görünmez karakter zorunlu gerekçeyi doldurmaz", "test": "node --test tests/gorunmez-karakter.test.js"},
+  {"id": "pasif-adas", "dosya": "tools/kullanici.js", "eski": "if (x.kod === k.kod || adAnahtari(x.ad)", "yeni": "if (true || adAnahtari(x.ad)", "kural": "Pasif komutu aynı adlı ikinci sicili söyler", "test": "node --test tests/kullanici-araci.test.js"}
  ]
 }
