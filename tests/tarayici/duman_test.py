@@ -110,6 +110,38 @@ with sync_playwright() as p:
         sayfa.wait_for_selector(".buyuk-sonuc.kotu")
         sayfa.wait_for_function("document.querySelector('.ekipman-bas').innerText.includes('Kullanım dışı')", timeout=5000)
         sayfa.close()
+    # Amirin iade formu açıkken ekipman el değiştirir (1 Ocak 2027): hasar yeni sahibin adına yazılmaz, yazılan not formda kalır
+    sayfa = tarayici.new_context(viewport={"width": 1350, "height": 900}).new_page()
+    sayfa.goto(adres)
+    sayfa.click("text=Deneme alanını aç")
+    sayfa.wait_for_selector("button.rol-karti")
+    ISTEK = "async ([y, g]) => { const r = await fetch('api/' + y, g ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(g)} : undefined); return r.json(); }"
+    istek = lambda y, g=None: sayfa.evaluate(ISTEK, [y, g])
+    istek("rol", {"rol": "yonetici"})
+    kimler = {k["ad"]: {"sicil": k["sicil"], "pin": k["pin"]} for k in istek("katalog")["demoKimlikler"]}
+    e = next(e for e in istek("kiosk")["ekipmanlar"] if not e["kimde"] and e["gorunen"] == "bosta" and e["tur"] == "terminal")
+    alanlar_ = []
+    for ad, kim in kimler.items():   # o an elinde terminal olmayan iki kişi
+        r = istek("teslim", {**kim, "ekipman": e["kod"], "cevaplar": {m: True for m in e["liste"]}})
+        if r.get("tamam"):
+            alanlar_.append(ad)
+            assert istek("iade", {**kim, "ekipman": e["kod"], "durum": "saglam"})["tamam"]
+    ilk, sonra = alanlar_[:2]
+    al = lambda ad: istek("teslim", {**kimler[ad], "ekipman": e["kod"], "cevaplar": {m: True for m in e["liste"]}})
+    assert al(ilk)["tamam"]
+    istek("rol", {"rol": "amir"})
+    sayfa.goto(adres + f"#/e/{e['kod']}?adina=1")
+    sayfa.reload()
+    sayfa.wait_for_selector(f"text={ilk} adına iade alıyorsun")
+    assert istek("iade", {**kimler[ilk], "ekipman": e["kod"], "durum": "saglam"})["tamam"] and al(sonra)["tamam"]
+    sayfa.click(".cipler button[data-k=hasarli]")
+    sayfa.fill("form textarea", "Ekran köşesi çatlak")
+    sayfa.locator(".sahne-sec button").first.click()
+    sayfa.click(f"button:has-text('{e['kod']} iade et')")
+    sayfa.wait_for_selector(f"text=şimdi {sonra} üzerinde")
+    assert sayfa.input_value("form textarea") == "Ekran köşesi çatlak", "yazılan not silindi"
+    assert istek(f"ekipman/{e['kod']}")["kimde"]["ad"] == sonra and not istek("benim", kimler[sonra])["adinaKapanan"], "hasar yeni sahibin adına yazıldı"
+    sayfa.close()
     # İngilizce sürüm (Aralık 2026): her rol sayfasında ve kiosk engel akışında çevrilmemiş metin kalmamalı
     # (kaynak denetimi: tools/i18n/i18n_kontrol.py; burada i18nEksik() ve ekranda kalan Türkçe harf yakalanır)
     sayfa = tarayici.new_context(viewport={"width": 1350, "height": 900}).new_page()

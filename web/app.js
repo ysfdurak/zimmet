@@ -526,7 +526,7 @@ function iadeFormu(main, e, kim, adina, bulundu) {
     if (!s.durum) throw new Error(__('Önce ekipmanın durumunu seç: sağlam, hasarlı ya da eksik parça.'));
     const g = { durum: s.durum, not: not.value, fotolar: s.durum === 'saglam' ? [] : await foto.al() };
     if (adinaIade && s.durum !== 'saglam' && !g.fotolar.length) throw new Error(__('Başkası adına hasarlı ya da eksik iadede en az bir fotoğraf ekle.'));
-    const r = bulundu ? await api(`zimmet/${e.kimde.zimmet}/kayip`, { karar: 'bulundu', ...g }) : await api('iade', { ...kim.kimlik(), ekipman: e.kod, ...g });
+    const r = bulundu ? await api(`zimmet/${e.kimde.zimmet}/kayip`, { karar: 'bulundu', ...g }) : await api('iade', { ...kim.kimlik(), ekipman: e.kod, zimmet: e.kimde.zimmet, ...g });
     main.replaceChildren(main.firstChild, el('section', { class: `kart buyuk-sonuc ${r.kullanimDisi ? 'kotu' : 'iyi'}`, role: 'status' }, el('span', { class: 'im', 'aria-hidden': 'true' }, r.kullanimDisi ? '!' : '✓'),
       el('h2', {}, __('{0} iade alındı · {1}', [e.kod, r.durumAd])),
       el('p', {}, r.kullanimDisi ? __('Ekipman kullanım dışına alındı ve amirin listesine düştü. Teşekkürler, bir sonraki kişi arızalı ekipmanla çıkmayacak.') : r.sahibi ? __('{0} üzerinde {1} kaldı.', [r.sahibi, sure(r.sure)]) : __('{0} senin üzerindeydi. Teşekkürler.', [sure(r.sure)])),

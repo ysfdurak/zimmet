@@ -249,6 +249,9 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       if (!z) throw new KuralHatasi(__('{0} kimsenin üzerinde görünmüyor; zaten iade edilmiş.', [e.kod]), { durum: 409, kod: 'acik_yok' });
       const adina = z.kisi !== kisi.kod;
       if (adina && !ROLLER[oturumRol]?.yetki.includes('adina_iade')) throw new KuralHatasi(ROLLER[kisi.rol]?.yetki.includes('adina_iade') ? __('{0} senin üzerinde değil. Başkası adına iadeyi Vardiya ekranından alırsın.', [e.kod]) : __('{0} senin üzerinde değil.', [e.kod]), { durum: 403, kod: 'baskasinda' });
+      // İade ekranda görülen zimmete bağlıdır: amirin açık kalan formu, ekipmanı o arada devralan başka kişinin adına hasar
+      // yazıyordu (1 Ocak 2027). Numara gelmezse (eski ekran, doğrudan istek) eskisi gibi açık zimmet kapanır.
+      if (g.zimmet != null && String(g.zimmet) !== z.id) throw new KuralHatasi(adina ? __('{0} bu ekran açıkken el değiştirdi: şimdi {1} üzerinde. İade yazılmadı; sayfayı yenileyip yeniden bak.', [e.kod, kisiAdi(z.kisi)]) : __('{0} bu ekran açıkken yeniden teslim edildi: şimdi senin üzerinde. İade yazılmadı; sayfayı yenileyip yeniden dene.', [e.kod]), { durum: 409, kod: 'el_degisti' });
       if (z.kalici && !ROLLER[oturumRol]?.yetki.includes('kalici')) throw new KuralHatasi(__('Kalıcı zimmetin iadesini depo yöneticisi tutanakla alır.'), { durum: 403, kod: 'kalici' });
       const durum = String(g.durum || 'saglam');
       const not = metin(g.not, 400);
