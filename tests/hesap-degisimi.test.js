@@ -50,6 +50,18 @@ test('kurum: eski amirin sekmesinden gelen iş yeni amirin adına yazılmaz', as
   assert.equal((await istek('envanter', undefined, ali)).durum, 200);
   assert.equal((await istek('ekipman/T-01/durum', not, can)).durum, 200);
   assert.equal((await istek('ekipman/T-01/durum', { durum: 'uygun', not: 'Onarıldı, denendi' })).durum, 200);
+  // Kiosk: kimliği sicil + PIN verir, oturumun değişmesi çalışanın işini durdurmaz; sicilsiz (amir kendi adına) iş durur
+  db.run("INSERT INTO kisi (kod, sicil, ad, rol, vardiya, aktif, pin) VALUES ('K-EDA', '2001', 'Eda Ak', 'calisan', 1, 1, ?)", app.parolaOzeti('246810'));
+  const cevaplar = Object.fromEntries((await istek('ekipman/T-01')).veri.liste.map((m) => [m, true]));
+  const eda = { sicil: '2001', pin: '246810' };
+  for (const yol of ['teslim', 'teslim/on', 'benim', 'iade', 'liste']) assert.equal((await istek(yol, { ekipman: 'T-01', cevaplar }, ali)).veri.kod, 'hesap_degisti', yol);
+  assert.equal((await istek('teslim', { ...eda, pin: '111111', ekipman: 'T-01', cevaplar }, ali)).durum, 401);
+  assert.equal((await istek('teslim', { ...eda, ekipman: 'T-01', cevaplar }, ali)).veri.tamam, true);
+  assert.equal(db.get("SELECT kisi FROM zimmet WHERE ekipman = 'T-01' AND iade IS NULL").kisi, 'K-EDA');
+  assert.equal((await istek('iade', { ...eda, ekipman: 'T-01' }, ali)).durum, 200);
+  const yukle = await istek('fotograf', { bos: 1 }, ali);   // JPEG değil: hesap yüzünden değil içerik yüzünden durur
+  assert.notEqual(yukle.veri.kod, 'hesap_degisti');
+  db.run("DELETE FROM denetim WHERE kim = 'K-EDA'");
   assert.ok(db.all("SELECT kim FROM denetim WHERE nesne = 'T-01'").every((d) => d.kim === 'K-ÇAN'));
 });
 

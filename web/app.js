@@ -125,7 +125,7 @@ function hesapUyarisi(goster) {
   const eski = $('hesap-uyari');
   if (!goster) { eski?.remove(); return; }
   if (!eski) $('icerik').before(el('div', { id: 'hesap-uyari', class: 'hesap-uyari sarmal', role: 'alert' },
-    el('span', {}, __('Bu tarayıcıda başka bir hesaba geçildi. Bu sekme {0} adına açılmıştı; buradan işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.', [D.oturum.ad])),
+    el('span', {}, __('Bu tarayıcıda başka bir hesaba geçildi. Bu sekme {0} adına açılmıştı; onun adına işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.', [D.oturum.ad])),
     el('button', { class: 'dugme', type: 'button', onclick: () => location.reload() }, __('Sayfayı yenile'))));
 }
 function baglantiHatasi(kayit, sebep) {
@@ -139,10 +139,12 @@ async function api(yol, govde, secenek = {}) {
     else { istek.body = JSON.stringify(govde); istek.headers['Content-Type'] = 'application/json'; }
   }
   if (D.oturum && govde !== undefined) istek.headers['X-Hesap'] = encodeURIComponent(D.oturum.kisi);
+  const gonderen = D.oturum?.kisi;
   let r;
   try { r = await fetch(`api/${yol}`, istek); } catch (e) { throw baglantiHatasi(istek.method !== 'GET', e); }
   const oturumdaki = r.headers.get('x-hesap');
-  if (D.oturum && oturumdaki && !HESAP_UCLARI.includes(yol)) hesapUyarisi(oturumdaki !== encodeURIComponent(D.oturum.kisi));
+  // Yanıt yoldayken bu sekmede hesap ya da rol değiştiyse yanıt öncekinindir: karşılaştırılmaz
+  if (D.oturum && D.oturum.kisi === gonderen && oturumdaki && !HESAP_UCLARI.includes(yol)) hesapUyarisi(oturumdaki !== encodeURIComponent(D.oturum.kisi));
   let bozuk = false;
   const veri = await r.json().catch(() => { bozuk = true; return {}; });
   if (r.ok && bozuk) throw new ApiHatasi(istek.method === 'GET' ? YANIT_OKU : YANIT_YAZ, 0, { kod: 'yanit' });

@@ -179,6 +179,16 @@ with sync_playwright() as p:
     B.select_option("#rol-kutu select", "yonetici")
     B.wait_for_function("() => location.hash === '#/pano' && document.querySelector('main h1')?.textContent === 'Pano'")
     assert B.locator("#hesap-uyari").count() == 0
+    # Geciken eski yanıt, rol bu sekmede değiştikten sonra gelirse yanlış uyarı çıkmaz
+    bekleyen = []
+    B.route("**/api/hasar", lambda yol: bekleyen.append((yol, yol.fetch())))
+    B.evaluate("() => { window.eski = api('hasar').catch(() => 0); }")
+    while not bekleyen:
+        B.wait_for_timeout(50)
+    B.evaluate("() => rolSec('amir')")
+    bekleyen[0][0].fulfill(response=bekleyen[0][1])
+    B.evaluate("async () => { await window.eski; }")
+    assert B.locator("#hesap-uyari").count() == 0, "geciken eski yanıt yanlış uyarı çıkardı"
     bag.close()
     # İngilizce sürüm (Aralık 2026): her rol sayfasında ve kiosk engel akışında çevrilmemiş metin kalmamalı
     # (kaynak denetimi: tools/i18n/i18n_kontrol.py; burada i18nEksik() ve ekranda kalan Türkçe harf yakalanır)

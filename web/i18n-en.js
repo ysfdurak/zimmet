@@ -1,7 +1,7 @@
 window.I18N_EN = {
  "Sunucudan beklenmeyen bir yanıt geldi. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip sayfayı yenile.": "The server sent an unexpected response. Your network may need you to sign in; check your connection and reload the page.",
  "Beklenmeyen bir yanıt geldi, kaydedildiği doğrulanamadı. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip tekrar dene. Yazdıkların silinmedi.": "An unexpected response came back, so we could not confirm that it was saved. Your network may need you to sign in; check your connection and try again. What you typed is still here.",
- "Bu tarayıcıda başka bir hesaba geçildi. Bu sekme {0} adına açılmıştı; buradan işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.": "This browser was switched to another account. This tab was opened for {0}; you cannot do anything from here. Copy anything you typed, then reload the page.",
+ "Bu tarayıcıda başka bir hesaba geçildi. Bu sekme {0} adına açılmıştı; onun adına işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.": "This browser was switched to another account. This tab was opened for {0}; nothing can be done on their behalf. Copy anything you typed, then reload the page.",
  "Sayfayı yenile": "Reload the page",
  "Bu tarayıcıda başka bir hesaba geçildi; işlem yapılmadı. Sayfayı yenile.": "This browser was switched to another account; nothing was done. Reload the page.",
  "\"Hayır\" dediğin madde bu ekipmanı kullanım dışına alır; kimse alamaz, amirin listesine düşer.": "An item you answer \"No\" to takes this equipment out of service; nobody can take it and it goes to your supervisor's list.",
