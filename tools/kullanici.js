@@ -36,7 +36,7 @@ const dur = (m) => { console.error(m); app.kapat(); process.exit(1); };
 const sicilGecerli = (s) => /^\d{3,10}$/.test(String(s || ''));
 const kodUret = (rol, s) => (rol === 'calisan' ? `K-${s}` : `K-Y${s}`);
 // Aynı kişi iki sicille kayıtlı olabilir (çalışan ve amir). Adı aynı başka biri de olabilir: kapatılmaz, söylenir.
-const adAnahtari = (v) => String(v ?? '').replace(/\p{DI}/gu, '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+const adAnahtari = (v) => String(v ?? '').replace(/\p{DI}/gu, '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr').replace(/ı/g, 'i');   // "ALI" da Ali'dir
 const KOLAY = new Set(['000000', '111111', '123456', '654321', '121212', '112233']);
 
 if (komut === 'calisan') {
