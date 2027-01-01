@@ -192,7 +192,7 @@ export function yaklasanBelge(tur, belgeler, simdi, gun = AYARLAR.teslimBelgeUya
 }
 
 /** Metnin görünen hâli: yapıştırılan sıfır genişlikli boşluk (U+200B) ve benzeri görünmez karakter zorunlu gerekçeyi doldurmaz. */
-export const gorunen = (v) => String(v ?? '').replace(/\p{DI}/gu, '').trim();
+export const gorunen = (v) => String(v ?? '').replace(/\p{DI}/gu, '').normalize('NFC').trim();   // NFC: Mac'teki ayrışık "ö" iki karakter sayılmaz
 
 export const IADE_DURUMLARI = { saglam: __n('Sağlam'), hasarli: __n('Hasarlı'), eksik: __n('Eksik parça') };
 /** İade durumu → ekipmanın yeni hali. Hasarlı ve eksik parça ekipmanı kullanım dışı yapar; geri açmak amirin. */

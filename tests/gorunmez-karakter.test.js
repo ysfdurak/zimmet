@@ -9,7 +9,7 @@ import { alaniDoldur } from '../src/cekirdek/uretici.js';
 
 const an = Date.parse('2026-12-18T10:00:00+03:00');
 const AMIR = { rol: 'amir', kisi: 'K-AKOC' }, YONETICI = { rol: 'yonetici', kisi: 'K-NBOZKURT' };
-const GORUNMEZ = ['\u200b'.repeat(5), ' \u2060\ufeff\u200d \u00ad\u202e ', 'a\u200b\u200b\u200b\u200b'];
+const GORUNMEZ = ['\u200b'.repeat(5), ' \u2060\ufeff\u200d \u00ad\u202e ', 'a\u200b\u200b\u200b\u200b', 'öçş'.normalize('NFD')];
 
 test('zorunlu gerekçe ve hasar notu görünmez karakterle geçmez, hiçbir şey yazılmaz', () => {
   let t = an;
