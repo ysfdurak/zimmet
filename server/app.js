@@ -334,6 +334,8 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     const kim = ziyaretci(req);
     const { store, oturum } = baglam(req, res);
     const q = Object.fromEntries(sorgu);
+    // Ekran, açıldığı hesabın hâlâ oturumdaki kişi olup olmadığını bu başlıktan anlar (web/app.js hesapUyarisi).
+    if (oturum) res.setHeader('X-Hesap', encodeURIComponent(oturum.kisi));
 
     // --- Alan ve oturum gerektirmeyenler ---------------------------------------
     if (path === '/api/oturum' && yontem === 'GET') {
@@ -440,6 +442,11 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
       return json(res, 200, { rol, ad: ROLLER[rol].ad });
     }
     if (path === '/api/katalog' && yontem === 'GET') return json(res, 200, servis.katalog());
+    // Yazma isteği sayfanın açıldığı hesabı taşır (1 Ocak 2027): öteki sekmede çıkılıp başka hesapla girilince bu sekme eski
+    // amiri gösterirken işlemi yenisinin adına yazıyordu. Başlıksız istek (eski ekran, betik) eskisi gibi çalışır.
+    if (yontem === 'POST' && oturum && req.headers['x-hesap'] && req.headers['x-hesap'] !== encodeURIComponent(oturum.kisi)) {
+      return json(res, 409, { hata: __('Bu tarayıcıda başka bir hesaba geçildi; işlem yapılmadı. Sayfayı yenile.'), kod: 'hesap_degisti' });
+    }
 
     // --- Kiosk: ekipman kartı, teslim, iade, benim ekranım ----------------------
     let m;
