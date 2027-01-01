@@ -168,6 +168,8 @@ tr.tikla { cursor: pointer; }
 .adimlar { padding-left: 20px; margin: 0; }
 .adimlar li { margin-bottom: 6px; }
 
+.hesap-uyari { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding-top: 10px; padding-bottom: 10px; background: var(--uyari-acik); border: 1px solid var(--uyari); border-radius: 10px; }
+.hesap-uyari span { flex: 1 1 260px; }
 .bildirim-kutu { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--yazi); color: var(--zemin); padding: 10px 16px; border-radius: 10px; font-size: .93rem; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100vw - 24px); }
 .bildirim-kutu.goster { opacity: 1; }
 .alt-bilgi { display: flex; gap: 14px; flex-wrap: wrap; color: var(--soluk); font-size: .84rem; padding-bottom: 30px; }
