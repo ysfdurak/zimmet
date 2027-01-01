@@ -11,7 +11,7 @@
 //    çalışır, çünkü bu betiğin yazdığı etiket onlardan önce gelir. i18n.js kataloğu her çeviride okur (kat()).
 //    Dil kuralı i18n.js ile aynı: ?lang → localStorage "dil" → Türkçe. Dil düğmesi sayfayı yeniden yükler (dilDegistir).
 // 2) Defer betikler ilk boyamadan sonra çalışır; İngilizce açılışta index.html'deki hazır Türkçe metinler bir an görünmesin
-//    diye burada küçük sözlükle çevrilir. i18n.js bunları zaten çevrilmiş sayar (katalogdaki metinle aynı).
+//    diye burada küçük sözlükle çevrilir (her karenin başında ve ayrıştırma bitince). i18n.js bunları zaten çevrilmiş sayar (katalogdaki metinle aynı).
 //    Sözlük katalogla aynı olmalı ve index.html'deki her hazır metni kapsamalı (tests/acilis.test.js).
 (function () {
   'use strict';
@@ -36,16 +36,23 @@
   else try { dil = localStorage.getItem('dil'); } catch (e) { /* depolama kapalı: Türkçe */ }
   if (dil !== 'en') return;
   document.write('<script src="i18n-en.js" defer><\/script>');
-  // Gövde henüz yok: hazır metinler gövde ayrıştırılınca, ilk boyamadan önce çevrilir
-  document.addEventListener('readystatechange', function cevir() {
-    document.removeEventListener('readystatechange', cevir);
-    var c = function (v) { return Object.prototype.hasOwnProperty.call(ACILIS_EN, v) && ACILIS_EN[v] ? ACILIS_EN[v] : v; };
+  // Gövde henüz yok. Hazır metinler her karenin başında (requestAnimationFrame, boyamadan önce) ve ayrıştırma bitince çevrilir:
+  // Chrome gövdeyi ayrıştırma bitmeden de boyayabilir; yalnız readystatechange'i beklemek İngilizce açılışların bir kısmında
+  // ilk kareyi Türkçe gösteriyordu (Playwright, ResizeObserver ile ilk kare: 8'de 2; Arıza Defteri'nde bulundu, 1 Ocak 2027).
+  // Çeviri tekrar edilebilir: çevrilmiş metin sözlükte anahtar değildir.
+  var c = function (v) { return Object.prototype.hasOwnProperty.call(ACILIS_EN, v) && ACILIS_EN[v] ? ACILIS_EN[v] : v; };
+  function cevir() {
+    document.documentElement.lang = 'en';
     document.querySelectorAll('[data-i18n],[data-i18n-attr]').forEach(function (e) {
-      if (e.hasAttribute('data-i18n')) e.textContent = c(e.textContent.trim());
+      if (e.hasAttribute('data-i18n')) { var t = e.textContent.trim(), y = c(t); if (y !== t) e.textContent = y; }
       (e.getAttribute('data-i18n-attr') || '').split(/\s+/).forEach(function (n) {
-        var v = n && e.getAttribute(n); if (v) e.setAttribute(n, c(v));
+        var v = n && e.getAttribute(n); if (v && c(v) !== v) e.setAttribute(n, c(v));
       });
     });
-    document.documentElement.lang = 'en';
+  }
+  requestAnimationFrame(function kare() { cevir(); if (document.readyState === 'loading') requestAnimationFrame(kare); });
+  document.addEventListener('readystatechange', function son() {
+    document.removeEventListener('readystatechange', son);
+    cevir();
   });
 })();

@@ -436,7 +436,7 @@ menüsünde, deneme bandı tek satır. Rol ve Çıkış çubukta kaldı: ortak t
 | Katalog yalnız İngilizcede, öteki betikler `defer` (**seçilen**) | 2765 ms (İngilizce 2895) | 1370 ms |
 | Seçilene ek `<link rel="preload">` | 2610 ms | 1960 ms |
 
-CSP meta satırı bilerek duruyor (dosya başka yerden sunulursa korur), kaldırılmadı: `defer` aynı kazancı onsuz veriyor. Ön yükleme LCP'yi biraz düşürüp ilk boyamayı geciktirdiği için alınmadı. Katalog artık `web/i18n-yukle.js` (engelleyen tek betik, ~2 KB) üzerinden yalnız İngilizce açılışta ve `defer` ile iner; `i18n.js` ve `app.js`'ten önce çalışır. İngilizce açılışta hazır metinler ilk boyamadan önce küçük bir sözlükle çevrilir (ilk karede İngilizce olduğu denendi). Aynı yol Emanet ve Nabız'da var.
+CSP meta satırı bilerek duruyor (dosya başka yerden sunulursa korur), kaldırılmadı: `defer` aynı kazancı onsuz veriyor. Ön yükleme LCP'yi biraz düşürüp ilk boyamayı geciktirdiği için alınmadı. Katalog artık `web/i18n-yukle.js` (engelleyen tek betik, ~2 KB) üzerinden yalnız İngilizce açılışta ve `defer` ile iner; `i18n.js` ve `app.js`'ten önce çalışır. İngilizce açılışta hazır metinler küçük bir sözlükle, ayrıştırma sürerken her karenin başında ve ayrıştırma bitince çevrilir. Yalnız ayrıştırma sonunu beklemek 8 açılışın 2'sinde ilk kareyi Türkçe gösteriyordu; şimdi 16 açılışta (4'ü yavaş ağda) 0 (Playwright, ResizeObserver ile ilk kare). Aynı yol Emanet ve Nabız'da var.
 
 **Test.** `tests/acilis.test.js`: `<head>`'de engelleyen tek betik `i18n-yukle.js`, katalog sayfada doğrudan istenmez, sözlük `index.html`'deki her hazır metni kapsar ve katalogla aynıdır. Eski sayfada üç testten ikisi kırmızı (denendi).
 
