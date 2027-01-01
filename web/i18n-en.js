@@ -747,5 +747,7 @@ window.I18N_EN = {
  "Kullanım dışındaki aracı onarımdan sonra kontrol et; uygunsa yeniden kullanıma aç. Senin onayın olmadan kimse alamaz.": "Check an out-of-service vehicle after repair and reopen it if it is fit for use. Nobody can take it without your approval.",
  "Onayını bekleyen araçlar ({0})": "Vehicles awaiting your approval ({0})",
  "Onay bekleyen araç yok.": "No vehicles awaiting approval.",
- "Bulundu; kaybolmadan önceki arızası kapanmamış.": "Found; the fault reported before it went missing is still open."
+ "Bulundu; kaybolmadan önceki arızası kapanmamış.": "Found; the fault reported before it went missing is still open.",
+ "{0} bu ekran açıkken el değiştirdi: şimdi {1} üzerinde. İade yazılmadı; sayfayı yenileyip yeniden bak.": "{0} changed hands while this screen was open: {1} has it now. The return was not recorded; reload the page and check again.",
+ "{0} bu ekran açıkken yeniden teslim edildi: şimdi senin üzerinde. İade yazılmadı; sayfayı yenileyip yeniden dene.": "{0} was issued again while this screen was open: you have it now. The return was not recorded; reload the page and try again."
 };
