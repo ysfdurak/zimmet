@@ -115,7 +115,8 @@ export function vardiyaAyarla(baslar = []) {
  * okur: "1-2 harf + 2 rakam" kuralı bir seriyi 99 ekipmanla sınırlıyordu, T-100 kaydedilemiyordu (ZIM-03).
  */
 export const KOD_BICIMI = '[A-Z0-9][A-Z0-9-]{0,19}';
-export const kodGecerli = (kod) => new RegExp(`^${KOD_BICIMI}$`).test(String(kod ?? ''));
+// Dizi metne çevrilince (["T-01"] → "T-01") geçerli görünüp veritabanında 5xx veriyordu: tür de denetlenir.
+export const kodGecerli = (kod) => typeof kod === 'string' && new RegExp(`^${KOD_BICIMI}$`).test(kod);
 
 /** Eşikler. Sahadan gelmeyen sayılar ekranda "varsayılan" diye gösterilir. */
 export const AYARLAR = {
