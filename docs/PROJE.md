@@ -420,6 +420,28 @@ menüsünde, deneme bandı tek satır. Rol ve Çıkış çubukta kaldı: ortak t
 - 🧪 **Burada bir test daha yapalım:** sunucuda güncelleme kurulduktan sonra `docker exec zimmet printenv DEMO_MODE` → `true`. `.env`'de satır hiç olmasa da böyle çıkmalı.
 - 💡 **Şöyle daha iyi olur:** yeni bir kip ya da "kapalıysa güvensiz" bir ayar eklenirken aynı soru sorulur: ayar unutulursa ne olur? Cevap "sessizce açık kalır" ise varsayılan konmaz.
 
+## 9h. Telefonda açılış: sırayla inen betikler (1 Ocak 2027)
+
+**Sorun.** Gece istemci ölçümü telefonda, yavaş ağda LCP'yi 5,1 sn ölçtü (bütçe 4 sn). Tahmini ölçüm günlerdir 2,9 sn diyordu; bağlantı gerçekten yavaşlatılınca üç ölçüm de 5,1 sn çıktı. İlk boyama 3,8 sn'de geliyordu.
+
+**Kök neden.** `<head>`'deki beş betik (İngilizce katalog, `i18n.js`, üç ortak çatı dosyası) engelleyen betikti. Sayfadaki `<meta http-equiv="Content-Security-Policy">` Chrome'un önden tarayıcısını (preload scanner) kapatır; bu yüzden her betik bir öncekinin çalışması bitince isteniyordu, her biri bir gidiş-dönüş (yavaş 4G'de ~580 ms). Türkçede hiç kullanılmayan İngilizce katalog (sıkıştırılmış 21 KB) da her açılışta iniyordu. Lighthouse'un tahmin modeli betiklerin paralel indiğini varsaydığı için sorunu göstermiyordu.
+
+**Karar.** Aday nedenler tek tek ölçüldü (Lighthouse, gerçek kısıtlama, yerelde):
+
+| Deneme | LCP | İlk boyama |
+| --- | --- | --- |
+| Önceki hâli | 5207 ms | 3911 ms |
+| Yalnız katalog çıkınca | 4460 ms | 3160 ms |
+| Yalnız CSP meta satırı çıkınca | 2770 ms | 1550 ms |
+| Katalog yalnız İngilizcede, öteki betikler `defer` (**seçilen**) | 2765 ms (İngilizce 2895) | 1370 ms |
+| Seçilene ek `<link rel="preload">` | 2610 ms | 1960 ms |
+
+CSP meta satırı bilerek duruyor (dosya başka yerden sunulursa korur), kaldırılmadı: `defer` aynı kazancı onsuz veriyor. Ön yükleme LCP'yi biraz düşürüp ilk boyamayı geciktirdiği için alınmadı. Katalog artık `web/i18n-yukle.js` (engelleyen tek betik, ~2 KB) üzerinden yalnız İngilizce açılışta ve `defer` ile iner; `i18n.js` ve `app.js`'ten önce çalışır. İngilizce açılışta hazır metinler küçük bir sözlükle, ayrıştırma sürerken her karenin başında ve ayrıştırma bitince çevrilir. Yalnız ayrıştırma sonunu beklemek 8 açılışın 2'sinde ilk kareyi Türkçe gösteriyordu; şimdi 16 açılışta (4'ü yavaş ağda) 0 (Playwright, ResizeObserver ile ilk kare). Aynı yol Emanet ve Nabız'da var.
+
+**Test.** `tests/acilis.test.js`: `<head>`'de engelleyen tek betik `i18n-yukle.js`, katalog sayfada doğrudan istenmez, sözlük `index.html`'deki her hazır metni kapsar ve katalogla aynıdır. Eski sayfada üç testten ikisi kırmızı (denendi).
+
+- 💡 **Şöyle daha iyi olur:** `<head>`'e yeni bir betik eklenirken `defer` yazılır. Engelleyen betik ancak ilk boyamadan önce çalışması gerekiyorsa eklenir ve nedeni yanına yazılır.
+
 ## 10. Mülakat soruları
 
 **S: Bu bir çalışan izleme aracı değil mi?**
@@ -473,6 +495,7 @@ vardiyalık ekipmana göre kurallar (12 saat kayıp şüphesi, dolap sayımı).
 
 | Tarih | Sürüm | Ne |
 | --- | --- | --- |
+| 2027-01-01 | Yayınlanmadı | Telefonda açılış 5,1 → 2,8 sn: `<head>`'deki betikler `defer`, İngilizce katalog yalnız İngilizce açılışta (`web/i18n-yukle.js`, bkz. 9h). `tests/acilis.test.js` |
 | 2027-01-01 | Yayınlanmadı | İade, ekranda görülen zimmete bağlı: amirin açık kalan formu, ekipman o arada el değiştirdiyse durur (409 `el_degisti`) ve şimdi kimin üzerinde olduğunu söyler; hasar yeni sahibin adına yazılmaz. Ekran `zimmet` numarasını gönderir; numarasız istek (eski ekran) eskisi gibi çalışır (`tests/iki-sekme.test.js`). |
 | 2027-01-01 | Yayınlanmadı | Ortak bilgisayarda öteki sekmede hesap (demoda rol) değişince eski sekme iş yazmaz: yazma isteği sayfanın açıldığı hesabı `X-Hesap` başlığıyla taşır, oturum başkasınınsa 409 `hesap_degisti`; okuma yanıtı da oturumdaki kişiyi söyler, sekme yenilemeyi ister (başlıksız istek eskisi gibi). Kioskta sicil + PIN yazılan istek durmaz: kimliği PIN verir; sicilsiz istek durur. Ağ girişi ya da vekil 200 ile sayfa döndürünce "iade alındı" denmez, yazılan kalır (`tests/hesap-degisimi.test.js`, `tests/tarayici/duman_test.py`). |
 | 2027-01-01 | Yayınlanmadı | Açık hasarı olan ekipman onarım olmadan uygun olmaz: durumu tek işlev yazar (`servis.js` `durumYaz`), kural yalnız araçta değil her türde işler. "Bulundu, hasarlı" iadesini alan amir ekipmanı kendisi geri açabiliyordu (hasar ile "bulundu" aynı anda yazılınca bildiren unutuluyordu); artık başka biri açar (`tests/acik-hasar.test.js`). |
