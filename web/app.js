@@ -1,6 +1,6 @@
 // Anonim kullanım ölçümü ve geri bildirim düğmesi (ortak servis: olcum.ysfdurak.com; kaynak: ysfdurak.com → sunucu/olcum).
 // Yalnız resmî demo adresinde yüklenir: kurum kurulumları dışarıya hiç istek atmaz.
-// Gönderilenler: ekran adı ("kiosk", "vardiya"…), aktif süre, cihaz türü, dil. Ekipman kodu, kişi ya da not gönderilmez; çerez yok; DNT/GPC'ye uyar.
+// Gönderilenler: ekran adı ("kiosk", "vardiya"…), yapılan işlemin adı ("teslim aldı"), aktif süre, cihaz türü, dil. Ekipman kodu, kişi ya da not gönderilmez; çerez yok; DNT/GPC'ye uyar.
 if (location.hostname === 'zimmet.ysfdurak.com') {
   window.olcumKuyruk ||= [];
   const s = document.createElement('script');
@@ -132,6 +132,26 @@ function baglantiHatasi(kayit, sebep) {
   const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
   const h = new ApiHatasi(m, 0, { kod: 'ag' }); h.ag = true; h.cause = sebep; return h;
 }
+/**
+ * Anonim ölçümde sayılan işlemler (1 Ocak 2027): istek başarıyla bitince yalnız adı gider ("islem:teslim"). Kod, kişi, not ve
+ * gövde gitmez. window.olcumKuyruk yalnız resmî demo adresinde vardır; kurum kurulumunda bu işlev hiçbir şey yapmaz.
+ * Yol listesi sunucudaki uçlarla tests/islem-olcumu.test.js'de karşılaştırılır.
+ */
+const OLCUM_ISLEM = [
+  [/^teslim$/, 'islem:teslim'],
+  [/^iade$/, 'islem:iade'],
+  [/^liste$/, 'islem:kontrol-listesi'],
+  [/^sayim$/, 'islem:sayim'],
+  [/^zimmet\/[^/]+\/kayip$/, 'islem:kayip'],
+  [/^ekipman\/[^/]+\/durum$/, 'islem:ekipman_durum'],
+  [/^ekipman\/[^/]+\/kontrol$/, 'islem:periyodik-kontrol'],
+  [/^belgeler$/, 'islem:belge'],
+  [/^kalici$/, 'islem:kalici'],
+];
+function olcumIslem(yol) {
+  const ad = OLCUM_ISLEM.find(([k]) => k.test(yol))?.[1];
+  if (ad && window.olcumKuyruk) window.olcumKuyruk.push(['olay', ad]);
+}
 async function api(yol, govde, secenek = {}) {
   const istek = { method: govde === undefined ? 'GET' : 'POST', headers: {}, credentials: 'same-origin' };
   if (govde !== undefined) {
@@ -153,6 +173,8 @@ async function api(yol, govde, secenek = {}) {
     // Yazma isteği sunucuda Türkçe çalışır: iletisi İngilizcede katalog deseninden çevrilir
     throw new ApiHatasi(veri.hata ? window.__d(veri.hata) : __('İstek başarısız oldu.'), r.status, veri);
   }
+  // Kapı teslimi durdurduysa (tamam: false) teslim sayılmaz
+  if (govde !== undefined && !(yol === 'teslim' && !veri.tamam)) olcumIslem(yol);
   return veri;
 }
 const kq = () => (D.k ? `?k=${encodeURIComponent(D.k)}` : '');
