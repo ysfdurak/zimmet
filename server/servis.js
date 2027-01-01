@@ -7,13 +7,14 @@
 //            kurumda sicil + PIN; app.js). Ortak bir tablet herkesin elinde dolaştığı için oturum açık kalmaz.
 import './i18n.js';
 import { AYARLAR, BELGE_TURLERI, EGITIM_SEBEPLERI, EKIPMANLAR, IMZA_TURLERI, KISILER, ROLLER, SAHNELER, TURLER, VARDIYALAR, belgeTuruBul, kisiBul, kodGecerli, turBelgeleri, turBul, DEMO_KIMLIKLER, demoPin } from '../src/cekirdek/katalog.js';
-import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge, gunBasiEkle } from '../src/cekirdek/kurallar.js';
+import { EKIPMAN_DURUMLARI, GORUNEN_DURUMLAR, GUN, IADE_DURUMLARI, KAPI_ADLARI, KuralHatasi, SAAT, anahtarVar, belgeDurumu, gorunen, gorunenDurum, gunFark, gunOku, iadeSonucu, kayipSuphesi, kontrolDurumu, kontrolRaporu, listeBekliyor, sayimKarsilastir, gecisDurumu, gecisUyarisi, tarihYaz, teslimKapilari, yaklasanBelge, gunBasiEkle } from '../src/cekirdek/kurallar.js';
 import { gunBasi, vardiyaOf } from '../src/cekirdek/uretici.js';
 import { kurulumGunu, kurulumYerel } from '../src/cekirdek/saat-dilimi.js';
 
 export { KuralHatasi };
 
-const metin = (v, en = 400) => String(v ?? '').trim().slice(0, en);
+// Yalnız görünmez karakterden oluşan metin boştur; görünen metnin içindeki (ör. emoji birleştirici) olduğu gibi saklanır.
+const metin = (v, en = 400) => gorunen(v) && String(v).trim().slice(0, en);
 const ZID = /^Z-\d{5,9}$/;
 
 export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy = 12, saglikGecisGun = 0 }) {
@@ -533,7 +534,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
     hasarEkle(oturum, kod, g) {
       yetki(oturum, 'hasar_ekle');
       const e = ekipmanAl(kod), not = metin(g.not, 400), an = simdi();
-      if (not.length < 5) throw new KuralHatasi(__('Hasarı kısaca yaz (ör. "Ekranın köşesi çatlak").'));
+      if (gorunen(not).length < 5) throw new KuralHatasi(__('Hasarı kısaca yaz (ör. "Ekranın köşesi çatlak").'));
       if (e.durum === 'kayip') throw new KuralHatasi(__('{0} kayıp işaretli; önce bulunduğunu yaz.', [e.kod]), { durum: 409 });
       const sahneler = Array.isArray(g.fotolar) ? g.fotolar.slice(0, 3).map(String) : [];
       // Yanıtı kaybolan kayıt yeniden gönderilirse ikinci hasar sayılmaz. Arada ekipman geri açıldıysa bu yeni bir hasardır.
@@ -558,7 +559,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const e = ekipmanAl(kod), yeni = String(g.durum || ''), not = metin(g.not, 300), an = simdi();
       if (!['uygun', 'kullanim_disi'].includes(yeni)) throw new KuralHatasi(__('Durum uygun ya da kullanım dışı olmalı (kayıp kararı açık zimmetten verilir).'));
       if (yeni === e.durum) throw new KuralHatasi(__('{0} zaten {1}.', [e.kod, EKIPMAN_DURUMLARI[yeni].toLowerCase()]));
-      if (not.length < 5) throw new KuralHatasi(__('Kısa bir gerekçe yaz (ör. "Ekran değişti, servis kontrol etti").'));
+      if (gorunen(not).length < 5) throw new KuralHatasi(__('Kısa bir gerekçe yaz (ör. "Ekran değişti, servis kontrol etti").'));
       if (yeni === 'kullanim_disi' && acikZimmet(e.kod)) throw new KuralHatasi(__('{0} şu an birinin üzerinde; önce iade alın.', [e.kod]), { durum: 409 });
       if (yeni === 'uygun') {
         const kd = kontrolu(e);
@@ -601,7 +602,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const t = gunOku(g.tarih);
       if (!Number.isFinite(t) || gunFark(t, an) > 0 || gunFark(t, an) < -365) throw new KuralHatasi(__('Kontrol tarihi bugünden ileri ya da bir yıldan eski olamaz.'));
       const uygun = g.uygun === true, not = metin(g.not, 300);
-      if (!uygun && not.length < 5) throw new KuralHatasi(__('Uygunsuzluğu kısaca yaz.'));
+      if (!uygun && gorunen(not).length < 5) throw new KuralHatasi(__('Uygunsuzluğu kısaca yaz.'));
       // Uygun sonuç geçerli bir rapora dayanmalı (İSG-KATİP sözleşmesi, imza türü). Uygunsuz sonuç her durumda kullanım dışına alır.
       const rapor = uygun ? kontrolRaporu(g) : null;
       const raporNo = rapor ? rapor.no : metin(g.raporNo, 40).replace(/[\u0000-\u001f\u007f]/g, ' ') || null;
@@ -642,7 +643,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
         return r;
       }
       if (karar !== 'kayip') throw new KuralHatasi(__('Karar "bulundu" ya da "kayıp" olmalı.'));
-      if (not.length < 5) throw new KuralHatasi(__('Nerede arandığını ve kime haber verildiğini kısaca yaz.'));
+      if (gorunen(not).length < 5) throw new KuralHatasi(__('Nerede arandığını ve kime haber verildiğini kısaca yaz.'));
       const kayipFoto = Array.isArray(g.fotolar) ? g.fotolar.slice(0, 3).map(String) : [];
       return store.islem(() => {
         store.run("UPDATE zimmet SET iade = ?, iade_durumu = 'kayip', iade_notu = ?, iade_eden = ? WHERE id = ?", an, not, oturum.kisi, z.id);
@@ -732,7 +733,7 @@ export function servisOlustur({ store, simdi = Date.now, demo = true, saglikAy =
       const s = sonBelge(kisi.kod, tur.kod);
       if (!s) throw new KuralHatasi(__('{0} için iptal edilecek {1} kaydı yok.', [kisi.ad, tur.ad]), { durum: 404 });
       const gerekce = metin(g.gerekce, 200);
-      if (gerekce.length < 5) throw new KuralHatasi(__('İptal gerekçesini yaz (en az 5 karakter).'));
+      if (gorunen(gerekce).length < 5) throw new KuralHatasi(__('İptal gerekçesini yaz (en az 5 karakter).'));
       return store.islem(() => {
         const n = store.run('UPDATE belge SET iptal = ?, iptal_eden = ?, iptal_gerekce = ? WHERE kisi = ? AND tur = ? AND iptal IS NULL', an, oturum.kisi, gerekce, kisi.kod, tur.kod).changes;
         store.denetim(oturum.kisi, 'belge_iptal', kisi.kod, { tur: tur.kod, bitis: tarihYaz(s.bitis), neden: gerekce, adet: Number(n) }, an);
