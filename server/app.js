@@ -40,7 +40,7 @@ const KIOSK_UCLARI = ['/api/teslim/on', '/api/teslim', '/api/iade', '/api/benim'
 const SURUM = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 /** Ekipman adresleri: kod kuralı katalogdan gelir (KOD_BICIMI). */
-const YOL = Object.fromEntries(Object.entries({ ekipman: '/api/ekipman/(KOD)', qr: '/api/qr/(KOD)\\.svg', gecmis: '/api/ekipman/(KOD)/gecmis', durum: '/api/ekipman/(KOD)/durum', kontrol: '/api/ekipman/(KOD)/kontrol' })
+const YOL = Object.fromEntries(Object.entries({ ekipman: '/api/ekipman/(KOD)', qr: '/api/qr/(KOD)\\.svg', gecmis: '/api/ekipman/(KOD)/gecmis', durum: '/api/ekipman/(KOD)/durum', hasar: '/api/ekipman/(KOD)/hasar', kontrol: '/api/ekipman/(KOD)/kontrol' })
   .map(([ad, y]) => [ad, new RegExp(`^${y.replace('KOD', KOD_BICIMI)}$`)]));
 
 export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = globalThis.fetch }) {
@@ -547,6 +547,11 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (yontem !== 'POST') return json(res, 405, { hata: __('Yöntem desteklenmiyor.') });
     const g = await readJson(req);
     if ((m = YOL.durum.exec(path))) return json(res, 200, servis.durumDegistir(oturum, m[1], g));
+    if ((m = YOL.hasar.exec(path))) {
+      const { disariAlindi, ...r } = servis.hasarEkle(oturum, m[1], g);
+      if (disariAlindi) kanca.gonder('ekipman_kullanim_disi', { ekipman: m[1], neden: 'sonradan_hasar' });
+      return json(res, 201, r);
+    }
     if ((m = YOL.kontrol.exec(path))) return json(res, 200, servis.kontrolKaydet(oturum, m[1], g));
     if ((m = /^\/api\/zimmet\/(Z-\d{5,9})\/kayip$/.exec(path))) {
       const r = servis.kayipKarar(oturum, m[1], g);
@@ -634,8 +639,10 @@ export function createApp({ config, log = () => {}, simdi = Date.now, fetchFn = 
     if (config.fotoSaklamaGun > 0) {
       // Hasar fotoğrafı onarım kararı için gerekir; ekipman yeniden "uygun" olduktan ve süre geçtikten sonra silinir.
       const sinir = an - config.fotoSaklamaGun * 86_400_000;
-      sil(kurumStore.all(`SELECT f.id, f.dosya FROM fotograf f JOIN zimmet z ON z.id = f.sahip_id JOIN ekipman e ON e.kod = z.ekipman
-        WHERE f.sahip_tur = 'zimmet' AND f.dosya IS NOT NULL AND f.tarih < ? AND e.durum = 'uygun'`, sinir), __('saklama süresi'));
+      for (const [tur, tablo] of [['zimmet', 'zimmet'], ['olay', 'olay']]) {   // olay: sonradan bulunan hasarın fotoğrafı
+        sil(kurumStore.all(`SELECT f.id, f.dosya FROM fotograf f JOIN ${tablo} s ON s.id = f.sahip_id JOIN ekipman e ON e.kod = s.ekipman
+          WHERE f.sahip_tur = '${tur}' AND f.dosya IS NOT NULL AND f.tarih < ? AND e.durum = 'uygun'`, sinir), __('saklama süresi'));
+      }
     }
     kurumStore.run('DELETE FROM pin_deneme WHERE son < ?', an - 86_400_000);
   }

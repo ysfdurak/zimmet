@@ -191,11 +191,14 @@ export function yaklasanBelge(tur, belgeler, simdi, gun = AYARLAR.teslimBelgeUya
   return en;
 }
 
+/** Metnin görünen hâli: yapıştırılan sıfır genişlikli boşluk (U+200B) ve benzeri görünmez karakter zorunlu gerekçeyi doldurmaz. */
+export const gorunen = (v) => String(v ?? '').replace(/\p{DI}/gu, '').normalize('NFC').trim();   // NFC: Mac'teki ayrışık "ö" iki karakter sayılmaz
+
 export const IADE_DURUMLARI = { saglam: __n('Sağlam'), hasarli: __n('Hasarlı'), eksik: __n('Eksik parça') };
 /** İade durumu → ekipmanın yeni hali. Hasarlı ve eksik parça ekipmanı kullanım dışı yapar; geri açmak amirin. */
 export function iadeSonucu(durum, not) {
   if (!anahtarVar(IADE_DURUMLARI, durum)) throw new KuralHatasi(__('İade durumu sağlam, hasarlı ya da eksik parça olmalı.'));
-  if (durum !== 'saglam' && String(not || '').trim().length < 5) throw new KuralHatasi(__('Hasar ya da eksik parçayı kısaca yaz (amir neyi onaracağını bilmeli).'));
+  if (durum !== 'saglam' && gorunen(not).length < 5) throw new KuralHatasi(__('Hasar ya da eksik parçayı kısaca yaz (amir neyi onaracağını bilmeli).'));
   return durum === 'saglam' ? { ekipmanDurumu: 'uygun', olay: null } : { ekipmanDurumu: 'kullanim_disi', olay: durum === 'hasarli' ? 'hasar' : 'eksik' };
 }
 
@@ -225,7 +228,7 @@ export function kontrolRaporu({ katip, imza, raporNo }) {
   if (katip !== true) throw new KuralHatasi(__('Raporu düzenleyen kişinin İSG-KATİP\'te bu iş yeriyle sözleşmesi olmalı; sözleşmesiz düzenlenen periyodik kontrol raporu geçersizdir.'), { kod: 'katip' });
   if (!anahtarVar(IMZA_TURLERI, imza)) throw new KuralHatasi(__('Raporun imza türünü seç (güvenli e-imza ya da ıslak imza).'), { kod: 'imza' });
   const no = String(raporNo ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
-  return { katip: true, imza, no: no || null };
+  return { katip: true, imza, no: gorunen(no) ? no : null };
 }
 
 /**

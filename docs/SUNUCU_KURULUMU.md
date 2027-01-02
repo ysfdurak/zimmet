@@ -68,7 +68,7 @@ docker exec -it zimmet node tools/kullanici.js calisan 20417 "Ali Yılmaz" 1    
 docker exec -it zimmet node tools/kullanici.js amir 10101 "Ayşe Koç" ayse@firma.com 1 # parola sorulur
 docker exec -it zimmet node tools/kullanici.js yonetici 10001 "Nihat Bozkurt" nihat@firma.com
 docker exec -it zimmet node tools/kullanici.js pin 20417                              # PIN değiştir, kilidi aç
-docker exec zimmet node tools/kullanici.js pasif 20417                                # ayrılan kişi; geçmiş kalır
+docker exec zimmet node tools/kullanici.js pasif 20417                                # ayrılan kişi; geçmiş kalır, aynı adlı ikinci sicil varsa söyler
 ```
 
 PIN 6 rakamdır, 123456 gibi kolay PIN kabul edilmez; parola en az 12 karakterdir. İkisi de ekrana yazılmaz, veritabanına yalnız scrypt özeti yazılır. 5 yanlış PIN o sicili 15 dakika kilitler; kilitli kişi amirin **Vardiya** ekranında "PIN kilidi" olarak görünür ve amir (kendi vardiyası) ya da yönetici "Kilidi aç" ile açar, açılış denetime yazılır. Amir bir kişinin kilidini günde en çok 2 kez açar; üçüncüsünü depo yöneticisi açar (kilitle–aç döngüsüyle PIN tahminine karşı). Aynı dış IP'den (kiosk tabletleri, NAT) 15 dakikada 300 yanlış PIN dolunca o IP'den gelen yanlış PIN hemen reddedilir (429); doğru PIN yine geçer ve sayılmaz, yanlışlar kişinin sicil sayacına yazılmaya devam eder (5 yanlışta sicil kilidi). Belgeler (forklift operatör belgesi vb.) yönetici ekranından girilir.

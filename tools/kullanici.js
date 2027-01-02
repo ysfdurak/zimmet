@@ -35,6 +35,8 @@ async function gizliOku(ad, ortam) {
 const dur = (m) => { console.error(m); app.kapat(); process.exit(1); };
 const sicilGecerli = (s) => /^\d{3,10}$/.test(String(s || ''));
 const kodUret = (rol, s) => (rol === 'calisan' ? `K-${s}` : `K-Y${s}`);
+// Aynı kişi iki sicille kayıtlı olabilir (çalışan ve amir). Adı aynı başka biri de olabilir: kapatılmaz, söylenir.
+const adAnahtari = (v) => String(v ?? '').replace(/\p{DI}/gu, '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr').replace(/ı/g, 'i');   // "ALI" da Ali'dir
 const KOLAY = new Set(['000000', '111111', '123456', '654321', '121212', '112233']);
 
 if (komut === 'calisan') {
@@ -71,7 +73,7 @@ if (komut === 'calisan') {
     console.log([k.sicil, k.ad, ROLLER[k.rol]?.ad, k.vardiya ?? '-', k.eposta ?? '-', k.pinli ? 'PIN var' : 'PIN yok', k.aktif ? '' : 'PASİF'].join('\t'));
   }
 } else if (komut === 'pasif') {
-  const k = db.get('SELECT kod FROM kisi WHERE sicil = ?', String(sicil));
+  const k = db.get('SELECT kod, ad FROM kisi WHERE sicil = ?', String(sicil));
   if (!k) dur('Böyle bir sicil yok.');
   const acik = db.get('SELECT count(*) n FROM zimmet WHERE kisi = ? AND iade IS NULL', k.kod).n;
   if (acik) dur(`Bu kişinin üzerinde ${acik} açık zimmet var; önce iade alın.`);
@@ -79,6 +81,10 @@ if (komut === 'calisan') {
   db.run('DELETE FROM oturum WHERE kisi = ?', k.kod);
   db.denetim('arac', 'kisi_pasif', String(sicil));
   console.log('Pasif yapıldı (geçmiş kayıtlar duruyor).');
+  for (const x of db.all('SELECT kod, sicil, ad, rol FROM kisi WHERE aktif = 1 ORDER BY sicil')) {
+    if (x.kod === k.kod || adAnahtari(x.ad) !== adAnahtari(k.ad)) continue;
+    console.log(`Dikkat: aynı adlı etkin kayıt var: ${x.ad} (sicil ${x.sicil}, ${ROLLER[x.rol]?.ad ?? x.rol}). Aynı kişiyse: node tools/kullanici.js pasif ${x.sicil}`);
+  }
 } else {
   if (komut) dur(`Bilinmeyen komut: ${komut}. Komutlar: calisan, amir, yonetici, pin, liste, pasif. Ayrıntı dosyanın başında.`);
   console.log('Komutlar: calisan, amir, yonetici, pin, liste, pasif. Ayrıntı dosyanın başında.');

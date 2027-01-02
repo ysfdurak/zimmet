@@ -179,6 +179,19 @@ with sync_playwright() as p:
     B.select_option("#rol-kutu select", "yonetici")
     B.wait_for_function("() => location.hash === '#/pano' && document.querySelector('main h1')?.textContent === 'Pano'")
     assert B.locator("#hesap-uyari").count() == 0
+    # Sonradan bulunan hasar: amir ekipman sayfasından yazar, olaylarda ve hasar sicilinde görünür, ekipman kullanım dışına geçer
+    B.evaluate("() => { location.hash = '#/envanter'; }")
+    B.evaluate("k => { location.hash = '#/ekipman/' + k; }", bos)
+    kart = B.locator("details:has(summary:has-text('Sonradan bulunan hasarı yaz'))")
+    kart.locator("summary").click()
+    kart.locator("textarea").fill("Anten dibinden kırık")
+    kart.locator(".sahne-sec button").first.click()
+    kart.locator("button[type=submit]").click()
+    B.wait_for_selector("main li:has-text('Sonradan bulunan hasar'):has-text('Anten dibinden kırık') img")
+    assert "Kullanım dışı" in B.locator(".ekipman-bas").inner_text()
+    assert B.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "sonradan hasar formu: yatay taşma"
+    B.evaluate("() => { location.hash = '#/hasar'; }")
+    B.wait_for_selector("main tr:has-text('Anten dibinden kırık')")
     # Geciken eski yanıt, rol bu sekmede değiştikten sonra gelirse yanlış uyarı çıkmaz
     bekleyen = []
     B.route("**/api/hasar", lambda yol: bekleyen.append((yol, yol.fetch())))

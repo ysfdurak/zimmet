@@ -828,9 +828,10 @@ SAYFALAR.ekipman = async (sayfa, [kod]) => {
         e.kontrol.durum !== 'gerekmez' ? raporSatiri(e) : null,
         el('div', { class: 'dugmeler' }, el('a', { class: 'dugme ikincil kucuk', href: `#/e/${e.kod}` }, __('Kiosk sayfası')), el('a', { class: 'dugme ikincil kucuk', href: `#/etiketler?kod=${e.kod}` }, __('QR etiketi')))),
       yetkili ? durumFormu(e, yukle) : null,
+      ['amir', 'yonetici'].includes(D.oturum.rol) && e.durum !== 'kayip' ? hasarFormu(e, yukle) : null,
       yetkili && e.kontrol.durum !== 'gerekmez' ? kontrolFormu(e, yukle) : null,
       bolum(__('Olaylar'), __('Hasar, kullanım dışı, geri açma, kayıp ve periyodik kontrol. Sicil ekipmana bağlıdır.'), e.olaylar.length ? el('ul', { class: 'zaman' }, e.olaylar.map((o) => el('li', {},
-        el('div', {}, el('b', {}, OLAY[o.tur] || o.tur), ' · ', tarihSaat(o.tarih), ' · ', el('span', { class: 'soluk' }, o.kimAd)), o.not ? el('div', { class: 'kucuk', translate: 'no' }, window.__d(o.not)) : null))) : el('p', { class: 'bos' }, __('Olay yok.'))),
+        el('div', {}, el('b', {}, o.sonradan ? __('Sonradan bulunan hasar') : OLAY[o.tur] || o.tur), ' · ', tarihSaat(o.tarih), ' · ', el('span', { class: 'soluk' }, o.kimAd)), o.not ? el('div', { class: 'kucuk', translate: 'no' }, window.__d(o.not)) : null, fotoSira(o.fotolar)))) : el('p', { class: 'bos' }, __('Olay yok.'))),
       bolum(__('Son hareketler'), __('En yeni 10 hareket; daha eskiler aşağıda açılır.'), hareketTablosu(e.hareketler.slice(0, 10)),
         e.hareketler.length > 10 ? el('details', {}, el('summary', {}, __('Önceki {0} hareket', [e.hareketler.length - 10])), hareketTablosu(e.hareketler.slice(10))) : null),
     ].filter(Boolean));
@@ -869,6 +870,18 @@ function durumFormu(e, yenile) {
     muayeneGerek ? el('label', { class: 'satir' }, muayene, __('Yetkili kişi kemeri muayene etti ve yazılı onay verdi (EN 365)')) : null,
     el('div', { class: 'dugmeler' }, dugme), hata);
 }
+/** Ekipman el değiştirdikten sonra görülen hasar: kişiye bağlanmadan ekipmanın siciline yazılır (sunucu: hasarEkle). */
+function hasarFormu(e, yenile) {
+  const not = el('textarea', { rows: 2, maxlength: 400, placeholder: __('Ör. Ekranın köşesi çatlak.') });
+  const foto = fotoSecici({ tur: e.tur });
+  const hata = hataKutusu();
+  const dugme = el('button', { class: 'dugme tehlike', type: 'submit' }, __('Hasarı sicile yaz'));
+  return el('details', { class: 'kart' }, el('summary', {}, __('Sonradan bulunan hasarı yaz')),
+    el('form', { onsubmit: (ev) => { ev.preventDefault(); islem(dugme, hata, async () => { await api(`ekipman/${e.kod}/hasar`, { not: not.value, fotolar: await foto.al() }); toast(__('Hasar ekipmanın siciline yazıldı.')); await yenile(); }); } },
+      el('p', { class: 'soluk kucuk' }, __('İade kapandıktan sonra görülen hasar ekipmanın geçmişine yazılır; önceki kullanan gösterilmez, kaydı girenin adı yazar.'),
+        e.durum === 'uygun' ? ' ' + __('Kaydedince ekipman kullanım dışına geçer.') : null, e.kimde ? ' ' + __('Ekipman şu an {0} üzerinde: kullanmasın, iadesini al.', [e.kimde.ad]) : null),
+      el('label', {}, __('Hasar'), not), foto.dugum, el('div', { class: 'dugmeler' }, dugme), hata));
+}
 /** Son periyodik kontrol raporu: işletme dışında kullanılan ekipmanla birlikte son raporun bulunması gerekir (QR ekranında görünür). */
 function raporSatiri(e) {
   const r = e.sonRapor;
@@ -897,8 +910,8 @@ function kontrolFormu(e, yenile) {
 
 SAYFALAR.hasar = async (main) => {
   const h = await api('hasar');
-  main.append(sayfaBasi(__('Hasar sicili'), __('Son {0} günde hasarlı ya da eksik parçayla dönen ekipman. Teslim alırken kontrolde bulunan kusur burada sayılmaz; ekipmanın olaylarında durur.', [h.gun]), disaAktar('api/disa/hasar.csv')),
-    el('p', { class: 'ozet-cumle' }, h.satirlar.length ? __('{0} öne çıkıyor: {1} teslimde {2} hasar. Tekrar eden hasar çoğu zaman ekipmanın yenilenme zamanının geldiğini söyler.', [h.satirlar[0].kod, h.satirlar[0].teslim, h.satirlar[0].hasar]) : __('Son 60 günde hasarlı iade yok.')),
+  main.append(sayfaBasi(__('Hasar sicili'), __('Son {0} günde hasarlı ya da eksik parçayla dönen ya da sonradan hasarı bulunan ekipman. Teslim alırken kontrolde bulunan kusur burada sayılmaz; ekipmanın olaylarında durur.', [h.gun]), disaAktar('api/disa/hasar.csv')),
+    el('p', { class: 'ozet-cumle' }, h.satirlar.length ? __('{0} öne çıkıyor: {1} teslimde {2} hasar. Tekrar eden hasar çoğu zaman ekipmanın yenilenme zamanının geldiğini söyler.', [h.satirlar[0].kod, h.satirlar[0].teslim, h.satirlar[0].hasar]) : __('Son 60 günde hasar kaydı yok.')),
     el('div', { class: 'kart tablo-sar' }, kartTablo([__('Ekipman'), __('Tür'), __('Hasar'), __('Teslim'), __('Oran'), __('Son not'), __('Şu an')],
       h.satirlar.map((r) => el('tr', {}, el('td', {}, el('a', { href: `#/ekipman/${r.kod}` }, el('b', {}, r.kod))), el('td', {}, r.turAd), el('td', { class: 'sayi-h' }, r.hasar), el('td', { class: 'sayi-h' }, r.teslim),
         el('td', { class: 'sayi-h' }, r.oran == null ? '–' : yuzdeIsareti(sayi(r.oran))), el('td', { class: 'kucuk' }, el('span', { translate: 'no' }, window.__d(r.sonNot || '')), el('div', { class: 'soluk' }, once(r.sonTarih))), el('td', {}, el('span', { class: `rozet ${DURUM_SINIF[r.gorunen]}` }, r.durumAd), r.onarim ? el('div', { class: 'soluk kucuk' }, __('Onarılıp açıldı: {0}', [tarih(r.onarim)])) : null))))),
@@ -1018,7 +1031,7 @@ SAYFALAR.pano = async (main) => {
   const s = p.simdi;
   const enCokKapi = Object.entries(p.engelKapi).sort((a, b) => b[1] - a[1])[0];
   main.append(sayfaBasi(__('Pano'), __('Son 30 gün ve şu an. Kişi sıralaması yok: amaç ekipman ve süreç kararıdır.')),
-    el('p', { class: 'ozet-cumle' }, __('Son 30 günde {0} teslim, {1} engel{2}, {3} hasarlı iade, {4} kayıp kaydı. Şu an {5} ekipman kullanım dışı, {7} kayıp; {6} çalışanın belgesi dolmuş ya da 30 gün içinde doluyor.', [sayi(p.teslim), p.engel, p.engel ? (' ' + __('(en çok {0}. kapı: {1})', [enCokKapi[0], window.__d(D.katalog.kapilar[enCokKapi[0]]).toLowerCase()])) : '', p.hasar, p.kayip, s.kullanimDisi, s.belgeDoldu + s.belgeYaklasiyor, s.kayipEkipman])),
+    el('p', { class: 'ozet-cumle' }, __('Son 30 günde {0} teslim, {1} engel{2}, {3} hasar kaydı, {4} kayıp kaydı. Şu an {5} ekipman kullanım dışı, {7} kayıp; {6} çalışanın belgesi dolmuş ya da 30 gün içinde doluyor.', [sayi(p.teslim), p.engel, p.engel ? (' ' + __('(en çok {0}. kapı: {1})', [enCokKapi[0], window.__d(D.katalog.kapilar[enCokKapi[0]]).toLowerCase()])) : '', p.hasar, p.kayip, s.kullanimDisi, s.belgeDoldu + s.belgeYaklasiyor, s.kayipEkipman])),
     el('div', { class: 'sayilar' },
       [[__('Şu an sahada ({0} bu vardiyada)', [s.bu]), s.acik, '#/vardiya', ''], [__('Kayıp şüphesi'), s.kayip, '#/vardiya', s.kayip ? 'kotu' : ''], [__('Kullanım dışı'), s.kullanimDisi, '#/envanter', s.kullanimDisi ? 'kotu' : ''], [__('Kayıp'), s.kayipEkipman, '#/envanter', s.kayipEkipman ? 'kotu' : ''],
         [__('Belgesi dolan'), s.belgeDoldu, '#/belgeler', s.belgeDoldu ? 'kotu' : ''], [__('Belgesi yaklaşan'), s.belgeYaklasiyor, '#/belgeler', s.belgeYaklasiyor ? 'uyari' : ''], [__('Kontrolü geçen'), s.kontrolGecti, '#/envanter', s.kontrolGecti ? 'kotu' : '']]
@@ -1054,7 +1067,7 @@ function haftaGrafik(hafta) {
 
 SAYFALAR.denetim = async (main) => {
   const { kayitlar } = await api('denetim?limit=150');
-  const EYLEM = { teslim: __('Teslim'), iade: __('İade'), adina_iade: __('Adına iade'), kullanim_disi: __('Kullanım dışı (kontrol listesi)'), durum_degisti: __('Durum değişti'), kontrol_girildi: __('Periyodik kontrol'), kayip: __('Kayıp'), sayim: __('Dolap sayımı'),
+  const EYLEM = { teslim: __('Teslim'), iade: __('İade'), adina_iade: __('Adına iade'), hasar_eklendi: __('Sonradan bulunan hasar'), kullanim_disi: __('Kullanım dışı (kontrol listesi)'), durum_degisti: __('Durum değişti'), kontrol_girildi: __('Periyodik kontrol'), kayip: __('Kayıp'), sayim: __('Dolap sayımı'),
     egitim_sarti: __('Eğitim şartı kondu'), egitim_verildi: __('Eğitim verildi'), belge_eklendi: __('Belge girildi'), belge_iptal: __('Belge iptal edildi'), hesap_kilitlendi: __('Hesap kilitlendi (çok yanlış parola)'), kalici_zimmet: __('Kalıcı zimmet'), sentetik_veri: __('Sentetik veri üretildi'), giris: __('Giriş'), pin_kilit: __('PIN kilidi'), pin_kilit_acildi: __('PIN kilidi açıldı'), kisi_eklendi: __('Kişi eklendi'), kisi_pasif: __('Kişi pasif'), pin_degisti: __('PIN değişti') };
   const AYRINTI = { zimmet: __('zimmet'), engel: __('engellenen teslim'), belge: __('belge'), durum: __('durum'), kalanGun: __('kalan gün'), sahibi: __('sahibi'), neden: __('neden'), maddeler: __('maddeler'), not: __('not'),
     onceki: __('önceki'), yeni: __('yeni'), sonuc: __('sonuç'), rapor: __('rapor'), uygun: __('uygun'), bolge: __('bölge'), beklenen: __('beklenen'), eksik: __('eksik'), fazla: __('fazla'), kayipBulunan: __('bulunan kayıp'),

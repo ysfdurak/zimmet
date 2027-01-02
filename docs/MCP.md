@@ -20,7 +20,7 @@ Demoda araçlar her gün yeniden üretilen ortak vitrin alanını okur (sentetik
 | `vardiya_durumu` | Açık zimmetler (bu vardiya, önceki, kayıp şüphesi), son 24 saat engeller, kullanım dışı, belge ve kontrol uyarıları |
 | `envanter` | Bütün ekipman: durum, kimde, kontrol, 60 günlük hasar (isteğe bağlı tür süzgeci) |
 | `ekipman_gecmisi` | Tek ekipmanın son 40 hareketi, olayları, 30 günlük kullanım oranı |
-| `hasar_sicili` | Son 60 günde hasarlı/eksik dönen ekipman ve oranı |
+| `hasar_sicili` | Son 60 günde hasarlı/eksik dönen ya da sonradan hasarı bulunan ekipman ve oranı |
 | `belge_durumu` | Çalışanların belgeleri: geçerli, yaklaşıyor, doldu (isteğe bağlı yalnız sorunlular) |
 | `teslim_kontrolu` | "Bu kişi bu ekipmanı alabilir mi?" İlk üç kapı; hiçbir şey yazmaz |
 | `pano_ozeti` | Son 30 gün: teslim, engeller (kapıya göre), hasar, kayıp, kullanım oranı, haftalık eğilim |

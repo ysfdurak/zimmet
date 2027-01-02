@@ -86,11 +86,11 @@ export const DEMO_KIMLIKLER = [
 /** Roller ve yetkileri. Sunucu her istekte buna bakar. */
 export const ROLLER = {
   calisan: { ad: __n('Çalışan'), yetki: ['teslim', 'benim'] },
-  amir: { ad: __n('Vardiya amiri'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim'] },
+  amir: { ad: __n('Vardiya amiri'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'hasar_ekle'] },
   // Kullanım dışı aracı yalnız İSG uzmanı yeniden kullanıma açar (saha kararı, 25 Aralık 2026). Yönetici de açamaz: onay rütbeye
   // değil uzmanlığa bağlıdır. Kişiyi değerlendiren satırları (belge, engel) görmez (servis.js → kisiKapsami).
   isg: { ad: __n('İSG uzmanı'), yetki: ['teslim', 'benim', 'oku', 'durum_degistir', 'isg_onayi'] },
-  yonetici: { ad: __n('Depo yöneticisi'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'belge', 'kalici', 'denetim'] },
+  yonetici: { ad: __n('Depo yöneticisi'), yetki: ['teslim', 'benim', 'oku', 'vardiya', 'durum_degistir', 'kayip_karar', 'adina_iade', 'sayim', 'hasar_ekle', 'belge', 'kalici', 'denetim'] },
 };
 
 /** Vardiyalar (Türkiye saati). 3. vardiya gece yarısından sabah 8'e. */
@@ -115,7 +115,8 @@ export function vardiyaAyarla(baslar = []) {
  * okur: "1-2 harf + 2 rakam" kuralı bir seriyi 99 ekipmanla sınırlıyordu, T-100 kaydedilemiyordu (ZIM-03).
  */
 export const KOD_BICIMI = '[A-Z0-9][A-Z0-9-]{0,19}';
-export const kodGecerli = (kod) => new RegExp(`^${KOD_BICIMI}$`).test(String(kod ?? ''));
+// Dizi metne çevrilince (["T-01"] → "T-01") geçerli görünüp veritabanında 5xx veriyordu: tür de denetlenir.
+export const kodGecerli = (kod) => typeof kod === 'string' && new RegExp(`^${KOD_BICIMI}$`).test(kod);
 
 /** Eşikler. Sahadan gelmeyen sayılar ekranda "varsayılan" diye gösterilir. */
 export const AYARLAR = {
